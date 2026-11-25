@@ -1,13 +1,13 @@
 {
-  "panels": 642,
-  "boots": 293,
-  "updated": "2026-11-24T14:00:00Z",
+  "panels": 652,
+  "boots": 288,
+  "updated": "2026-11-25T14:00:00Z",
   "windowDays": 30,
   "countries": [
     {
       "code": "GB",
       "name": "United Kingdom",
-      "count": 128
+      "count": 126
     },
     {
       "code": "DK",
@@ -17,32 +17,27 @@
     {
       "code": "DE",
       "name": "Germany",
-      "count": 34
-    },
-    {
-      "code": "CA",
-      "name": "Canada",
-      "count": 26
-    },
-    {
-      "code": "FR",
-      "name": "France",
-      "count": 25
+      "count": 28
     },
     {
       "code": "US",
       "name": "United States",
+      "count": 26
+    },
+    {
+      "code": "CA",
+      "name": "Canada",
       "count": 25
+    },
+    {
+      "code": "FR",
+      "name": "France",
+      "count": 24
     },
     {
       "code": "CH",
       "name": "Switzerland",
-      "count": 20
-    },
-    {
-      "code": "NL",
-      "name": "Netherlands",
-      "count": 9
+      "count": 18
     },
     {
       "code": "PL",
@@ -50,9 +45,19 @@
       "count": 9
     },
     {
+      "code": "NL",
+      "name": "Netherlands",
+      "count": 7
+    },
+    {
       "code": "CN",
       "name": "China",
       "count": 5
+    },
+    {
+      "code": "BR",
+      "name": "Brazil",
+      "count": 4
     },
     {
       "code": "IL",
@@ -60,19 +65,14 @@
       "count": 4
     },
     {
-      "code": "BR",
-      "name": "Brazil",
+      "code": "AU",
+      "name": "Australia",
       "count": 3
     },
     {
       "code": "ZA",
       "name": "South Africa",
       "count": 3
-    },
-    {
-      "code": "AU",
-      "name": "Australia",
-      "count": 2
     },
     {
       "code": "FI",
@@ -93,7 +93,7 @@
   "versions": [
     {
       "version": "2.3.1",
-      "count": 266
+      "count": 261
     },
     {
       "version": "2.8.5",
