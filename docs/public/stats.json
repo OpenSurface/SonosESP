@@ -1,13 +1,13 @@
 {
-  "panels": 660,
-  "boots": 288,
-  "updated": "2026-11-26T13:00:00Z",
+  "panels": 670,
+  "boots": 291,
+  "updated": "2026-11-27T13:00:00Z",
   "windowDays": 30,
   "countries": [
     {
       "code": "GB",
       "name": "United Kingdom",
-      "count": 125
+      "count": 126
     },
     {
       "code": "DK",
@@ -22,7 +22,7 @@
     {
       "code": "CA",
       "name": "Canada",
-      "count": 26
+      "count": 27
     },
     {
       "code": "US",
@@ -37,7 +37,7 @@
     {
       "code": "CH",
       "name": "Switzerland",
-      "count": 17
+      "count": 19
     },
     {
       "code": "PL",
@@ -47,21 +47,11 @@
     {
       "code": "NL",
       "name": "Netherlands",
-      "count": 6
+      "count": 5
     },
     {
       "code": "BR",
       "name": "Brazil",
-      "count": 4
-    },
-    {
-      "code": "CN",
-      "name": "China",
-      "count": 4
-    },
-    {
-      "code": "IL",
-      "name": "Israel",
       "count": 4
     },
     {
@@ -70,9 +60,19 @@
       "count": 3
     },
     {
+      "code": "CN",
+      "name": "China",
+      "count": 3
+    },
+    {
       "code": "ZA",
       "name": "South Africa",
       "count": 3
+    },
+    {
+      "code": "IL",
+      "name": "Israel",
+      "count": 2
     },
     {
       "code": "FI",
@@ -85,6 +85,11 @@
       "count": 1
     },
     {
+      "code": "SE",
+      "name": "Sweden",
+      "count": 1
+    },
+    {
       "code": "VN",
       "name": "Vietnam",
       "count": 1
@@ -93,7 +98,7 @@
   "versions": [
     {
       "version": "2.3.1",
-      "count": 261
+      "count": 264
     },
     {
       "version": "2.8.5",
