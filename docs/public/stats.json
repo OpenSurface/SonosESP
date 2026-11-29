@@ -1,13 +1,13 @@
 {
-  "panels": 679,
-  "boots": 289,
-  "updated": "2026-11-28T12:00:00Z",
+  "panels": 687,
+  "boots": 285,
+  "updated": "2026-11-29T13:00:00Z",
   "windowDays": 30,
   "countries": [
     {
       "code": "GB",
       "name": "United Kingdom",
-      "count": 124
+      "count": 123
     },
     {
       "code": "DK",
@@ -15,19 +15,19 @@
       "count": 38
     },
     {
-      "code": "DE",
-      "name": "Germany",
-      "count": 27
-    },
-    {
       "code": "CA",
       "name": "Canada",
-      "count": 26
+      "count": 28
     },
     {
       "code": "US",
       "name": "United States",
-      "count": 26
+      "count": 27
+    },
+    {
+      "code": "DE",
+      "name": "Germany",
+      "count": 25
     },
     {
       "code": "FR",
@@ -42,16 +42,11 @@
     {
       "code": "PL",
       "name": "Poland",
-      "count": 8
+      "count": 7
     },
     {
       "code": "NL",
       "name": "Netherlands",
-      "count": 5
-    },
-    {
-      "code": "BR",
-      "name": "Brazil",
       "count": 4
     },
     {
@@ -60,14 +55,19 @@
       "count": 3
     },
     {
-      "code": "ZA",
-      "name": "South Africa",
+      "code": "BR",
+      "name": "Brazil",
       "count": 3
     },
     {
-      "code": "CN",
-      "name": "China",
-      "count": 2
+      "code": "SE",
+      "name": "Sweden",
+      "count": 3
+    },
+    {
+      "code": "ZA",
+      "name": "South Africa",
+      "count": 3
     },
     {
       "code": "IL",
@@ -75,9 +75,9 @@
       "count": 2
     },
     {
-      "code": "SE",
-      "name": "Sweden",
-      "count": 2
+      "code": "CN",
+      "name": "China",
+      "count": 1
     },
     {
       "code": "FI",
@@ -98,7 +98,7 @@
   "versions": [
     {
       "version": "2.3.1",
-      "count": 261
+      "count": 255
     },
     {
       "version": "2.8.5",
@@ -109,11 +109,11 @@
       "count": 4
     },
     {
-      "version": "2.10.11",
-      "count": 3
+      "version": "2.2.6",
+      "count": 4
     },
     {
-      "version": "2.2.6",
+      "version": "2.10.11",
       "count": 3
     },
     {
@@ -158,6 +158,10 @@
     },
     {
       "version": "2.7.3",
+      "count": 1
+    },
+    {
+      "version": "2.7.2",
       "count": 1
     }
   ]
