@@ -1,28 +1,28 @@
 {
-  "panels": 700,
-  "boots": 292,
-  "updated": "2026-11-30T15:00:00Z",
+  "panels": 714,
+  "boots": 288,
+  "updated": "2026-12-01T22:00:00Z",
   "windowDays": 30,
   "countries": [
     {
       "code": "GB",
       "name": "United Kingdom",
-      "count": 126
+      "count": 125
     },
     {
       "code": "DK",
       "name": "Denmark",
-      "count": 39
+      "count": 35
+    },
+    {
+      "code": "CA",
+      "name": "Canada",
+      "count": 31
     },
     {
       "code": "US",
       "name": "United States",
       "count": 30
-    },
-    {
-      "code": "CA",
-      "name": "Canada",
-      "count": 29
     },
     {
       "code": "DE",
@@ -40,13 +40,13 @@
       "count": 18
     },
     {
-      "code": "PL",
-      "name": "Poland",
-      "count": 6
-    },
-    {
       "code": "NL",
       "name": "Netherlands",
+      "count": 7
+    },
+    {
+      "code": "PL",
+      "name": "Poland",
       "count": 5
     },
     {
@@ -70,11 +70,6 @@
       "count": 3
     },
     {
-      "code": "IL",
-      "name": "Israel",
-      "count": 2
-    },
-    {
       "code": "CN",
       "name": "China",
       "count": 1
@@ -82,6 +77,11 @@
     {
       "code": "FI",
       "name": "Finland",
+      "count": 1
+    },
+    {
+      "code": "IL",
+      "name": "Israel",
       "count": 1
     },
     {
@@ -98,7 +98,7 @@
   "versions": [
     {
       "version": "2.3.1",
-      "count": 260
+      "count": 261
     },
     {
       "version": "2.8.5",
@@ -115,10 +115,6 @@
     {
       "version": "2.2.6",
       "count": 4
-    },
-    {
-      "version": "2.4.0",
-      "count": 3
     },
     {
       "version": "2.10.8",
@@ -153,15 +149,7 @@
       "count": 1
     },
     {
-      "version": "2.8.0",
-      "count": 1
-    },
-    {
-      "version": "2.7.3",
-      "count": 1
-    },
-    {
-      "version": "2.7.2",
+      "version": "2.4.0",
       "count": 1
     }
   ]
