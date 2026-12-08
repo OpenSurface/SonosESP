@@ -1,18 +1,18 @@
 {
-  "panels": 775,
+  "panels": 789,
   "boots": 294,
-  "updated": "2026-12-07T15:00:00Z",
+  "updated": "2026-12-08T15:00:00Z",
   "windowDays": 30,
   "countries": [
     {
       "code": "GB",
       "name": "United Kingdom",
-      "count": 128
+      "count": 130
     },
     {
       "code": "US",
       "name": "United States",
-      "count": 35
+      "count": 37
     },
     {
       "code": "CA",
@@ -25,19 +25,19 @@
       "count": 23
     },
     {
-      "code": "FR",
-      "name": "France",
-      "count": 20
-    },
-    {
       "code": "CH",
       "name": "Switzerland",
+      "count": 19
+    },
+    {
+      "code": "FR",
+      "name": "France",
       "count": 18
     },
     {
       "code": "DK",
       "name": "Denmark",
-      "count": 14
+      "count": 13
     },
     {
       "code": "NL",
@@ -47,7 +47,7 @@
     {
       "code": "PL",
       "name": "Poland",
-      "count": 6
+      "count": 4
     },
     {
       "code": "SE",
@@ -93,10 +93,14 @@
   "versions": [
     {
       "version": "2.3.1",
-      "count": 272
+      "count": 270
     },
     {
       "version": "2.10.11",
+      "count": 4
+    },
+    {
+      "version": "2.4.1",
       "count": 4
     },
     {
@@ -108,12 +112,12 @@
       "count": 3
     },
     {
-      "version": "2.4.1",
-      "count": 3
-    },
-    {
       "version": "2.4.0",
       "count": 2
+    },
+    {
+      "version": "2.5.1",
+      "count": 1
     },
     {
       "version": "2.10.8",
