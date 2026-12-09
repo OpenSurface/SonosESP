@@ -1,23 +1,23 @@
 {
-  "panels": 789,
-  "boots": 294,
-  "updated": "2026-12-08T15:00:00Z",
+  "panels": 798,
+  "boots": 295,
+  "updated": "2026-12-09T17:00:00Z",
   "windowDays": 30,
   "countries": [
     {
       "code": "GB",
       "name": "United Kingdom",
-      "count": 130
+      "count": 132
     },
     {
       "code": "US",
       "name": "United States",
-      "count": 37
+      "count": 36
     },
     {
       "code": "CA",
       "name": "Canada",
-      "count": 31
+      "count": 33
     },
     {
       "code": "DE",
@@ -27,27 +27,22 @@
     {
       "code": "CH",
       "name": "Switzerland",
-      "count": 19
+      "count": 20
     },
     {
       "code": "FR",
       "name": "France",
-      "count": 18
+      "count": 15
+    },
+    {
+      "code": "NL",
+      "name": "Netherlands",
+      "count": 14
     },
     {
       "code": "DK",
       "name": "Denmark",
       "count": 13
-    },
-    {
-      "code": "NL",
-      "name": "Netherlands",
-      "count": 13
-    },
-    {
-      "code": "PL",
-      "name": "Poland",
-      "count": 4
     },
     {
       "code": "SE",
@@ -65,6 +60,11 @@
       "count": 3
     },
     {
+      "code": "PL",
+      "name": "Poland",
+      "count": 3
+    },
+    {
       "code": "ZA",
       "name": "South Africa",
       "count": 3
@@ -73,6 +73,11 @@
       "code": "BR",
       "name": "Brazil",
       "count": 2
+    },
+    {
+      "code": "HR",
+      "name": "Croatia",
+      "count": 1
     },
     {
       "code": "IL",
@@ -93,7 +98,7 @@
   "versions": [
     {
       "version": "2.3.1",
-      "count": 270
+      "count": 271
     },
     {
       "version": "2.10.11",
