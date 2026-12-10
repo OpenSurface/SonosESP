@@ -11,6 +11,9 @@
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <esp_task_wdt.h>   // the bracket below; not relied on transitively
+#include <esp_ota_ops.h>    // analyticsNoteRollback()
+#include <Preferences.h>
+#include <ctype.h>
 
 // One shot per boot, but spent on a real attempt rather than on reaching this
 // function. The first version set it at the top, which meant a panel that was
@@ -25,6 +28,73 @@
 static bool     s_analytics_done = false;
 static uint8_t  s_tries          = 0;
 static uint32_t s_next_try_ms    = 0;
+static bool     s_boot_sent      = false;   // the boot ping's real attempt is spent
+
+// Rollback report (analytics.h). Both empty unless analyticsNoteRollback()
+// found a rolled-back image this panel has not reported yet.
+static char s_rollback_path[64] = "";   // "/rolledback/<version>/<4|7>in"
+static char s_rollback_mark[80] = "";   // NVS_KEY_STATS_RB value once handled
+
+// Record the pending rollback as dealt with, sent or not, so no later boot
+// sends it. The NVS write is the whole cost and happens once per failed image.
+static void rollbackMarkHandled(const char* outcome) {
+    Preferences prefs;
+    if (prefs.begin(NVS_NAMESPACE, false)) {
+        prefs.putString(NVS_KEY_STATS_RB, s_rollback_mark);
+        prefs.end();
+    }
+    Serial.printf("[STATS] Rollback %s %s\n", s_rollback_path, outcome);
+    s_rollback_path[0] = '\0';
+}
+
+void analyticsNoteRollback() {
+    // Non-NULL when an OTA slot is ABORTED (the bootloader found it still in
+    // PENDING_VERIFY at a restart, i.e. it crashed, hung or was restarted
+    // inside main.cpp's OTA_TRIAL_MS) or INVALID. It stays that way until the
+    // next update overwrites the slot, which is why the NVS record exists.
+    const esp_partition_t* bad = esp_ota_get_last_invalid_partition();
+    if (!bad) return;
+
+    // The failed build's own version, from its app descriptor. Unreadable
+    // means the slot holds no valid image header (a write cut short); it is
+    // still a rollback and still worth counting, as "unknown".
+    char version[32] = "unknown";
+    char sha[17]     = "";
+    esp_app_desc_t desc;
+    if (esp_ota_get_partition_description(bad, &desc) == ESP_OK) {
+        // It goes into a URL query, so only [0-9A-Za-z._-] survives: a
+        // version string can never add a parameter or break the request.
+        size_t n = 0;
+        for (; n < sizeof(version) - 1 && desc.version[n]; n++) {
+            const char c = desc.version[n];
+            version[n] = (isalnum((unsigned char)c) || c == '.' || c == '-' || c == '_') ? c : '_';
+        }
+        version[n] = '\0';
+        if (n == 0) strcpy(version, "unknown");
+        // First 8 bytes of the ELF SHA-256 tell two builds with the same
+        // version string apart. Local only: it is part of the NVS record,
+        // never of the request.
+        for (int i = 0; i < 8; i++) {
+            snprintf(sha + 2 * i, 3, "%02x", desc.app_elf_sha256[i]);
+        }
+    }
+    snprintf(s_rollback_mark, sizeof(s_rollback_mark), "%s:%s:%s", bad->label, version, sha);
+
+    // Read-only open. If NVS cannot be read there is no report this boot -
+    // never a reason for setup() to do anything differently.
+    Preferences prefs;
+    if (!prefs.begin(NVS_NAMESPACE, true)) return;
+    const String done = prefs.getString(NVS_KEY_STATS_RB, "");
+    prefs.end();
+    if (done == s_rollback_mark) return;   // this image was already handled
+
+    snprintf(s_rollback_path, sizeof(s_rollback_path), "/rolledback/%s/%din", version, SCREEN_SIZE);
+    Serial.printf("[STATS] Update rolled back: v%s in slot %s\n", version, bad->label);
+
+    // Off means not sent, now or later. Recording it as handled here is what
+    // stops switching the stats back on next week from reporting it then.
+    if (!analytics_enabled) rollbackMarkHandled("not reported - stats are off");
+}
 
 // Back off and come back, unless the budget is gone.
 static void analyticsRetryLater(const char* why) {
@@ -47,6 +117,8 @@ void analyticsTick() {
     if (!analytics_enabled) {
         s_analytics_done = true;                 // a setting, not a transient
         Serial.println("[STATS] Disabled - nothing sent");
+        // Switched off after boot: the owed report is dropped, not deferred.
+        if (s_rollback_path[0]) rollbackMarkHandled("not reported - stats are off");
         return;
     }
 
@@ -99,16 +171,35 @@ void analyticsTick() {
         return;
     }
 
-    // Past every transient gate: this is the one real attempt. Spend the
-    // one-shot here so a dead endpoint cannot turn into a ping loop.
-    s_analytics_done = true;
+    // Past every transient gate: this is the one real attempt for whichever
+    // ping is due. Spend it here so a dead endpoint cannot turn into a ping
+    // loop. The boot ping always goes first. A rollback report, when one is
+    // owed, is a second one-shot with its own retry budget, starting
+    // ANALYTICS_FOLLOWUP_MS later.
+    const bool rollback_turn = s_boot_sent;
+    s_boot_sent = true;
+    if (rollback_turn || s_rollback_path[0] == '\0') {
+        s_analytics_done = true;
+    } else {
+        s_tries       = 0;
+        s_next_try_ms = millis() + ANALYTICS_FOLLOWUP_MS;
+    }
 
     // Version and panel size, as a path. GoatCounter shows each as its own row,
     // so the dashboard gives the version spread and the 4"/7" split for free.
+    // scripts/fetch_stats.py only counts /boot/ paths, so a rollback report
+    // never shows up as a boot on the homepage.
     char url[160];
-    snprintf(url, sizeof(url),
-             "https://%s/count?p=/boot/%s/%din&t=SonosESP+boot",
-             ANALYTICS_HOST, FIRMWARE_VERSION, SCREEN_SIZE);
+    if (rollback_turn) {
+        snprintf(url, sizeof(url),
+                 "https://%s/count?p=%s&t=SonosESP+rollback",
+                 ANALYTICS_HOST, s_rollback_path);
+    } else {
+        snprintf(url, sizeof(url),
+                 "https://%s/count?p=/boot/%s/%din&t=SonosESP+boot",
+                 ANALYTICS_HOST, FIRMWARE_VERSION, SCREEN_SIZE);
+    }
+    bool rollback_sent = false;
 
     WiFiClientSecure client;
     client.setInsecure();          // same posture as lyrics, weather, art and OTA
@@ -129,7 +220,12 @@ void analyticsTick() {
         // request from being filtered as an unknown bot. No device identifier.
         http.setUserAgent("SonosESP/" FIRMWARE_VERSION " (esp32-p4)");
         int code = http.GET();
-        Serial.printf("[STATS] Ping %s (%d)\n", code == 200 ? "ok" : "failed", code);
+        Serial.printf("[STATS] %s %s (%d)\n", rollback_turn ? "Rollback report" : "Ping",
+                      code == 200 ? "ok" : "failed", code);
+        // Recorded only once GoatCounter has taken it. A failure leaves it
+        // owed and the next boot tries again: still at most one request per
+        // boot, the ceiling the boot ping already has.
+        rollback_sent = rollback_turn && code >= 200 && code < 300;
         http.end();
     } else {
         Serial.println("[STATS] Ping failed - begin()");
@@ -141,6 +237,10 @@ void analyticsTick() {
     last_network_end_ms = millis();
     last_https_end_ms   = millis();
     xSemaphoreGive(network_mutex);
+
+    // After the mutex, not under it: an NVS write has no business holding the
+    // radio's lock.
+    if (rollback_sent) rollbackMarkHandled("reported");
 
     esp_task_wdt_add(NULL);   // re-subscribe; every path above reaches here
 }

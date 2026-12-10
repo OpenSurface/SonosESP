@@ -331,6 +331,7 @@ void setup() {
     lyrics_enabled = wifiPrefs.getBool(NVS_KEY_LYRICS, true);
     amber_shelf_clock = wifiPrefs.getBool(NVS_KEY_SHELF_CLOCK, false);
     analytics_enabled = wifiPrefs.getBool(NVS_KEY_ANALYTICS, ANALYTICS_ENABLED);
+    analyticsNoteRollback();   // needs analytics_enabled; no network, see analytics.h
     blur_bg_enabled = wifiPrefs.getBool(NVS_KEY_BLUR_BG, true);   // #49, defaults on
     // 7" panel variant. MUST be loaded before display_init() — it selects the
     // panel init sequence and DSI timings.
