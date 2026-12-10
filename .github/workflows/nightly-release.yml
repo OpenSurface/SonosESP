@@ -91,24 +91,79 @@ jobs:
         rm -rf .pio
         echo "Build directory cleaned"
 
+    # The Nightly channel offers an update whenever the release tag differs
+    # from the running FIRMWARE_VERSION (src/ui_handlers.cpp: any difference is
+    # a new build). scripts/create_nightly.py happily makes a tag from a STABLE
+    # version.json, and the build then reported that stable version: v2.3.2-
+    # nightly.5a1626c shipped firmware that said 2.3.1, so a panel installed it,
+    # rebooted still on "2.3.1" and was offered it again on every check. Now
+    # every variant can find its asset, that loop would reach all of them, so the
+    # tag is stamped in here: the binary always reports exactly what it was
+    # published as, whichever way the nightly was started.
+    - name: Stamp the nightly tag into FIRMWARE_VERSION
+      if: steps.check_release.outputs.EXISTS == 'false'
+      env:
+        TAG: ${{ inputs.version_tag }}
+      run: |
+        sed -i -E "s/^#define FIRMWARE_VERSION \"[^\"]*\"/#define FIRMWARE_VERSION \"${TAG}\"/" include/ui_common.h
+        got=$(sed -nE 's/^#define FIRMWARE_VERSION "([^"]+)".*/\1/p' include/ui_common.h)
+        if [ "$got" != "$TAG" ]; then
+          echo "::error::Could not stamp FIRMWARE_VERSION (got '$got', want '$TAG')"
+          exit 1
+        fi
+        echo "FIRMWARE_VERSION=$got"
+
     - name: Build firmware
       if: steps.check_release.outputs.EXISTS == 'false'
       env:
         USE_CCACHE: "1"
-      run: pio run
+      # Every variant, not just default_envs (the pre-rev3 4"). OTA picks its
+      # asset by name on the Nightly channel exactly as on Stable, so a nightly
+      # that only carried firmware.bin offered nothing to a rev3 or 7" panel:
+      # "No firmware asset for this build" on every check.
+      run: pio run -e esp32_4inch -e esp32_4inch_r3 -e esp32_7inch -e esp32_7inch_r3
 
     # firmware-merged.bin was dropped in v1.15.1 for the same reason as in
     # auto-release.yml: esptool merge-bin was placing the bootloader at 0x0 when
     # the P4 ROM reads it at 0x2000, and omitting boot_app0.bin at 0xe000, so the
-    # image would not boot. Nothing downloaded it. Note that firmware.bin below is
-    # NOT legacy here — it is the asset the Nightly OTA channel actually installs.
+    # image would not boot. Nothing downloaded it. firmware.bin below is kept for
+    # pre-rev3 4" units still running a firmware that only knew that name.
 
     - name: Create release ZIP
       if: steps.check_release.outputs.EXISTS == 'false'
+      env:
+        TAG: ${{ inputs.version_tag }}
       run: |
-        cd .pio/build/esp32_4inch
-        zip -r ../../../sonos-controller-nightly-v${{ inputs.version_tag }}.zip bootloader.bin partitions.bin firmware.bin
-        echo "Created nightly release ZIP"
+        ROOT="$PWD"
+        mkdir -p dist
+        # Shared assets are only right while they really are identical - the
+        # same check auto-release.yml and deploy-pages.yml run.
+        same() { cmp -s "$1" "$2" || { echo "::error::$1 and $2 differ - a shared release asset would be wrong for one of them"; exit 1; }; }
+        same .pio/build/esp32_4inch/bootloader.bin    .pio/build/esp32_7inch/bootloader.bin
+        same .pio/build/esp32_4inch_r3/bootloader.bin .pio/build/esp32_7inch_r3/bootloader.bin
+        for e in esp32_7inch esp32_4inch_r3 esp32_7inch_r3; do
+          same .pio/build/esp32_4inch/partitions.bin ".pio/build/$e/partitions.bin"
+        done
+        BOOT_APP0="$(find ~/.platformio/packages -name boot_app0.bin -print -quit)"
+        [ -n "$BOOT_APP0" ] || { echo "::error::boot_app0.bin not found under ~/.platformio/packages"; exit 1; }
+
+        # Named per variant, the names src/ui_handlers.cpp looks for, and a
+        # complete zip for each (its own bootloader, so r3 gets the r3 one).
+        for e in 4inch 4inch_r3 7inch 7inch_r3; do
+          v="${e/_/-}"
+          OUT=".pio/build/esp32_${e}"
+          cp "$OUT/firmware.bin" "dist/firmware-${v}.bin"
+          cp "$BOOT_APP0" "$OUT/boot_app0.bin"
+          (cd "$OUT" && zip -r "$ROOT/dist/sonos-controller-nightly-${v}-v${TAG}.zip" bootloader.bin partitions.bin boot_app0.bin firmware.bin)
+        done
+        # firmware.bin stays: it is what pre-rev3 4" units on older nightlies
+        # fall back to (kAllowLegacy), and it is the same 4" image.
+        cp .pio/build/esp32_4inch/firmware.bin      dist/firmware.bin
+        cp .pio/build/esp32_4inch/bootloader.bin    dist/bootloader.bin
+        cp .pio/build/esp32_4inch_r3/bootloader.bin dist/bootloader-r3.bin
+        cp .pio/build/esp32_4inch/partitions.bin    dist/partitions.bin
+        cp "$BOOT_APP0"                             dist/boot_app0.bin
+        ls -l dist
 
     - name: Create GitHub Nightly Release
       if: steps.check_release.outputs.EXISTS == 'false'
@@ -132,10 +187,19 @@ jobs:
           Nightly builds may contain bugs, incomplete features, or breaking changes. Use at your own risk!
 
         files: |
-          sonos-controller-nightly-v${{ inputs.version_tag }}.zip
-          .pio/build/esp32_4inch/firmware.bin
-          .pio/build/esp32_4inch/bootloader.bin
-          .pio/build/esp32_4inch/partitions.bin
+          dist/sonos-controller-nightly-4inch-v${{ inputs.version_tag }}.zip
+          dist/sonos-controller-nightly-4inch-r3-v${{ inputs.version_tag }}.zip
+          dist/sonos-controller-nightly-7inch-v${{ inputs.version_tag }}.zip
+          dist/sonos-controller-nightly-7inch-r3-v${{ inputs.version_tag }}.zip
+          dist/firmware.bin
+          dist/firmware-4inch.bin
+          dist/firmware-4inch-r3.bin
+          dist/firmware-7inch.bin
+          dist/firmware-7inch-r3.bin
+          dist/bootloader.bin
+          dist/bootloader-r3.bin
+          dist/partitions.bin
+          dist/boot_app0.bin
         draft: false
         prerelease: true
         generate_release_notes: false

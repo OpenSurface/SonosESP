@@ -39,7 +39,7 @@ jobs:
     timeout-minutes: 25
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
 
     steps:
     - name: Checkout code
@@ -110,11 +110,11 @@ jobs:
         rm -rf .pio
         echo "Build directory cleaned"
 
-    - name: Build firmware (both screen variants)
+    - name: Build firmware (every screen and silicon variant)
       if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
       env:
         USE_CCACHE: "1"
-      run: pio run -e esp32_4inch -e esp32_4inch_r3 -e esp32_7inch
+      run: pio run -e esp32_4inch -e esp32_4inch_r3 -e esp32_7inch -e esp32_7inch_r3
 
     - name: Copy binaries to web-installer
       if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
@@ -144,9 +144,20 @@ jobs:
         # Shipping the pre-rev3 bootloader with a rev3 app is an untested
         # combination - the only rev3 confirmation we have came via OTA, which
         # replaces the app and leaves the bootloader alone.
-        # partitions.bin IS identical across all three envs, so it stays shared.
+        # partitions.bin IS identical across all four envs, so it stays shared
+        # (the same() checks verify it on every run).
         cp .pio/build/esp32_4inch_r3/bootloader.bin web-installer/bootloader-r3.bin
         cp .pio/build/esp32_4inch_r3/firmware.bin   web-installer/firmware-4inch-r3.bin
+        cp .pio/build/esp32_7inch_r3/firmware.bin   web-installer/firmware-7inch-r3.bin
+        # The shared bootloaders and partition table above are only right while
+        # they really are identical across the envs that use them. Checked here
+        # on every deploy rather than assumed, as auto-release.yml does.
+        same() { cmp -s "$1" "$2" || { echo "::error::$1 and $2 differ - a shared installer file would be wrong for one of them"; exit 1; }; }
+        same .pio/build/esp32_4inch/bootloader.bin    .pio/build/esp32_7inch/bootloader.bin
+        same .pio/build/esp32_4inch_r3/bootloader.bin .pio/build/esp32_7inch_r3/bootloader.bin
+        for e in esp32_7inch esp32_4inch_r3 esp32_7inch_r3; do
+          same .pio/build/esp32_4inch/partitions.bin ".pio/build/$e/partitions.bin"
+        done
         # The legacy manifest.json / firmware.bin alias was removed in v1.15.1:
         # nothing linked to it, and the <=v1.8.4 fleet it served shows 0 downloads.
         ls -la web-installer/
@@ -234,7 +245,16 @@ jobs:
       run: |
         DIST=docs/.vitepress/dist
         missing=0
-        for f in manifest-4inch.json manifest-7inch.json firmware-4inch.bin firmware-7inch.bin bootloader.bin partitions.bin boot_app0.bin; do
+        # Every manifest, and every file each one names, taken from the
+        # manifests themselves. This was a hand-written list that never gained
+        # the rev3 files, so a missing rev3 binary would have published a site
+        # whose rev3 install button 404s.
+        # Built in its own assignment: a command substitution inside a for-list
+        # does not trip bash -e, so a manifest the one-liner cannot parse would
+        # otherwise leave only the manifests themselves checked - and green.
+        PARTS=$(python3 -c "import json,glob; print(' '.join(sorted({p['path'] for m in glob.glob('web-installer/manifest*.json') for b in json.load(open(m))['builds'] for p in b['parts']})))")
+        [ -n "$PARTS" ] || { echo "::error::no firmware parts found in the manifests"; exit 1; }
+        for f in $(cd web-installer && ls manifest*.json) $PARTS; do
           if [ -s "$DIST/$f" ]; then
             echo "ok       $f"
           else
@@ -255,10 +275,40 @@ jobs:
       if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
       uses: actions/upload-pages-artifact@v5
       with:
+        # Named per attempt. "Re-run failed jobs" uploads again into the SAME
+        # run, and deploy-pages refuses outright when it finds two artifacts of
+        # one name ("Multiple artifacts named github-pages"), so with a fixed
+        # name a rerun could never succeed - it is how v2.4.0's deploy stuck.
+        name: github-pages-${{ github.run_attempt }}
         path: './docs/.vitepress/dist'
         retention-days: 1  # Auto-cleanup after 1 day
 
+    # Deployed twice if need be. 6 of 40 runs failed HERE, after everything
+    # else had passed, with "No artifacts named github-pages were found" (the
+    # artifact was there - the API listing raced the upload) or "Deployment
+    # failed, try again later". Both are GitHub-side and transient; before this,
+    # each one left the site a release behind OTA until someone re-ran it.
     - name: Deploy to GitHub Pages
       if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
       id: deployment
+      continue-on-error: true
       uses: actions/deploy-pages@v5
+      with:
+        artifact_name: github-pages-${{ github.run_attempt }}
+        # 5 min, not the action's default 10: if the first attempt dies on its
+        # timeout, the retry still has to fit inside the job's 25 minutes.
+        timeout: 300000
+
+    - name: Wait before retrying the deploy
+      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true' && steps.deployment.outcome == 'failure'
+      run: sleep 45
+
+    - name: Deploy to GitHub Pages (retry)
+      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true' && steps.deployment.outcome == 'failure'
+      id: deployment_retry
+      uses: actions/deploy-pages@v5
+      with:
+        artifact_name: github-pages-${{ github.run_attempt }}
+        # 5 min, not the action's default 10: if the first attempt dies on its
+        # timeout, the retry still has to fit inside the job's 25 minutes.
+        timeout: 300000

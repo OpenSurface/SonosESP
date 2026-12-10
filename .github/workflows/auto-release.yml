@@ -137,11 +137,11 @@ jobs:
         rm -rf .pio
         echo "Build directory cleaned"
 
-    - name: Build firmware (both screen variants)
+    - name: Build firmware (every screen and silicon variant)
       if: steps.check_nightly.outputs.IS_NIGHTLY != 'true' && steps.check_release.outputs.EXISTS == 'false'
       env:
         USE_CCACHE: "1"
-      run: pio run -e esp32_4inch -e esp32_4inch_r3 -e esp32_7inch
+      run: pio run -e esp32_4inch -e esp32_4inch_r3 -e esp32_7inch -e esp32_7inch_r3
 
     - name: Assemble release assets (per-screen)
       if: steps.check_nightly.outputs.IS_NIGHTLY != 'true' && steps.check_release.outputs.EXISTS == 'false'
@@ -149,27 +149,48 @@ jobs:
         VER="${{ steps.get_version.outputs.VERSION }}"
         ROOT="$PWD"
         mkdir -p dist
+        # boot_app0.bin (0xe000) resets otadata. The install guide has always
+        # told manual flashers to take it from the release, and no release ever
+        # carried it - nor did the zips, so a zip flashed over a panel that had
+        # taken an OTA kept booting the old OTA slot. Same file deploy-pages.yml
+        # serves to the web installer.
+        BOOT_APP0="$(find ~/.platformio/packages -name boot_app0.bin -print -quit)"
+        [ -n "$BOOT_APP0" ] || { echo "::error::boot_app0.bin not found under ~/.platformio/packages"; exit 1; }
+        cp "$BOOT_APP0" dist/boot_app0.bin
         # bootloader + partitions are board-level (identical across SCREEN_SIZE) -> share one copy
         cp .pio/build/esp32_4inch/bootloader.bin dist/bootloader.bin
         cp .pio/build/esp32_4inch/partitions.bin dist/partitions.bin
         for s in 4inch 7inch; do
           OUT=".pio/build/esp32_${s}"
           cp "$OUT/firmware.bin" "dist/firmware-${s}.bin"
-          (cd "$OUT" && zip -r "$ROOT/dist/sonos-controller-firmware-${s}-v${VER}.zip" bootloader.bin partitions.bin firmware.bin)
+          cp "$BOOT_APP0" "$OUT/boot_app0.bin"
+          (cd "$OUT" && zip -r "$ROOT/dist/sonos-controller-firmware-${s}-v${VER}.zip" bootloader.bin partitions.bin boot_app0.bin firmware.bin)
         done
 
-        # ESP32-P4 rev 3.x (#203). Deliberately NOT in the loop above, because
-        # that loop leans on the shared bootloader.bin copied before it, and
-        # rev3's bootloader is a DIFFERENT binary (21568 vs 21392 bytes -
-        # espidf.py picks bootloader.rev3.ld.in for that chip_variant). Pairing
-        # the pre-rev3 bootloader with a rev3 app is an untested combination.
-        #
-        # partitions.bin IS byte-identical across all three envs, so the zip
-        # below reuses the env's own copy and the shared asset stays correct.
-        R3=".pio/build/esp32_4inch_r3"
-        cp "$R3/firmware.bin"   dist/firmware-4inch-r3.bin
-        cp "$R3/bootloader.bin" dist/bootloader-r3.bin
-        (cd "$R3" && zip -r "$ROOT/dist/sonos-controller-firmware-4inch-r3-v${VER}.zip" bootloader.bin partitions.bin firmware.bin)
+        # ESP32-P4 rev 3.x (#203), both screens. NOT in the loop above, because
+        # that loop leans on the shared pre-rev3 bootloader.bin, and rev3's
+        # bootloader is a DIFFERENT binary (espidf.py picks bootloader.rev3.ld.in
+        # for that chip_variant). Pairing the pre-rev3 bootloader with a rev3
+        # app is an untested combination. The two rev3 builds share one
+        # bootloader-r3.bin, as the two pre-rev3 builds share bootloader.bin.
+        cp .pio/build/esp32_4inch_r3/bootloader.bin dist/bootloader-r3.bin
+        for s in 4inch 7inch; do
+          OUT=".pio/build/esp32_${s}_r3"
+          cp "$OUT/firmware.bin" "dist/firmware-${s}-r3.bin"
+          cp "$BOOT_APP0" "$OUT/boot_app0.bin"
+          (cd "$OUT" && zip -r "$ROOT/dist/sonos-controller-firmware-${s}-r3-v${VER}.zip" bootloader.bin partitions.bin boot_app0.bin firmware.bin)
+        done
+
+        # The shared assets above are only correct while these really are
+        # identical. That was checked once by hand; it is now checked on every
+        # release, so a board-level change cannot ship one panel the other
+        # panel's bootloader or partition table.
+        same() { cmp -s "$1" "$2" || { echo "::error::$1 and $2 differ - a shared release asset would be wrong for one of them"; exit 1; }; }
+        same .pio/build/esp32_4inch/bootloader.bin    .pio/build/esp32_7inch/bootloader.bin
+        same .pio/build/esp32_4inch_r3/bootloader.bin .pio/build/esp32_7inch_r3/bootloader.bin
+        for e in esp32_7inch esp32_4inch_r3 esp32_7inch_r3; do
+          same .pio/build/esp32_4inch/partitions.bin ".pio/build/$e/partitions.bin"
+        done
         ls -l dist/
 
         # DROPPED in v1.15.1 — firmware-merged-*.bin, firmware-merged.bin, firmware.bin
@@ -206,12 +227,15 @@ jobs:
           dist/firmware-4inch.bin
           dist/firmware-4inch-r3.bin
           dist/firmware-7inch.bin
+          dist/firmware-7inch-r3.bin
           dist/bootloader.bin
           dist/bootloader-r3.bin
           dist/partitions.bin
+          dist/boot_app0.bin
           dist/sonos-controller-firmware-4inch-v${{ steps.get_version.outputs.VERSION }}.zip
           dist/sonos-controller-firmware-4inch-r3-v${{ steps.get_version.outputs.VERSION }}.zip
           dist/sonos-controller-firmware-7inch-v${{ steps.get_version.outputs.VERSION }}.zip
+          dist/sonos-controller-firmware-7inch-r3-v${{ steps.get_version.outputs.VERSION }}.zip
         draft: false
         prerelease: false
         generate_release_notes: true

@@ -37,6 +37,9 @@ jobs:
             screen: 4inch-r3
           - env: esp32_7inch
             screen: 7inch
+          # The 7" on rev 3.x silicon, for the same reason as the 4" one above.
+          - env: esp32_7inch_r3
+            screen: 7inch-r3
 
     steps:
     - name: Checkout code
