@@ -473,10 +473,13 @@ void setup() {
         Serial.printf("  Abort floor:             ~%uKB (ART_TCP_RCVBUF_DL_SAFETY)\n",
                       ART_TCP_RCVBUF_DL_SAFETY/1024);
         Serial.println("  --- PSRAM consumer estimates ---");
-        // The 4" allocates THREE full framebuffers: buf1, buf2 and rotate_buf for
-        // the PPA path. The 7" is native landscape and allocates two.
+        // The 7" is native landscape and allocates two. The 4" allocates ONE with
+        // partial render (DIRECT mode, areas rotated straight into the panel FB),
+        // and three without it: buf1, buf2 and rotate_buf for the full-frame path.
 #if SCREEN_SIZE == 7
         const unsigned fb_count = 2;
+#elif DISPLAY_PARTIAL_RENDER
+        const unsigned fb_count = 1;
 #else
         const unsigned fb_count = 3;
 #endif
