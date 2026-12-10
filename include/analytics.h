@@ -4,7 +4,8 @@
 // ============================================================================
 // Anonymous install counter
 // ----------------------------------------------------------------------------
-// One HTTPS GET, once per boot, so the project can answer "how many panels are
+// One HTTPS GET, once per boot (plus a one-off report after an update rolls
+// back, described below), so the project can answer "how many panels are
 // actually out there". Release download counts measure installs; this measures
 // devices that are switched on.
 //
@@ -13,7 +14,24 @@
 //     GET https://<site>.goatcounter.com/count?p=/boot/<version>/<4|7>in
 //     User-Agent: SonosESP/<version> (esp32-p4)
 //
-// The firmware version and the panel size. Nothing else. Specifically NOT sent:
+// The firmware version and the panel size. Nothing else.
+//
+// One exception, and only after an update has rolled back. If the bootloader
+// reverted the last update (the new build crashed or hung inside its 60s
+// trial, see main.cpp OTA_TRIAL_MS), ONE further request follows the boot
+// ping, once per failed image:
+//
+//     GET https://<site>.goatcounter.com/count?p=/rolledback/<failed version>/<4|7>in
+//     User-Agent: SonosESP/<running version> (esp32-p4)
+//
+// The version that failed and the panel size: the same kind of facts as the
+// boot ping. It is the only signal the project gets that a release is
+// reverting on real panels - from the outside a rollback looks like a panel
+// that simply stayed on the old version. Which image was reported is kept in
+// NVS (NVS_KEY_STATS_RB) on the panel, so it is sent once, not on every boot.
+// That record never leaves the device.
+//
+// Specifically NOT sent, by either request:
 //
 //   * No MAC address. A MAC is a permanent hardware identifier and counts as
 //     personal data under GDPR, and it buys nothing a counter needs.
@@ -27,7 +45,9 @@
 //
 // Off is a first-class state: ANALYTICS_ENABLED below is the build default and
 // Settings > General carries a switch that persists to NVS. When it is off this
-// code makes no network call at all.
+// code makes no network call at all, and a rollback seen while it is off is
+// recorded as handled rather than saved up: switching it back on later does
+// not send it.
 //
 // The call is deliberately unremarkable: it goes through sdioPreWait() and
 // network_mutex like every other network path in this firmware (see
@@ -63,7 +83,19 @@
 // run and the touchscreen is dead.
 #define ANALYTICS_MUTEX_WAIT_MS 500
 
+// Gap between the boot ping and a rollback report on the same boot. The radio
+// gates in analyticsTick() would defer an immediate second attempt anyway (the
+// HTTPS cooldown the first one just stamped); waiting this long first means the
+// follow-up spends none of its retry budget on that.
+#define ANALYTICS_FOLLOWUP_MS   30000UL
+
 // Called once per mainAppTask iteration. Cheap no-op until it has fired.
 void analyticsTick();
+
+// Called once from setup(), after analytics_enabled has been loaded from NVS.
+// Asks the OTA data whether the bootloader rolled an update back and, if that
+// image has not been reported yet, queues the /rolledback ping for
+// analyticsTick(). No network, and no NVS write unless a new rollback is found.
+void analyticsNoteRollback();
 
 #endif // ANALYTICS_H

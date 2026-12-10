@@ -331,6 +331,9 @@ String latest_version = "";
 // Written by checkForUpdates(), read by the toast scheduler in mainAppTask.
 volatile bool ota_update_available = false;
 String download_url = "";
+// Set and cleared together with download_url. Empty when the release asset
+// carries no "digest" (releases published before GitHub added the field).
+String download_sha256 = "";
 int ota_channel = 0;  // 0=Stable, 1=Nightly
 volatile bool ota_in_progress = false;  // Flag to skip non-essential tasks during OTA
 SemaphoreHandle_t ota_progress_mutex = NULL;  // Created in main.cpp

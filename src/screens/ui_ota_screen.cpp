@@ -297,6 +297,7 @@ void createOTAScreen() {
         if (ota_skip_load_reset) { ota_skip_load_reset = false; return; }
         latest_version = "";
         download_url   = "";
+        download_sha256 = "";
         if (lbl_latest_version) lv_label_set_text(lbl_latest_version, "--");
         if (lbl_ota_progress)   lv_label_set_text(lbl_ota_progress, "");
         if (bar_ota_progress)   lv_obj_set_hidden(bar_ota_progress, true);

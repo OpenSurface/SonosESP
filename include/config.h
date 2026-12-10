@@ -525,9 +525,11 @@
 #define NVS_KEY_LYRICS          "lyrics"
 #define NVS_KEY_SHELF_CLOCK     "shelf_clock"    // Amber: clock in the player shelf (#199)
 #define NVS_KEY_ANALYTICS       "stats_on"     // anonymous install counter
+#define NVS_KEY_STATS_RB        "stats_rb"     // rolled-back image already reported (analytics.h)
 #define NVS_KEY_BLUR_BG         "blur_bg"        // Blurred album-art backdrop (#49)
 #define NVS_KEY_OTA_PENDING     "ota_pending"    // Auto-reboot OTA flag
 #define NVS_KEY_OTA_URL         "ota_url"        // Saved firmware URL for auto-reboot OTA
+#define NVS_KEY_OTA_SHA256      "ota_sha256"     // Its release-asset SHA-256 (hex), "" if none
 
 // Response-body caps. HTTPClient::getString() reserves from Content-Length, so an
 // oversized (hostile or simply broken) response would allocate that much internal
