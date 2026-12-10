@@ -72,6 +72,7 @@ struct esp_lcd_dpi_panel_t {
     lcd_color_format_t out_color_format; // Output color format
     dw_gdma_channel_handle_t dma_chan;   // DMA channel
     intr_handle_t brg_intr;              // DSI Bridge interrupt handle
+    bool brg_intr_iram;                  // sonos_scanout: brg_intr really allocated with ESP_INTR_FLAG_IRAM
     dw_gdma_link_list_handle_t link_lists[DPI_PANEL_MAX_FB_NUM]; // DMA link list
     esp_async_fbcpy_handle_t fbcpy_handle; // Use DMA2D to do frame buffer copy
     SemaphoreHandle_t draw_sem;            // A semaphore used to synchronize the draw operations when DMA2D is used
@@ -374,6 +375,7 @@ esp_err_t esp_lcd_new_panel_dpi(esp_lcd_dsi_bus_handle_t bus, const esp_lcd_dpi_
                                  mipi_dsi_bridge_isr_handler, dpi_panel, &dpi_panel->brg_intr);
         if (brg_ret == ESP_OK) {
             isr_flags |= ESP_INTR_FLAG_IRAM;
+            dpi_panel->brg_intr_iram = true;
         }
     }
 #endif
@@ -735,13 +737,36 @@ esp_err_t esp_lcd_dpi_panel_register_event_callbacks(esp_lcd_panel_handle_t pane
     ESP_RETURN_ON_FALSE(panel && cbs, ESP_ERR_INVALID_ARG, TAG, "invalid argument");
     esp_lcd_dpi_panel_t *dpi_panel = __containerof(panel, esp_lcd_dpi_panel_t, base);
 #if CONFIG_LCD_DSI_ISR_CACHE_SAFE
-    if (cbs->on_color_trans_done) {
+    // sonos_scanout: upstream refuses any non-IRAM callback or non-internal
+    // context whenever LCD_DSI_ISR_CACHE_SAFE is set. Here that is forced on,
+    // but each interrupt may have fallen back to the stock flags at panel
+    // creation, and then it is masked during flash writes exactly as in the
+    // SDK. So refuse only when the interrupt that would call a callback really
+    // runs with the cache off; otherwise accept it as the stock driver does.
+    // A refusal is still an error return: a caller that wraps this in
+    // ESP_ERROR_CHECK aborts, so callbacks must be IRAM_ATTR.
+    //  - on_refresh_done: the bridge VSYNC interrupt on rev3 (the HAL has the
+    //    event), the DW-GDMA frame-done interrupt on es (it has not).
+    //  - on_color_trans_done: the DMA2D interrupt (async_fbcpy_done_cb), owned
+    //    by the precompiled SDK and cache-safe only with its own
+    //    CONFIG_DMA2D_ISR_IRAM_SAFE, which neither shipped P4 SDK sets.
+#if MIPI_DSI_BRG_LL_EVENT_VSYNC
+    const bool refresh_isr_iram = dpi_panel->brg_intr_iram;
+#else
+    const bool refresh_isr_iram = sonos_scanout_dw_iram_isr(dpi_panel->dma_chan);
+#endif
+#if CONFIG_DMA2D_ISR_IRAM_SAFE
+    const bool color_isr_iram = true;
+#else
+    const bool color_isr_iram = false;
+#endif
+    if (cbs->on_color_trans_done && color_isr_iram) {
         ESP_RETURN_ON_FALSE(esp_ptr_in_iram(cbs->on_color_trans_done), ESP_ERR_INVALID_ARG, TAG, "on_color_trans_done callback not in IRAM");
     }
-    if (cbs->on_refresh_done) {
+    if (cbs->on_refresh_done && refresh_isr_iram) {
         ESP_RETURN_ON_FALSE(esp_ptr_in_iram(cbs->on_refresh_done), ESP_ERR_INVALID_ARG, TAG, "on_refresh_done callback not in IRAM");
     }
-    if (user_ctx) {
+    if (user_ctx && ((cbs->on_color_trans_done && color_isr_iram) || (cbs->on_refresh_done && refresh_isr_iram))) {
         ESP_RETURN_ON_FALSE(esp_ptr_internal(user_ctx), ESP_ERR_INVALID_ARG, TAG, "user context not in internal RAM");
     }
 #endif // CONFIG_LCD_DSI_ISR_CACHE_SAFE
