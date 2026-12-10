@@ -14,6 +14,7 @@
 #include "clock_screen.h"
 #include <esp_task_wdt.h>
 #include <esp_ota_ops.h>    // pending-verify guard in ev_install_update()
+#include <mbedtls/sha256.h> // download digest check in performOTAUpdate()
 #include "ui_fonts.h"
 
 // ============================================================================
@@ -554,6 +555,26 @@ static bool isSemverNewer(const String& candidate, const String& current) {
     return false;                          // numerically equal is not newer
 }
 
+// The release asset's SHA-256 as 64 lowercase hex characters, or "" when there
+// is none. GitHub's releases API gives each asset a "digest" of the form
+// "sha256:<hex>"; releases published before GitHub added the field have no
+// digest, and anything malformed is treated the same way, so the download
+// then runs exactly as it did before the check existed.
+static String assetSha256(JsonObject asset) {
+    const char* d = asset["digest"] | "";
+    if (strncmp(d, "sha256:", 7) != 0) return "";
+    d += 7;
+    if (strlen(d) != 64) return "";
+    String hex;
+    hex.reserve(64);
+    for (int i = 0; i < 64; i++) {
+        const char c = d[i];
+        if (!isxdigit((unsigned char)c)) return "";
+        hex += (char)tolower((unsigned char)c);
+    }
+    return hex;
+}
+
 static void checkForUpdates() {
     if (WiFi.status() != WL_CONNECTED) {
         if (lbl_ota_status) {
@@ -833,23 +854,30 @@ static void checkForUpdates() {
 
             // Reset before scanning: on a release with no matching asset this otherwise
             // retains the URL from a previous check and the UI still offers to install it.
+            // The digest travels with the URL it belongs to, through every path
+            // below, so a stale one can never be checked against another file.
             download_url = "";
+            download_sha256 = "";
             String legacy_url = "";
+            String legacy_sha256 = "";
             JsonArray assets = releaseObj["assets"];
             for (JsonObject asset : assets) {
                 String name = asset["name"].as<String>();
                 if (name.indexOf(kVariantAsset) >= 0) {
                     download_url = asset["browser_download_url"].as<String>();
+                    download_sha256 = assetSha256(asset);
                     // Use HTTPS directly - ESP32-P4 supports it with WiFiClientSecure
                     break;  // exact variant match wins
                 }
                 if (kAllowLegacy && name.indexOf("firmware.bin") >= 0) {
                     legacy_url = asset["browser_download_url"].as<String>();
+                    legacy_sha256 = assetSha256(asset);
                 }
             }
             if (download_url.length() == 0 && legacy_url.length() > 0) {
                 Serial.println("[OTA] Variant asset not found - using legacy firmware.bin");
                 download_url = legacy_url;
+                download_sha256 = legacy_sha256;
             }
             if (download_url.length() == 0) {
                 Serial.printf("[OTA] No firmware asset for this build (%s) in release\n", kVariantAsset);
@@ -1121,6 +1149,7 @@ static void otaCheckDMA() {
         prefs.begin(NVS_NAMESPACE, false);
         prefs.putBool(NVS_KEY_OTA_PENDING, true);
         prefs.putString(NVS_KEY_OTA_URL, download_url.c_str());
+        prefs.putString(NVS_KEY_OTA_SHA256, download_sha256.c_str());
         prefs.end();
         if (lbl_ota_status) {
             lv_label_set_text(lbl_ota_status, MDI_REFRESH " Restarting to apply update...");
@@ -1196,6 +1225,55 @@ static void performOTAUpdate() {
     // PHASE 4: CLEAR NETWORK STATE AND VERIFY DMA
     // ================================================================
     otaCheckDMA();  // polls TIME_WAIT sockets; restarts if DMA still low; sets WiFi mode
+
+    // ── Download digest ──────────────────────────────────────────────────────
+    //
+    // Every byte handed to Update.write() is also fed to a running SHA-256, and
+    // the result must match the release asset's "digest" before Update.end()
+    // is allowed to switch the boot slot. That proves the bytes in the slot are
+    // the file GitHub published, byte for byte, across every resume.
+    //
+    // What it catches: a truncated, corrupted or mis-spliced download (a Range
+    // resume that appended the wrong bytes), checked against an independent
+    // reference rather than the image itself. To be accurate about the margin:
+    // Update.end() -> esp_ota_set_boot_partition() already runs
+    // esp_image_verify(), which checks the image checksum and the SHA-256
+    // appended to it (hash_appended=1 in our headers, checked on a 4" build),
+    // so a damaged image was already refused there, as "Could Not Activate The
+    // Firmware". What only this check proves is that a self-consistent image is
+    // the asset that was offered, and it names the failure as the download.
+    //
+    // What it does NOT catch: a man-in-the-middle. The digest arrives over the
+    // same setInsecure() TLS as the firmware, so anyone able to swap the file
+    // can swap the digest too. This is an integrity check, not authenticity.
+    //
+    // Cost: one ~110-byte context on this stack, no buffers. The hardware SHA
+    // engine reads `buff` in place (internal, DMA-capable), so nothing is
+    // allocated per chunk. Any hashing error turns the check off for this
+    // download rather than failing it, because a hashing fault is not evidence
+    // that the image is bad: the install then proceeds as it did before.
+    // The early exits further down return without mbedtls_sha256_free(). That
+    // is fine on this port: free only zeroises the context, and the engine's
+    // lock is taken and released inside each update() call, never held across.
+    bool digest_check = download_sha256.length() == 64;
+    for (unsigned i = 0; digest_check && i < 64; i++) {
+        if (!isxdigit((unsigned char)download_sha256[i])) digest_check = false;
+    }
+    if (digest_check) {
+        Serial.printf("[OTA] Expected SHA-256: %s\n", download_sha256.c_str());
+    } else {
+        Serial.println("[OTA] Release asset has no SHA-256 digest - skipping the digest check");
+    }
+    mbedtls_sha256_context sha_ctx;
+    mbedtls_sha256_init(&sha_ctx);
+    // Starts (or restarts) the running hash at byte 0 of the file.
+    auto shaRestart = [&]() {
+        if (!digest_check) return;
+        mbedtls_sha256_free(&sha_ctx);
+        mbedtls_sha256_init(&sha_ctx);
+        if (mbedtls_sha256_starts(&sha_ctx, 0) != 0) digest_check = false;
+    };
+    shaRestart();
 
     // ── Close the USB console before the download window (issue #156) ───────
     //
@@ -1386,6 +1464,7 @@ static void performOTAUpdate() {
                     httpCode, part_len, expected);
                 if (update_begun) { Update.abort(); update_begun = false; }
                 written = 0;
+                shaRestart();   // the next attempt hashes the file from byte 0 again
                 httpPtr->end(); clientPtr->stop();
                 delete httpPtr; delete clientPtr;
                 httpPtr = nullptr; clientPtr = nullptr;
@@ -1530,6 +1609,11 @@ static void performOTAUpdate() {
                         break;
                     }
                     written += w;
+                    // Exactly the bytes that reached Update, in order. A resume
+                    // continues the same running hash, as it continues `written`.
+                    if (digest_check && mbedtls_sha256_update(&sha_ctx, buff, w) != 0) {
+                        digest_check = false;
+                    }
                 }
 
                 chunk_count++;
@@ -1633,6 +1717,32 @@ static void performOTAUpdate() {
 
     Serial.printf("[OTA] Download complete: %d bytes in %lus\n", written, (millis() - download_start) / 1000);
     vTaskDelay(pdMS_TO_TICKS(500));
+
+    // Digest gate (see "Download digest" above). Before Update.end(), which is
+    // what selects the new slot: a mismatch must leave the running build as the
+    // boot image. Update.abort() drops the session without touching otadata.
+    if (digest_check) {
+        uint8_t got[32];
+        char got_hex[65];
+        if (mbedtls_sha256_finish(&sha_ctx, got) == 0) {
+            for (int i = 0; i < 32; i++) snprintf(got_hex + 2 * i, 3, "%02x", got[i]);
+            if (strcasecmp(got_hex, download_sha256.c_str()) != 0) {
+                mbedtls_sha256_free(&sha_ctx);
+                Update.abort();
+                if (lbl_ota_status) {
+                    lv_label_set_text(lbl_ota_status, MDI_ALERT " Download corrupted - try again");
+                    lv_obj_set_style_text_color(lbl_ota_status, COL_ERROR, 0);
+                }
+                lv_tick_inc(10);
+                lv_refr_now(NULL);
+                otaRecovery();
+                return;
+            }
+        }
+        // finish() failing is a hashing fault, not a bad image: fall through
+        // and let Update.end() verify the image the way it always has.
+    }
+    mbedtls_sha256_free(&sha_ctx);
 
     // START INSTALL
     if (bar_ota_progress) lv_bar_set_value(bar_ota_progress, 0, LV_ANIM_OFF);
@@ -1882,6 +1992,7 @@ void ev_install_update(lv_event_t* e) {
     prefs.begin(NVS_NAMESPACE, false);
     prefs.putBool(NVS_KEY_OTA_PENDING, true);
     prefs.putString(NVS_KEY_OTA_URL, download_url.c_str());
+    prefs.putString(NVS_KEY_OTA_SHA256, download_sha256.c_str());
     prefs.end();
 
     Serial.println("[OTA] URL saved to NVS — restarting for boot OTA");
@@ -1928,7 +2039,11 @@ void triggerPendingOTA() {
     Preferences prefs;
     prefs.begin(NVS_NAMESPACE, false);
     String saved_url = prefs.getString(NVS_KEY_OTA_URL, "");
+    // Saved alongside the URL by the same writer. Absent when the previous
+    // build predates the digest check, which simply skips it.
+    String saved_sha256 = prefs.getString(NVS_KEY_OTA_SHA256, "");
     prefs.remove(NVS_KEY_OTA_URL);
+    prefs.remove(NVS_KEY_OTA_SHA256);
     prefs.end();
 
     lv_screen_load(scr_ota);
@@ -1939,6 +2054,7 @@ void triggerPendingOTA() {
     if (saved_url.length() > 0) {
         Serial.printf("[OTA] Auto-trigger: using saved URL (no pre-OTA HTTPS - max DMA preserved)\n");
         download_url = saved_url;
+        download_sha256 = saved_sha256;
         if (lbl_ota_status) {
             lv_label_set_text(lbl_ota_status, MDI_REFRESH " Resuming update after restart...");
             lv_obj_set_style_text_color(lbl_ota_status, COL_TEXT, 0);

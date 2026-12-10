@@ -258,6 +258,7 @@ extern lv_obj_t *bar_ota_progress;
 extern lv_obj_t *dd_ota_channel;
 extern String latest_version;
 extern String download_url;
+extern String download_sha256;  // download_url's asset digest, 64 lowercase hex or ""
 extern int ota_channel;  // 0=Stable, 1=Nightly
 extern volatile bool ota_in_progress;  // Flag to skip non-essential tasks during OTA
 extern SemaphoreHandle_t ota_progress_mutex;  // Protects OTA progress updates and state
