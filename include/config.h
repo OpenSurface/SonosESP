@@ -110,6 +110,10 @@
     // JC4880P443C in a dark room.
     #define BRIGHTNESS_DIM_MIN  1
     #define LCD_RST             5       // Reset GPIO for ST7701
+    // Backlight PWM line. Must match EXAMPLE_PIN_NUM_BK_LIGHT in
+    // lib/st7701_lcd/st7701_lcd.cpp; used here only to hold it dark before
+    // display_init() (display_hold_backlight_dark()).
+    #define LCD_BACKLIGHT_PIN   23
     #define TOUCH_GT911_SDA     7
     #define TOUCH_GT911_SCL     8
     #define TOUCH_GT911_INT     -1      // Not used
@@ -131,6 +135,14 @@
     // lower "Dimmed brightness" would only be a number that changes nothing.
     #define BRIGHTNESS_DIM_MIN  5
     #define LCD_RST             23      // Reset GPIO for JD9165 (CoopsInChina fork)
+    // Backlight PWM line. Must match BACKLIGHT_PIN in lib/jd9165_lcd/
+    // jd9165_lcd.cpp. Yes, the same GPIO as LCD_RST above: the fork drives one
+    // line as both. Holding it low keeps the panel dark only UNTIL display_init():
+    // the JD9165 reset routine drives this line high, low, high, which lights the
+    // backlight through panel init (the 4" likewise starts LEDC at 100% there).
+    // So the hold covers a restart's dark gap, not a cold boot's init. Sipquel
+    // holds this pin low on the same board, with the same limit.
+    #define LCD_BACKLIGHT_PIN   23
     #define TOUCH_GT911_SDA     7
     #define TOUCH_GT911_SCL     8
     #define TOUCH_GT911_INT     11

@@ -286,8 +286,9 @@ void createGeneralScreen() {
             // restart flashed blue for a couple of seconds. The panel wizard and
             // the OTA path already do exactly this ("don't flash garbage on the
             // way down"); the Restart button simply had not copied them.
-            display_set_brightness(0);
-            vTaskDelay(pdMS_TO_TICKS(150));
+            // All three now share display_prepare_for_restart(), which also
+            // puts the panel itself to sleep.
+            display_prepare_for_restart();
             ESP.restart();
         }, LV_EVENT_CLICKED, NULL);
 

@@ -217,6 +217,11 @@ static void logResetReason() {
 }
 
 void setup() {
+    // First, before the 500 ms serial settle: nothing drives the backlight line
+    // until display_init(), and after a warm restart it can come up lit over a
+    // panel with no picture. display_init() takes the pin over for PWM.
+    display_hold_backlight_dark();
+
     Serial.begin(SERIAL_BAUD_RATE);
     delay(500);
 
@@ -666,6 +671,7 @@ void setup() {
         // Restart to return to normal operation; NVS_KEY_OTA_PENDING is already false.
         rebootNoteCause(reboot_log::CAUSE_OTA_FAILED);
         vTaskDelay(pdMS_TO_TICKS(5000));  // let user read the error message
+        display_prepare_for_restart();    // after the 5 s, so the message stays readable
         ESP.restart();
     }
 
@@ -1005,6 +1011,7 @@ static void mainAppTask(void* param) {
                                 rebootNoteCause(reboot_log::CAUSE_DMA_RECONNECT);
                                 esp_task_wdt_reset();
                                 vTaskDelay(pdMS_TO_TICKS(1000));
+                                display_prepare_for_restart();
                                 esp_restart();
                             }
                         }
@@ -1027,6 +1034,7 @@ static void mainAppTask(void* param) {
                         rebootNoteCause(reboot_log::CAUSE_WIFI_TIMEOUT);
                         esp_task_wdt_reset();
                         vTaskDelay(pdMS_TO_TICKS(1000));
+                        display_prepare_for_restart();
                         esp_restart();
                     }
                 } else {
@@ -1036,6 +1044,7 @@ static void mainAppTask(void* param) {
                     rebootNoteCause(reboot_log::CAUSE_DMA_WIFI_STOP);
                     esp_task_wdt_reset();
                     vTaskDelay(pdMS_TO_TICKS(1000));
+                    display_prepare_for_restart();
                     esp_restart();
                 }
             }

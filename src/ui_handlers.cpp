@@ -1138,8 +1138,7 @@ static void otaCheckDMA() {
         lv_refr_now(NULL);
         vTaskDelay(pdMS_TO_TICKS(2000));
         rebootNoteCause(reboot_log::CAUSE_OTA);
-        display_set_brightness(0);
-        vTaskDelay(pdMS_TO_TICKS(100));
+        display_prepare_for_restart();
         ESP.restart();
         return;  // unreachable
     }
@@ -1674,8 +1673,7 @@ static void performOTAUpdate() {
             vTaskDelay(pdMS_TO_TICKS(1000));
 
             rebootNoteCause(reboot_log::CAUSE_OTA);
-            display_set_brightness(0);
-            vTaskDelay(pdMS_TO_TICKS(100));
+            display_prepare_for_restart();
 
             ESP.restart();
         } else {
@@ -1863,8 +1861,7 @@ void ev_install_update(lv_event_t* e) {
     lv_refr_now(NULL);
     vTaskDelay(pdMS_TO_TICKS(1500));  // let user see the message
     rebootNoteCause(reboot_log::CAUSE_OTA);
-    display_set_brightness(0);
-    vTaskDelay(pdMS_TO_TICKS(100));
+    display_prepare_for_restart();
     ESP.restart();
 }
 
