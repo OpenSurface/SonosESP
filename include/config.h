@@ -137,8 +137,11 @@
     #define LCD_RST             23      // Reset GPIO for JD9165 (CoopsInChina fork)
     // Backlight PWM line. Must match BACKLIGHT_PIN in lib/jd9165_lcd/
     // jd9165_lcd.cpp. Yes, the same GPIO as LCD_RST above: the fork drives one
-    // line as both, so holding it low before display_init() is also what the
-    // reset pulse does first. Sipquel holds this pin low on the same board.
+    // line as both. Holding it low keeps the panel dark only UNTIL display_init():
+    // the JD9165 reset routine drives this line high, low, high, which lights the
+    // backlight through panel init (the 4" likewise starts LEDC at 100% there).
+    // So the hold covers a restart's dark gap, not a cold boot's init. Sipquel
+    // holds this pin low on the same board, with the same limit.
     #define LCD_BACKLIGHT_PIN   23
     #define TOUCH_GT911_SDA     7
     #define TOUCH_GT911_SCL     8

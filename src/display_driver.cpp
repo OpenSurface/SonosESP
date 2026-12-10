@@ -671,6 +671,12 @@ void display_prepare_for_restart(void) {
     } else {
         restart_wait_ms(RESTART_DISPOFF_SETTLE_MS + RESTART_SLPIN_SETTLE_MS);
     }
+
+    // Once more, last. The guard in display_set_brightness() is a load then a
+    // write, so an auto-dim fade frame on the other core that loaded
+    // restart_pending just before it was set could still write its level after
+    // the 0 above. Every such frame has run by now; this write is the last one.
+    display_set_brightness(0);
 }
 
 void display_hold_backlight_dark(void) {
