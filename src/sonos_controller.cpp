@@ -1931,7 +1931,8 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
             // Suppress pollingTask before the SOAP fires: art_download_in_progress=true blocks
             // the early-exit guard. Without this, pollingTask races through during the 200ms
             // vTaskDelay and fires GetPositionInfo concurrently with the Next SOAP + subsequent
-            // updateTrackInfo SOAP — 3 simultaneous TCP teardowns overflow C6 pkt_rxbuff → :928.
+            // updateTrackInfo SOAP — 3 simultaneous TCP teardowns exhaust the esp-hosted RX
+            // packet pool (P4 internal DMA, not a C6 buffer) → :928.
             art_download_in_progress = true;
             sendSOAP(transportTarget(), "AVTransport", "Next", "<InstanceID>0</InstanceID>",
                      nullptr, SOAP_TRANSPORT_TIMEOUT_MS);

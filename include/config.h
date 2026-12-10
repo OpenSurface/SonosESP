@@ -629,7 +629,8 @@
 #define SDIO_TRACK_CHANGE_SETTLE_MS     0   // Disabled: Sonos lib is pure SOAP-polling (no UPnP subscriptions,
                                             // no WiFiServer, no NOTIFY events). Long idle → C6 power-save → crash.
 #define SDIO_POST_STORM_SETTLE_MS       0   // Disabled: storm gate (3000ms) + any settle = too much idle → C6 SDIO
-                                            // DMA clock-gates → pkt_rxbuff fills on wake burst. Even 1000ms settle
+                                            // DMA clock-gates → wake burst exhausts the P4's esp-hosted RX
+                                            // packet pool (internal DMA, see above). Even 1000ms settle
                                             // (total 4000ms idle) crashes. Kept at 0 for the record: this comment
                                             // is the only place that finding is written down. Nothing reads it.
 #define SDIO_TCP_CLOSE_MS             200   // TCP FIN-ACK drain after http.end() (non-TLS)

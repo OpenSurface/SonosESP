@@ -460,7 +460,7 @@ void setup() {
         Serial.printf("  IRAM/DRAM:  %4uKB free / %4uKB total\n",
                       int_free/1024, int_total/1024);
         Serial.println("  --- DMA SRAM consumer estimates ---");
-        Serial.printf("  WiFi/SDIO permanent:     ~%uKB (pkt_rxbuff, DMA descs, HMAC, LMAC)\n",
+        Serial.printf("  WiFi/SDIO permanent:     ~%uKB (hosted RX pool, DMA descs, HMAC, LMAC)\n",
                       wifi_used/1024);
         Serial.printf("  lwIP TIME_WAIT PCBs:     0-??KB (variable; use [SOAP/DMA] logs)\n");
         Serial.printf("  Art TCP SO_RCVBUF=%uKB:   ~9KB  (during art HTTP download only)\n",

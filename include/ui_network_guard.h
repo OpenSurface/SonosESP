@@ -18,7 +18,8 @@
  *                              (SDIO_HTTPS_COOLDOWN_MS = 3s).
  *                              Use only when the caller itself does HTTPS (lyrics, HTTPS art,
  *                              clock weather). Do NOT use for plain HTTP callers (sendSOAP,
- *                              local Sonos art) — it created 3s SDIO idle → pkt_rxbuff :928.
+ *                              local Sonos art) — it created 3s SDIO idle → :928 (esp-hosted
+ *                              RX packet pool, P4 internal DMA, exhausted on the wake burst).
  *
  * Returns: false if abort_flag1 or abort_flag2 became true during any wait.
  *          true  if all cooldowns passed without abort.

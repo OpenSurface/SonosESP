@@ -52,6 +52,13 @@ control flow in the SDIO read task. The other upstream 2.12.13 changes
 (pre-allocated pool, bus-fault detection, OOM log lines) are not ported
 either. The pool itself is untouched: no trim, no `--wrap`.
 
+So this is the known remaining gap: a device short of DMA RAM at the moment a
+new largest burst arrives (mostly early after boot, or after a transport
+restart) can still abort, now at `sdio_drv.c:1010` (`*buf`) or
+`sdio_drv.c:1313` (`rxbuff`) instead of `:928`. If a tester reports either,
+port upstream 2.12.13's allocate-before-free in `sdio_rx_get_buffer()` and its
+drop-the-read path in `sdio_read_task()`.
+
 ## Pins
 
 `scripts/hosted_sdio_override.py` fails the build if any of these change.

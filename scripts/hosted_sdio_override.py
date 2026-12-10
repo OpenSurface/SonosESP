@@ -177,16 +177,34 @@ def link_gate(target, source, env):
               "patched src/%s/sdio_drv.c is NOT what runs." % (TAG, ARCHIVE_MEMBER, OVERRIDE_DIR))
         return 1
 
-    owners = re.findall(r"\.text\.bus_init_internal\s+0x[0-9a-fA-F]+\s+0x[0-9a-fA-F]+\s+(\S+)", text)
-    ours = [o for o in owners if OVERRIDE_DIR in o.replace("\\", "/") and o.endswith("sdio_drv.c.o")]
-    if not ours or len(ours) != len(owners):
+    # The map lists --gc-sections victims under "Discarded input sections",
+    # with address 0, BEFORE the real layout. A symbol named there was dropped,
+    # not linked, so only look at the layout part and only at placed (non-zero)
+    # addresses.
+    marker = text.find("Linker script and memory map")
+    if marker < 0:
+        print("%s ERROR: the linker map has no 'Linker script and memory map' "
+              "section; cannot verify the SDIO override." % TAG)
+        return 1
+    layout = text[marker:]
+
+    def placed_owners(section):
+        return re.findall(r"\.text\.%s\s+0x0*[1-9a-fA-F][0-9a-fA-F]*\s+0x[0-9a-fA-F]+\s+(\S+)"
+                          % re.escape(section), layout)
+
+    def ours(owner):
+        return OVERRIDE_DIR in owner.replace("\\", "/") and owner.endswith("sdio_drv.c.o")
+
+    owners = placed_owners("bus_init_internal")
+    if not owners or not all(ours(o) for o in owners):
         print("%s ERROR: bus_init_internal must come from src/%s/sdio_drv.c; the "
-              "map says %r" % (TAG, OVERRIDE_DIR, owners))
+              "map places it from %r" % (TAG, OVERRIDE_DIR, owners))
         return 1
 
-    if not re.search(r"\.text\.hosted_rx_stats_get\s", text):
-        print("%s ERROR: hosted_rx_stats_get is not linked; nothing reads the "
-              "drop counters." % TAG)
+    owners = placed_owners("hosted_rx_stats_get")
+    if not owners or not all(ours(o) for o in owners):
+        print("%s ERROR: hosted_rx_stats_get is not linked from src/%s/sdio_drv.c "
+              "(map: %r); nothing reads the drop counters." % (TAG, OVERRIDE_DIR, owners))
         return 1
 
     print("%s OK: sdio_drv.c from src/%s replaces the archive's (%s)"
