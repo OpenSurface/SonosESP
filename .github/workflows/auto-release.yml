@@ -45,28 +45,11 @@ jobs:
     # paths ships firmware reporting the PREVIOUS version. The OTA check then sees
     # latest != current forever: it offers an update, installs the same build, and
     # still reports the old number. Cheap to run twice; ruinous to skip here.
+    #
+    # This and the three "Gate" steps below live in scripts/release_gates.py, so
+    # each can be run on a desk against real inputs before a release relies on it.
     - name: Guard — version.json, manifests and FIRMWARE_VERSION must agree
-      run: |
-        python - <<'PY'
-        import glob, json, re, sys
-        failed = False
-        ver_json = json.load(open('version.json'))['version']
-        m = re.search(r'FIRMWARE_VERSION\s+"([^"]+)"', open('include/ui_common.h').read())
-        ver_fw = m.group(1) if m else None
-        print(f"version.json={ver_json}  FIRMWARE_VERSION={ver_fw}")
-        if ver_fw != ver_json:
-            print(f"MISMATCH  include/ui_common.h says {ver_fw}, version.json says {ver_json}")
-            failed = True
-        for mf in sorted(glob.glob('web-installer/manifest*.json')):
-            mv = json.load(open(mf)).get('version')
-            if mv != ver_json:
-                print(f"MISMATCH  {mf} says {mv}, version.json says {ver_json}")
-                failed = True
-        if failed:
-            print("\nRefusing to publish a release whose firmware reports a different version.")
-            sys.exit(1)
-        print("Versions agree.")
-        PY
+      run: python3 scripts/release_gates.py sources
 
     - name: Check if nightly version
       id: check_nightly
@@ -95,6 +78,42 @@ jobs:
         fi
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    # Release gates. They run only when this run would publish (stable version,
+    # no release yet), so a version.json push that publishes nothing still ends
+    # green as before, and before the build, so a refused release costs seconds.
+    #
+    # Who may publish. Every stable release goes to the whole Stable fleet over
+    # the air, and the only thing that starts one is a version.json change
+    # reaching main - whoever pushed or merged it. The repository owner is the
+    # OpenSurface organisation, which is never an actor, so the account is named.
+    # Automation does not reach this: stats.yml commits with GITHUB_TOKEN (and
+    # never touches version.json), and GitHub starts no workflow from such a
+    # push; dependabot does not edit version.json. A re-run is checked too:
+    # triggering_actor is whoever pressed re-run.
+    - name: Gate — release started by an allowed account
+      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true' && steps.check_release.outputs.EXISTS == 'false'
+      env:
+        ALLOWED: pizza-init,${{ github.repository_owner }}
+        ACTOR: ${{ github.actor }}
+        TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+      run: python3 scripts/release_gates.py actor --allowed "$ALLOWED" --actor "$ACTOR" --triggering-actor "$TRIGGERING_ACTOR"
+
+    # The version must go up. /releases/latest, which every panel's update check
+    # reads, is the most RECENTLY published stable release, not the highest, and
+    # isSemverNewer() only offers a higher one. A release numbered at or below
+    # the current one would become "latest" and hide it: every panel would report
+    # "up to date" until the next release. Nightly tags (X.Y.Z-nightly.*) are not
+    # stable releases and are ignored. A failed listing fails the step.
+    - name: Gate — version.json must be greater than the latest stable release
+      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true' && steps.check_release.outputs.EXISTS == 'false'
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        VERSION: ${{ steps.get_version.outputs.VERSION }}
+      run: |
+        set -euo pipefail
+        gh release list --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName' > "$RUNNER_TEMP/release-tags.txt"
+        python3 scripts/release_gates.py version-up --version "$VERSION" --tags-file "$RUNNER_TEMP/release-tags.txt"
 
     - name: Set up Python
       if: steps.check_nightly.outputs.IS_NIGHTLY != 'true' && steps.check_release.outputs.EXISTS == 'false'
@@ -195,6 +214,19 @@ jobs:
         # If a single-file flash image is ever wanted again, do NOT reintroduce
         # esptool: PlatformIO already emits .pio/build/<env>/firmware.factory.bin
         # with the correct 0x2000/0x8000/0xe000/0x10000 layout on every build.
+
+    # The guard above reads FIRMWARE_VERSION from the source; this reads it from
+    # every image about to be published (the dist/ OTA assets and the per-env
+    # builds the zips are made from), which proves the build used it. The image
+    # header's esp_app_desc_t cannot do this job here: pioarduino links the
+    # Arduino core's prebuilt one, and v2.4.0's says version "14a0af9", project
+    # "arduino-lib-builder". Globs, not a list of envs, so a variant added to the
+    # build is checked without editing this step; an empty glob fails.
+    - name: Gate — every built image reports version.json's version
+      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true' && steps.check_release.outputs.EXISTS == 'false'
+      env:
+        VERSION: ${{ steps.get_version.outputs.VERSION }}
+      run: python3 scripts/release_gates.py image --version "$VERSION" 'dist/firmware-*.bin' '.pio/build/*/firmware.bin'
 
     - name: Create GitHub Release
       if: steps.check_nightly.outputs.IS_NIGHTLY != 'true' && steps.check_release.outputs.EXISTS == 'false'
