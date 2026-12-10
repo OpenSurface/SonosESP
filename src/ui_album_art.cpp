@@ -557,6 +557,38 @@ static DecodeResult decodeToRGB565(uint8_t* buf, size_t len, bool isJPEG, bool i
             png.close();
             return kDecodeFail;
         }
+        // PNGdec's own size check is not enough. It refuses a row (iPitch) that
+        // does not fit ucPixels[PNG_MAX_BUFFERED_PIXELS], but decode() keeps TWO
+        // rows there - current and previous, each pitch+1 with up to 15 bytes of
+        // alignment before each - so anything between half and all of the buffer
+        // passes and then writes past it. With the default 2562 that is a 600px
+        // RGB logo (pitch 1800): ~1KB into ucFileBuf, the compressed input being
+        // inflated; at the widest accepted pitch, ~550 bytes past the object.
+        // Found by Benoit Goudy in #212 as heap corruption on the S3 panel.
+        //
+        // Refused here rather than fixed with a bigger buffer: `png` lives in
+        // internal RAM, and room for a 1024px RGBA row pair would cost ~5.6KB of
+        // the DMA-capable pool. What it turns away - RGB wider than 421px,
+        // RGBA wider than 316px - already decoded wrong, as the second row
+        // overwrote the input inflate was reading. Station logos come at 145px.
+        {
+            int ch;
+            switch (png.getPixelType()) {
+                case PNG_PIXEL_TRUECOLOR:       ch = 3; break;
+                case PNG_PIXEL_GRAY_ALPHA:      ch = 2; break;
+                case PNG_PIXEL_TRUECOLOR_ALPHA: ch = 4; break;
+                default:                        ch = 1; break;  // grayscale, indexed
+            }
+            const size_t pitch = ((size_t)w * ch * png.getBpp() + 7) / 8;
+            const size_t need  = 2 * (pitch + 1) + 2 * 15;
+            if (need > PNG_MAX_BUFFERED_PIXELS) {
+                Serial.printf("[ART] PNG %dx%d type %d: two %u-byte rows exceed PNGdec's %u-byte buffer - refused\n",
+                              w, h, png.getPixelType(), (unsigned)pitch,
+                              (unsigned)PNG_MAX_BUFFERED_PIXELS);
+                png.close();
+                return kDecodeFail;
+            }
+        }
         size_t decoded_size = (size_t)w * h * 2;
         uint16_t* decoded_buffer = (uint16_t*)heap_caps_malloc(decoded_size, MALLOC_CAP_SPIRAM);
         if (!decoded_buffer) {
