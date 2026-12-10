@@ -608,10 +608,20 @@
 // =============================================================================
 // SDIO CRASH DEFENCE (ESP32-P4 + ESP32-C6 SDIO architecture)
 // =============================================================================
-// The C6 WiFi chip connects to the P4 host via SDIO. C6 has a fixed-size
-// pkt_rxbuff. Concurrent TCP traffic (HTTP response residue + SOAP responses
-// + UPnP NOTIFY events) overflows it → C6 asserts sdio_push_data_to_queue:928
-// → SDIO host spins in tight register-poll loop → Interrupt WDT on CPU0.
+// The C6 WiFi chip connects to the P4 host via SDIO. "pkt_rxbuff" is NOT a
+// fixed C6 buffer, as this comment used to say: it is the P4's own per-packet
+// RX buffer in esp-hosted's host driver, taken from a grow-only pool that
+// mallocs internal DMA RAM whenever its free list is empty. Concurrent TCP
+// traffic (HTTP response residue + SOAP responses + UPnP NOTIFY events)
+// arriving while DMA RAM is exhausted made that malloc fail, and esp-hosted
+// 2.12.3 then did `assert(pkt_rxbuff)` at sdio_push_data_to_queue
+// sdio_drv.c:928: the P4 aborted and rebooted, nothing on the C6 side.
+//
+// src/esp_hosted_sdio/ now drops that one packet instead (as upstream 2.12.13
+// does) and counts it in the [HOSTED] log line. A drop is not free: TCP has to
+// retransmit it, and a dropped RPC fragment makes the waiting esp_wifi_* call
+// time out. So the spacing below still matters; it just no longer decides
+// between working and rebooting.
 // All values below are calibrated for this hardware. Do NOT reduce without testing.
 #define SDIO_GENERAL_COOLDOWN_MS      200   // Min gap between any two network operations
 #define SDIO_HTTPS_COOLDOWN_MS       3000   // TLS teardown residue — 2000ms insufficient (DMA AES alloc failure)

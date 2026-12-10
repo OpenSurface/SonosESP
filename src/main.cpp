@@ -22,6 +22,7 @@
 #include "ui_fonts.h"
 #include "screenshot.h"
 #include "analytics.h"
+#include "hosted_rx_stats.h"  // esp-hosted RX drop + pool counters (src/esp_hosted_sdio)
 #if SCREEN_SIZE == 7
 #include "../lib/jd9165_lcd/jd9165_panels.h"
 #endif
@@ -826,6 +827,49 @@ void logHeapStatus() {
     DMA_LOG("ClkBg:%d ", clockBgTaskHandle ? uxTaskGetStackHighWaterMark(clockBgTaskHandle) : 0);
     DMA_LOG("Lyrics:%d bytes free\n", lyricsTaskHandle ? uxTaskGetStackHighWaterMark(lyricsTaskHandle) : 0);
 
+    // esp-hosted RX: packets dropped where sdio_drv.c:928 used to assert, and
+    // the size of its grow-only packet pool in internal DMA RAM. Read here, on
+    // mainAppTask, never from the RX task that writes them.
+    //
+    // Always printed, but only when something moved: a drop, or the pool
+    // growing (it only ever grows, a few times early on). On a healthy device
+    // that is a handful of lines per boot, not a line a minute, which keeps it
+    // clear of the USB CDC cost described at DEBUG_DMA_TELEMETRY. Without this
+    // line a drop leaves no trace at all: esp-hosted's own logs are compiled
+    // out (CONFIG_LOG_MAXIMUM_LEVEL=1).
+    {
+        static uint32_t last_drops = 0, last_tx = 0, last_errs = 0, last_blocks = 0;
+        hosted_rx_stats_t hs;
+        hosted_rx_stats_get(&hs);
+        const uint32_t blocks = hs.pool_in_use + hs.pool_free;
+        const bool moved = hs.rx_drop_pkts != last_drops ||
+                           hs.tx_drop_pkts != last_tx ||
+                           hs.rx_stream_errors != last_errs ||
+                           (hs.pool_valid && blocks > last_blocks);
+        if (moved) {
+            Serial.printf("[HOSTED] RX dropped %lu pkts (+%lu, %lu B, %lu RPC), TX dropped %lu, "
+                          "%lu stream errs | pool %lu blocks (%lu in use) = %luKB DMA\n",
+                          (unsigned long)hs.rx_drop_pkts,
+                          (unsigned long)(hs.rx_drop_pkts - last_drops),
+                          (unsigned long)hs.rx_drop_bytes,
+                          (unsigned long)hs.rx_drop_serial,
+                          (unsigned long)hs.tx_drop_pkts,
+                          (unsigned long)hs.rx_stream_errors,
+                          (unsigned long)blocks, (unsigned long)hs.pool_in_use,
+                          (unsigned long)(blocks * hs.pool_block_bytes / 1024));
+        } else {
+            DMA_LOG("[HOSTED] RX dropped %lu | pool %lu blocks (%lu in use)\n",
+                    (unsigned long)hs.rx_drop_pkts, (unsigned long)blocks,
+                    (unsigned long)hs.pool_in_use);
+        }
+        last_drops = hs.rx_drop_pkts;
+        last_tx    = hs.tx_drop_pkts;
+        last_errs  = hs.rx_stream_errors;
+        // A transport restart destroys the pool and starts a new one, so the
+        // high-water follows the live pool rather than the boot.
+        if (hs.pool_valid) last_blocks = blocks;
+    }
+
     // Warn if heap or DMA is getting low
     if (free_heap < 50000) {
         Serial.println("[HEAP] WARNING: Low memory!");
@@ -1011,7 +1055,10 @@ static void mainAppTask(void* param) {
                         // (from before the ~40s reconnect window), so all sdioPreWait
                         // cooldowns would be near-zero and art would fire immediately —
                         // concurrent with the polling task's first updateQueue() (which
-                        // queued up during reconnect) → pkt_rxbuff overflow → :928.
+                        // queued up during reconnect). Two bursts at once on a DMA heap
+                        // that has only just recovered is what exhausted esp-hosted's
+                        // RX packet buffers: the sdio_drv.c:928 assert until
+                        // src/esp_hosted_sdio/ turned it into dropped packets.
                         // Setting them to now enforces the full inter-download (1s) and
                         // queue-poll (3s) cooldowns on the first post-reconnect download.
                         last_art_download_end_ms = millis();
