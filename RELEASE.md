@@ -43,7 +43,8 @@ the same source via PlatformIO envs (see `platformio.ini`):
 
 - `partitions.bin` is **identical across all four**, and `bootloader.bin` across the two pre-rev3 envs; rev3 has its own `bootloader-r3.bin`, shared by the two rev3 envs. A release ships one copy of each, and every workflow `cmp`s them before publishing.
 - `boot_app0.bin` (otadata reset at `0xe000`) ships as its own asset and inside every zip.
-- OTA picks its asset by exact name (`src/ui_handlers.cpp`). Image headers declare chip revisions 0..65535, so nothing else stops a rev3 panel taking a pre-rev3 image: **renaming an asset breaks updates for that variant.**
+- OTA picks its asset by exact name (`src/ui_handlers.cpp`): **renaming an asset breaks updates for that variant.**
+- Each `firmware-*.bin` header declares the chip revisions its SDK supports (`scripts/stamp_chip_window.py`): pre-rev3 **v0.1–v1.99**, rev3 **v3.1–v3.99**. A wrong-family image is refused by the panel's OTA (`Update failed: Could Not Activate The Firmware`, nothing installed), by the bootloader, and by esptool. Releases up to v2.4.0 declared 0..65535, i.e. no limit. `bootloader*.bin` are not stamped.
 - **Legacy `firmware.bin` / `firmware-merged.bin` were removed in v1.15.1.** Both showed 0 downloads on every release from v1.13.0 onward while the per-screen assets in those same releases saw real traffic, so the ≤v1.8.4 fleet they existed for is gone. The merged images were also malformed (see below).
 
 ---

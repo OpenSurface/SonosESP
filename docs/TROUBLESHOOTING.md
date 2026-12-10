@@ -135,6 +135,9 @@ Either of these answers it:
 
   A board reporting `rev v3.x` needs the rev3 build. If the log shows nothing
   of ours at all, that is itself the symptom: the firmware is not starting.
+  Builds newer than v2.4.0 declare their chip range in the image, so the
+  bootloader says it outright instead of starting the wrong one, e.g.
+  `chip revision check failed. Required <= v1.99, found v3.2.`
 - **esptool** reports it directly, e.g. `ESP32-P4 (revision v3.2)`.
 - **7-inch only: the board sticker.** A label ending `-V2`, or with no
   V-number, is a v1.x chip; `-V3` (GUITION's P4V3X) is v3.x. The "V2" is the
@@ -160,8 +163,16 @@ OTA keeps the two apart automatically: a rev3 unit asks for
 `firmware-4inch-r3.bin` (or `firmware-7inch-r3.bin`) and will not accept the
 pre-rev3 asset.
 
-**Do not hand-install the wrong one.** It is not refused and it does not roll
-back by itself — recovery is a cable reinstall of the correct build.
+Builds newer than v2.4.0 also carry their chip range in the image header, so
+even a wrong file is refused before it is installed: the update screen shows
+`Update failed: Could Not Activate The Firmware` and the panel keeps running
+the version it had.
+
+**Do not hand-install the wrong one by cable.** A v2.4.0 or older image is not
+refused and does not roll back by itself; a newer one is refused by the
+bootloader, which then starts an older version only if one is still in the
+other app slot, and otherwise leaves the screen dark. Either way, recovery is a
+cable reinstall of the correct build.
 
 ---
 

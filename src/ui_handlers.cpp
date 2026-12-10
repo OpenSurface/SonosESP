@@ -809,13 +809,14 @@ static void checkForUpdates() {
             // and compile-time HAL register layouts, so an image runs only on
             // the revision family it was built for (platformio.ini has detail).
             //
-            // NOTHING in the image stops a cross-install. Both variants'
-            // headers carry min_chip_rev_full=0 / max_chip_rev_full=65535
-            // (pioarduino's elf2image passes no --min/--max-rev-full), so the
-            // bootloader accepts either, and a wrong one dies in the app before
-            // the backlight comes on. The OTA trial rolls back a crash or reset
-            // inside its 60 s, but not a hang. The asset name chosen here is
-            // the real guard, which is why it must match exactly.
+            // Images after v2.4.0 also carry their chip window in the header
+            // (scripts/stamp_chip_window.py: pre-rev3 1..199, rev3 301..399),
+            // so a wrong one fails Update.end() - esp_ota_set_boot_partition()
+            // verifies the image against this chip - and is never activated.
+            // Up to v2.4.0 the headers said 0..65535 and a wrong image was
+            // accepted, then died before the backlight came on. The asset
+            // name chosen here is still what picks the file, which is why it
+            // must match exactly; the header is the backstop.
             //
             // The substring match is exact in every direction that matters:
             // "firmware-4inch-r3.bin" does not contain "firmware-4inch.bin"
