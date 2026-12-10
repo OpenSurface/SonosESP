@@ -277,15 +277,17 @@ void setup() {
 
     // Silicon revision, and which revision THIS image was built for (#203).
     //
-    // Logged because the failure it guards against is completely silent: a
-    // pre-rev3 image on rev3 silicon is refused by the BOOTLOADER, before any
-    // of our code runs, so the only symptom is a dark panel and a log with
-    // nothing of ours in it. Printing both numbers means any future log answers
-    // "is this board/image pair even compatible" on its first line, instead of
-    // someone losing an evening to it as in #203.
+    // Logged because the failure it guards against is nearly silent: nothing
+    // refuses a pre-rev3 image on rev3 silicon (every header we build declares
+    // chip revisions 0..65535, so the bootloader accepts it), and the image then
+    // dies in the app, built for the other revision's ROM addresses, memory map
+    // and register layouts - often before this line, leaving a dark panel and a
+    // log with nothing of ours in it. Printing both numbers means any future log
+    // answers "is this board/image pair even compatible" on its first line,
+    // instead of someone losing an evening to it as in #203.
     //
     // The CONFIG_* values come from the board's chip_variant: esp32-p4 ->
-    // esp32p4_es (declares v1.0..v1.99), esp32-p4_r3 -> esp32p4 (v3.1..v3.99).
+    // esp32p4_es (declares v0.1..v1.99), esp32-p4_r3 -> esp32p4 (v3.1..v3.99).
     {
         const unsigned rev = efuse_hal_chip_revision();
         Serial.printf("[CHIP] ESP32-P4 rev v%u.%u - image built for v%u.%u..v%u.%u (%s)\n",

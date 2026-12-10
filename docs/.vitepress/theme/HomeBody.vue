@@ -42,7 +42,7 @@ const community = [
     gear: 'Sonos Beam 2 + 2 Symfonisk frames', who: '@johnhenrick3-cpu',
     issue: 'https://github.com/OpenSurface/SonosESP/issues/97',
     alt: '4-inch SonosESP with a Brennan B3 jukebox' },
-  { src: '/community/kitchen-7in.jpg', t: 'Kitchen table · 7″ variant (beta)',
+  { src: '/community/kitchen-7in.jpg', t: 'Kitchen table · 7″ variant',
     gear: 'Sonos Move 2', who: '@johnhenrick3-cpu',
     issue: 'https://github.com/OpenSurface/SonosESP/issues/95',
     alt: '7-inch SonosESP variant on a kitchen table' },

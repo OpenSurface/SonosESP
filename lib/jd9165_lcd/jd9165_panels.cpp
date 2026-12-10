@@ -1,3 +1,4 @@
+#include "sdkconfig.h"
 #include "jd9165_panels.h"
 
 /*
@@ -79,10 +80,24 @@ static const jd9165_lcd_init_cmd_t jd9165_init_old[] = {
 // Timings are GUITION's, per variant.
 // ---------------------------------------------------------------------------
 const JD9165PanelDef JD9165_PANELS[] = {
+#if !CONFIG_ESP32P4_SELECTS_REV_LESS_V3
+    // ESP32-P4 rev 3.x (esp32_7inch_r3): GUITION's P4V3X boards carry the same
+    // New_Panel glass and init table, but a v3 chip cannot make 52 MHz from its
+    // DPI clock source and lands on 48 MHz, which gave stripes and flicker. So
+    // ask for 48 MHz and shorten the horizontal front porch 160 -> 96 to keep
+    // ~59 Hz: (1024+24+136+96) x (600+2+21+12) = 1280 x 635, 48e6 / 812800 =
+    // 59.06 Hz. Tessera JC1060P470C issue #21 (a v3.2 board, stable like this),
+    // as adopted by the sister project Sipquel. Not yet run on a rev3 7" here.
+    {   "Newer screen",
+        "Screens bought recently. Try this first.",
+        nullptr, 0,                       // driver's built-in New_Panel table
+        48,  24, 136,  96,  2, 21, 12 },
+#else
     {   "Newer screen",
         "Screens bought recently. Try this first.",
         nullptr, 0,                       // driver's built-in New_Panel table
         52,  24, 136, 160,  2, 21, 12 },
+#endif
 
     {   "Older screen",
         "Earlier batch, before the panel was changed.",

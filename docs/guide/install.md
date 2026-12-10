@@ -40,19 +40,23 @@ panels.
 
 Grab `bootloader.bin`, `partitions.bin`, `boot_app0.bin` and the firmware for
 your panel (`firmware-4inch.bin` or `firmware-7inch.bin`) from the
-[latest release](https://github.com/OpenSurface/SonosESP/releases/latest).
+[latest release](https://github.com/OpenSurface/SonosESP/releases/latest), or the
+zip for your panel, which holds all four. Releases up to v2.4.0 did not include
+`boot_app0.bin`; for those, take it from the installer site:
+<https://opensurface.github.io/SonosESP/boot_app0.bin>.
 
 ::: warning ESP32-P4 revision 3.x boards need a different set
-GUITION now ship some 4" panels with **ESP32-P4 rev 3.x** silicon under the
-same product code. Those boards need `firmware-4inch-r3.bin` **and**
+GUITION now ship some panels with **ESP32-P4 rev 3.x** silicon under the
+same product code. Those boards need the `-r3` firmware for their size
+(`firmware-4inch-r3.bin` or `firmware-7inch-r3.bin`) **and**
 `bootloader-r3.bin` — the rev3 bootloader is a different binary, so do not mix
 it with the shared one. `partitions.bin` and `boot_app0.bin` are the same for
 both.
 
 The two revisions have different internal memory maps, so one image cannot
 serve both. `esptool.py --chip esp32p4 --port COM9 chip_id` prints which you
-have, e.g. `ESP32-P4 (revision v3.2)`. The browser installer has its own
-**4-inch (rev 3.x)** option.
+have, e.g. `ESP32-P4 (revision v3.2)`. In the browser installer, pick
+**Revision v3.x** after choosing the panel.
 
 Installing the wrong set gives a black screen. It is recoverable — reinstall
 the correct one over the top — but it will not roll back on its own.
@@ -86,7 +90,7 @@ On a rev 3.x board use the rev3 env, which selects the right silicon target,
 linker script and bootloader in one go:
 
 ```bash
-pio run -e esp32_4inch_r3 --target upload
+pio run -e esp32_4inch_r3 --target upload    # or -e esp32_7inch_r3
 ```
 
 ## Updating later

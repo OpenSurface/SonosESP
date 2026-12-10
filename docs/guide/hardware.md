@@ -4,7 +4,7 @@ SonosESP runs on GUITION ESP32-P4 + ESP32-C6 touchscreen boards. Both sizes
 build from the same source, and the installer and updater pick the right image
 for you.
 
-|  | 4-inch (stable) | 7-inch (beta) |
+|  | 4-inch | 7-inch |
 |---|---|---|
 | Board | GUITION JC4880P443C | GUITION JC1060P470C |
 | Display | 800×480, ST7701 | 1024×600, JD9165 |
@@ -21,13 +21,19 @@ touch controller and Wi-Fi arrangement are all specific to these.
 
 ## Which one should I get?
 
-The **4-inch** is the one to buy. It is the main target and gets the most
-testing.
+Either. Both run the same firmware with the same features, and both update
+over the air.
 
-The **7-inch** works and people are using it daily, but it has had far less
-testing. GUITION also ship two different LCD panels under the same product code,
-so the firmware includes a first-boot wizard that works out which one you have —
-see [7-inch screens](/MULTI_SCREEN_SUPPORT).
+The **4-inch** is the compact one: a portrait screen that fits on a shelf or a
+bedside table. The **7-inch** is a bigger landscape screen. GUITION ship two
+different LCD panels under its product code, so the firmware includes a
+first-boot wizard that works out which one you have — see
+[7-inch screens](/MULTI_SCREEN_SUPPORT).
+
+Some boards of both sizes now carry **ESP32-P4 rev 3.x** silicon, which needs its
+own build. The installer asks, and
+[Troubleshooting](/TROUBLESHOOTING#black-screen-from-the-very-first-install-esp32-p4-rev-3-x)
+explains how to tell.
 
 ## What else you need
 

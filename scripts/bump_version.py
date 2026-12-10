@@ -23,27 +23,20 @@ VERSION_FILES = {
         'type': 'json',
         'key': 'version'
     },
-    'web-installer/manifest-4inch.json': {     # canonical 4"
-        'type': 'json',
-        'key': 'version'
-    },
-    'web-installer/manifest-7inch.json': {     # canonical 7" (placeholder until firmware exists)
-        'type': 'json',
-        'key': 'version'
-    },
-    # Added with the rev3 variant (#206) but not here, so the first stable bump
-    # after it left this manifest behind - and auto-release.yml's guard, which
-    # checks every web-installer/manifest*.json, would have failed the release.
-    'web-installer/manifest-4inch-r3.json': {  # ESP32-P4 rev 3.x 4"
-        'type': 'json',
-        'key': 'version'
-    },
     'include/ui_common.h': {
         'type': 'regex',
         'pattern': r'#define FIRMWARE_VERSION "([^"]+)"',
         'replacement': '#define FIRMWARE_VERSION "{version}"'
     }
 }
+
+# Every web-installer manifest, found by the SAME glob auto-release.yml's
+# version guard checks. They used to be listed by hand: the rev3 manifest
+# (#206) was added to the site and not here, the next stable bump left it on
+# the old version, and that guard would have failed the release. A new
+# variant now cannot be forgotten.
+for _manifest in sorted(Path('web-installer').glob('manifest*.json')):
+    VERSION_FILES[_manifest.as_posix()] = {'type': 'json', 'key': 'version'}
 
 def get_current_version():
     """Read current version from version.json"""

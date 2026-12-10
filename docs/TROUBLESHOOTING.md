@@ -109,9 +109,14 @@ the setting anyway. The check runs itself.
 
 ## Black screen from the very first install (ESP32-P4 rev 3.x)
 
-If a brand-new 4" panel flashes and verifies without error but the screen and
+If a brand-new panel (4" or 7") flashes and verifies without error but the screen and
 backlight never come on, the board most likely has **ESP32-P4 revision 3.x**
 silicon and needs the separate rev3 build.
+
+On a **7-inch**, rule out the LCD wizard first: if the backlight is on and the
+screen shows colour bars, stripes or a blank picture, that is the wizard
+[above](#_7-inch-screen-stripes-or-blank-after-flashing) - wait for it, do not
+reinstall. The rev3 symptom is the backlight never coming on at all.
 
 GUITION began shipping rev3 chips under the same product code. Nothing on the
 outside of the box distinguishes them.
@@ -120,7 +125,7 @@ outside of the box distinguishes them.
 
 Either of these answers it:
 
-- **The web installer** — pick **4-inch (rev 3.x)** instead of **4-inch**. If
+- **The web installer** — pick **Revision v3.x** instead of **v1.x or older**. If
   you guessed wrong, reinstall the other one over the top; nothing is damaged.
 - **The serial log**, from v2.3.2 onwards, prints it on the first few lines:
 
@@ -147,7 +152,8 @@ rather than mixing parts.
 ### Updating
 
 OTA keeps the two apart automatically: a rev3 unit asks for
-`firmware-4inch-r3.bin` and will not accept the pre-rev3 asset.
+`firmware-4inch-r3.bin` (or `firmware-7inch-r3.bin`) and will not accept the
+pre-rev3 asset.
 
 **Do not hand-install the wrong one.** It is not refused and it does not roll
 back by itself — recovery is a cable reinstall of the correct build.

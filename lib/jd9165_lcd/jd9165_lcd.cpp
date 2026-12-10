@@ -121,10 +121,9 @@ void jd9165_lcd::begin(uint8_t variant)
     // PLL_F20M, which the rev3 HAL aborts on. See the longer note in
     // lib/st7701_lcd/st7701_lcd.cpp.
     //
-    // UNTESTED, and currently unreachable: no 7" r3 build env exists, because
-    // nobody has a rev3 7" panel - the 7" itself is not hardware-validated yet.
-    // Fixed here anyway so the driver is correct the day one appears, rather
-    // than leaving a known abort() in it.
+    // Live in the esp32_7inch_r3 env (firmware-7inch-r3.bin). Not yet confirmed
+    // on a rev3 7" panel: the 4" r3 build is what proved the PLLREF clock
+    // source on rev3 silicon (#203), and this is the same fix.
     bus_config.phy_clk_src = MIPI_DSI_PHY_PLLREF_CLK_SRC_DEFAULT;
 #endif
     ESP_ERROR_CHECK(esp_lcd_new_dsi_bus(&bus_config, &mipi_dsi_bus));

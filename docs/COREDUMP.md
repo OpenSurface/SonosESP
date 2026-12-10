@@ -56,7 +56,8 @@ python -m esp_coredump --chip esp32p4 --port COM9 \
     info_corefile .pio/build/esp32_4inch/firmware.elf
 ```
 
-Use `esp32_7inch` for the 7" build, and your own serial port.
+Use `esp32_7inch` for the 7" build, the `_r3` env (`esp32_4inch_r3` /
+`esp32_7inch_r3`) on ESP32-P4 rev 3.x silicon, and your own serial port.
 
 ### The ELF has to match the build that crashed
 

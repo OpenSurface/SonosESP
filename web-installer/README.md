@@ -1,18 +1,23 @@
 # web-installer/
 
-**Not a web page.** This directory holds the two ESP Web Tools manifests, and it
+**Not a web page.** This directory holds the four ESP Web Tools manifests, and it
 is the staging area the release workflow builds firmware into.
 
 | File | Purpose |
 |---|---|
 | `manifest-4inch.json` | ESP Web Tools manifest for the 4″ panel |
+| `manifest-4inch-r3.json` | the 4″ panel on ESP32-P4 rev 3.x silicon |
 | `manifest-7inch.json` | ESP Web Tools manifest for the 7″ panel |
+| `manifest-7inch-r3.json` | the 7″ panel on ESP32-P4 rev 3.x silicon |
+
+The rev3 pair use `bootloader-r3.bin`; the rest of their parts are shared.
 
 ## How it fits together
 
-`.github/workflows/deploy-pages.yml` compiles both panel variants and copies the
-artefacts here (`bootloader.bin`, `partitions.bin`, `boot_app0.bin`,
-`firmware-4inch.bin`, `firmware-7inch.bin`), verifies that every part each
+`.github/workflows/deploy-pages.yml` compiles all four variants and copies the
+artefacts here (`bootloader.bin`, `bootloader-r3.bin`, `partitions.bin`,
+`boot_app0.bin`, `firmware-4inch.bin`, `firmware-4inch-r3.bin`,
+`firmware-7inch.bin`, `firmware-7inch-r3.bin`), verifies that every part each
 manifest names actually exists at the offset it claims, then stages the binaries
 **and these manifests** into `docs/public/`. VitePress copies `docs/public/`
 verbatim to the site root, so the manifests keep the exact `/manifest-4inch.json`
