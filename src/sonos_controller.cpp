@@ -2776,7 +2776,7 @@ void SonosController::updateGroupInfo() {
 //
 //   - refreshGroupTopology() lowercases its whole GetZoneGroupState response before
 //     parsing, because RINCON case varies between firmwares;
-//   - fetchTopologyCoordinators() in sonos_discovery.cpp lowercases too;
+//   - fetchZoneTopology() in sonos_discovery.cpp lowercases too;
 //   - the x-rincon: transport URI carries whatever the speaker felt like sending.
 //
 // Eight places across the controller and the UI decided membership with a plain
@@ -2839,9 +2839,8 @@ bool SonosController::refreshGroupTopology(bool force) {
     }
 
     // Goes through sendSOAP so it inherits network_mutex and the SDIO cooldowns.
-    // (fetchTopologyCoordinators() in sonos_discovery.cpp issues its own raw
-    // HTTPClient request and does NOT — that is the known CR-2 discovery path, and
-    // is not a pattern to copy here.)
+    // (fetchZoneTopology() in sonos_discovery.cpp issues its own raw HTTPClient
+    // request so it can stream the body; it takes network_mutex by hand.)
     String resp = sendSOAP("ZoneGroupTopology", "GetZoneGroupState", "");
     if (resp.length() == 0) return false;
 
