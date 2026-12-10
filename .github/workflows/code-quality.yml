@@ -152,6 +152,12 @@ jobs:
 
       - name: Run cppcheck
         # || true: don't fail here — let the SARIF upload + summary step control pass/fail
+        #
+        # -i src/fonts: those files are lv_font_conv output (glyph bitmaps), not
+        # code. Each carries `#if LV_VERSION_CHECK(7, 4, 0) || LVGL_VERSION_MAJOR >= 8`,
+        # and the cppcheck on ubuntu-26.04 (ubuntu-latest from Dec 2026) reports
+        # that macro as a syntaxError - 26 errors that failed every run, on files
+        # nobody edits by hand.
         run: |
           cppcheck \
             --enable=warning,performance,portability \
@@ -168,6 +174,7 @@ jobs:
             -D ARDUINO \
             -D CONFIG_SPIRAM \
             -I include \
+            -i src/fonts \
             src/ include/ \
             2> cppcheck.xml || true
 
