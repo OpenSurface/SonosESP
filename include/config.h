@@ -263,6 +263,17 @@
 // body[] is a single static shared under network_mutex, so this is a one-off
 // cost in internal RAM, not per-request.
 #define SOAP_BODY_SIZE          4096    // sendSOAP() envelope buffer
+#define SOAP_TIMEOUT_MS         2000    // sendSOAP() read timeout, every call by default
+// One user tap on the transport: Play, Pause, Next, Previous, Seek from the
+// network task's command queue, and nothing else. A grouped stereo pair starting
+// a radio stream answered Play after more than 2s, so the request timed out
+// although it had worked and the next tap undid it.
+//
+// NOT for the multi-call chains (playPlaylist, playContainer): they run on the
+// UI task from a Browse tap, and that task only feeds the 30s watchdog in its
+// loop. Up to nine transport calls at 6s each would reboot the panel on a slow
+// speaker, where 2s each stays at the ~13s worst case they always had.
+#define SOAP_TRANSPORT_TIMEOUT_MS 6000
 #define SOAP_MAX_ARGS           3700    // rejected above this; leaves ~110B slack
 
 #define SONOS_CMD_QUEUE_SIZE    10      // Command queue depth
@@ -381,7 +392,27 @@
 // because which of those two dominates decides the fix. If the rotate
 // dominates, PPA is the answer. If the transfer dominates, PPA changes nothing
 // and partial render mode is the answer.
+#ifndef DISPLAY_PERF_TRACE
 #define DISPLAY_PERF_TRACE      0
+#endif
+
+// ── Partial render (4" only) ────────────────────────────────────────────────
+// 1: LVGL redraws only what changed (DIRECT mode, one landscape buffer) and the
+//    PPA rotates each changed area straight into the panel's frame buffer.
+// 0: the previous path - full 800x480 redraw, full-frame rotate into a staging
+//    buffer, then a DMA2D copy of all 750KB to the panel, every frame.
+// The full-frame path moved 1.5MB of PSRAM per frame whatever changed (see the
+// trace note above); this moves only the changed pixels. The 7" panel is
+// native landscape and is unaffected.
+//
+// Measured on the bench (DISPLAY_PERF_TRACE=1), scrolling a service list:
+//   full frame : 50ms/frame (render 35 + rotate/push 15), 384,000 px, 14fps
+//   partial    : 20ms/frame (render 13 + rotate/push 7.5), ~165,000 px, 30fps
+// and on the idle player (progress bar, lyric line) 60ms -> 2.5ms per frame.
+// The 30fps also needs LVGL on real time - see lv_tick_set_cb in main.cpp.
+#ifndef DISPLAY_PARTIAL_RENDER
+#define DISPLAY_PARTIAL_RENDER  1
+#endif
 
 
 // =============================================================================
@@ -634,6 +665,8 @@
                                             // if WiFi dynamic RX buffers allocate ~15KB after dl-start passes, this
                                             // catches the resulting DMA drop before it hits the crash floor (~6-7KB).
                                             // Confirmed crash floor: 6744 bytes. 8KB = 6744 + ~1.3KB safety margin.
+#define ART_READ_STALL_MS            8000   // Abort an art download that delivers nothing for this long
+                                            // while the peer keeps the socket open (it holds network_mutex)
 #define SDIO_QUEUE_POLL_COOLDOWN_MS  3000   // After updateQueue() 20KB Browse response residue (was 2000, too short)
 #define SDIO_POST_QUEUE_DRAIN_MS     1000   // Polling task: drain Browse response before next cycle
 

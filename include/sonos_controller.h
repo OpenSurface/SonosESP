@@ -10,6 +10,7 @@
 #include "freertos/task.h"
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
+#include "config.h"   // SOAP_TIMEOUT_MS, the sendSOAP() default
 
 #define MAX_SONOS_DEVICES 32
 #define QUEUE_ITEMS_MAX 50  // Keep at 50 for stable performance
@@ -171,8 +172,11 @@ private:
     // shared currentDeviceIndex that the polling task reads concurrently.
     // out_code, when given, receives this call's HTTP result. Use it instead of
     // lastSoapHttpCode() whenever the value decides anything - see below.
+    // timeout_ms: SOAP_TIMEOUT_MS unless the call is a single user transport
+    // command - see SOAP_TRANSPORT_TIMEOUT_MS for why only those.
     String sendSOAP(SonosDevice* dev, const char* service, const char* action,
-                    const char* args, int* out_code = nullptr);
+                    const char* args, int* out_code = nullptr,
+                    uint32_t timeout_ms = SOAP_TIMEOUT_MS);
     // Why the last sendSOAP() failed. It returns an empty String for every
     // failure - a refusal by the speaker and a timeout we gave up on look
     // identical to the caller - and AddURIToQueue has to tell them apart: a 500

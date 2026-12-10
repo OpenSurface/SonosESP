@@ -170,7 +170,7 @@ String SonosController::sendSOAP(const char* service, const char* action, const 
 // at the wrong speaker. dev->ip and the dev->errorCount/connected bookkeeping below all
 // correctly apply to whichever device is targeted.
 String SonosController::sendSOAP(SonosDevice* dev, const char* service, const char* action,
-                                 const char* args, int* out_code) {
+                                 const char* args, int* out_code, uint32_t timeout_ms) {
     if (!dev) return "";
 
     // Validate args size to prevent buffer overflow. The envelope wrapper below is
@@ -224,7 +224,11 @@ String SonosController::sendSOAP(SonosDevice* dev, const char* service, const ch
         if (clock_photo_in_progress) {
             Serial.println("[SOAP] Deferred - clock photo has the radio (expected)");
         } else {
-            Serial.println("[SOAP] Failed to acquire network mutex - request failed");
+            // Name the holder: "nothing reacts" is a task sitting on this mutex.
+            TaskHandle_t holder = xSemaphoreGetMutexHolder(network_mutex);
+            Serial.printf("[SOAP] %s.%s: network mutex busy for %dms (held by %s) - request failed\n",
+                          service, action, NETWORK_MUTEX_TIMEOUT_MS,
+                          holder ? pcTaskGetName(holder) : "?");
         }
         // Nothing was sent, so say that rather than leaving the last call's code.
         last_soap_http_code = SOAP_NOT_SENT;
@@ -300,7 +304,12 @@ String SonosController::sendSOAP(SonosDevice* dev, const char* service, const ch
     // HTTP/1.1 keep-alive (persistent connections cause -1 / connection-refused errors).
     HTTPClient http;
     http.begin(url);
-    http.setTimeout(2000);
+    // SOAP_TIMEOUT_MS, or SOAP_TRANSPORT_TIMEOUT_MS for a single user transport
+    // command (config.h says why only those). 6s outlasts NETWORK_MUTEX_TIMEOUT_MS
+    // (5s), so a poll queued behind a slow Play can give up with "mutex busy";
+    // that path leaves errorCount alone and the next poll follows 300ms later,
+    // whereas a Play that times out here counts toward the disconnect below.
+    http.setTimeout(timeout_ms);
     http.addHeader("Content-Type", "text/xml; charset=\"utf-8\"");
     // Tell Sonos to close the connection after the response. Sonos already does this
     // (no keep-alive per comment above), but making it explicit ensures the server
@@ -330,13 +339,14 @@ String SonosController::sendSOAP(SonosDevice* dev, const char* service, const ch
         // This is transient - don't count as error.
         // Read and discard the 500 response body: this lets the server send its FIN
         // alongside/after the body → we reach CLOSE_WAIT → passive close → no TIME_WAIT.
-        http.getString();
+        // The body is the UPnP fault; its <errorCode> says why (701: nothing to play).
+        String fault = http.getString();
         last_transient_500_ms = millis();  // arm 3s storm gate in art task pre-wait (unthrottled)
         // Throttle logging to avoid spam (only log first 500 in a burst)
         static unsigned long last_500_log = 0;
         if (millis() - last_500_log > 2000) {  // 2s throttle
-            Serial.printf("[SOAP] Transient 500 for %s.%s | adlp=%d heap=%u dma=%u\n",
-                service, action,
+            Serial.printf("[SOAP] Transient 500 for %s.%s (UPnP %d) | adlp=%d heap=%u dma=%u\n",
+                service, action, (int)extractXML(fault, "errorCode").toInt(),
                 (int)art_download_in_progress,
                 heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
                 heap_caps_get_free_size(MALLOC_CAP_DMA));
@@ -1898,7 +1908,8 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
 
     switch (cmd->type) {
         case CMD_PLAY:
-            sendSOAP(transportTarget(), "AVTransport", "Play", "<InstanceID>0</InstanceID><Speed>1</Speed>");
+            sendSOAP(transportTarget(), "AVTransport", "Play", "<InstanceID>0</InstanceID><Speed>1</Speed>",
+                     nullptr, SOAP_TRANSPORT_TIMEOUT_MS);
             if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50))) {
                 dev->isPlaying = true;
                 xSemaphoreGive(deviceMutex);
@@ -1907,7 +1918,8 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
             break;
 
         case CMD_PAUSE:
-            sendSOAP(transportTarget(), "AVTransport", "Pause", "<InstanceID>0</InstanceID>");
+            sendSOAP(transportTarget(), "AVTransport", "Pause", "<InstanceID>0</InstanceID>",
+                     nullptr, SOAP_TRANSPORT_TIMEOUT_MS);
             if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50))) {
                 dev->isPlaying = false;
                 xSemaphoreGive(deviceMutex);
@@ -1921,14 +1933,16 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
             // vTaskDelay and fires GetPositionInfo concurrently with the Next SOAP + subsequent
             // updateTrackInfo SOAP — 3 simultaneous TCP teardowns overflow C6 pkt_rxbuff → :928.
             art_download_in_progress = true;
-            sendSOAP(transportTarget(), "AVTransport", "Next", "<InstanceID>0</InstanceID>");
+            sendSOAP(transportTarget(), "AVTransport", "Next", "<InstanceID>0</InstanceID>",
+                     nullptr, SOAP_TRANSPORT_TIMEOUT_MS);
             vTaskDelay(pdMS_TO_TICKS(200));
             updateTrackInfo();  // sets pending_art_url → requestAlbumArt() keeps flag true
             break;
 
         case CMD_PREV:
             art_download_in_progress = true;  // same race fix as CMD_NEXT
-            sendSOAP(transportTarget(), "AVTransport", "Previous", "<InstanceID>0</InstanceID>");
+            sendSOAP(transportTarget(), "AVTransport", "Previous", "<InstanceID>0</InstanceID>",
+                     nullptr, SOAP_TRANSPORT_TIMEOUT_MS);
             vTaskDelay(pdMS_TO_TICKS(200));
             updateTrackInfo();
             break;
@@ -2053,7 +2067,7 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
             snprintf(args, sizeof(args),
                 "<InstanceID>0</InstanceID><Unit>REL_TIME</Unit><Target>%02d:%02d:%02d</Target>",
                 h, m, s);
-            sendSOAP(transportTarget(), "AVTransport", "Seek", args);
+            sendSOAP(transportTarget(), "AVTransport", "Seek", args, nullptr, SOAP_TRANSPORT_TIMEOUT_MS);
             break;
         }
 

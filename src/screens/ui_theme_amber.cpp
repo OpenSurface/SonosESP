@@ -833,8 +833,14 @@ void buildAmberPlayer() {
     lv_obj_set_style_border_width(btn_play, 0, 0);
     lv_obj_add_event_cb(btn_play, ev_play, LV_EVENT_CLICKED, NULL);
     lv_obj_t* ico_play = lv_label_create(btn_play);
-    lv_label_set_text(ico_play, AMB_IC_PAUSE);
-    lv_obj_set_style_text_font(ico_play, &font_icon_40, 0);
+    // Start on PLAY, matching ui_playing's initial false: updateUI() only
+    // rewrites this icon when the speaker's state differs from that cache, so
+    // the PAUSE this used to start on stayed up over a paused speaker until
+    // something was played. It is the exact glyph and font updateUI() writes
+    // for "paused" (MDI, not AMB_IC_PLAY), so the icon does not change shape
+    // the first time the state toggles.
+    lv_label_set_text(ico_play, MDI_PLAY);
+    lv_obj_set_style_text_font(ico_play, &lv_font_mdi_40, 0);
     lv_obj_set_style_text_color(ico_play, AMB_ON_ACCENT, 0);
     lv_obj_center(ico_play);
 

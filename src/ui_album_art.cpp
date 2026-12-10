@@ -204,8 +204,24 @@ static int jpeg_output_width = 0;  // Actual decoded output width
 static int jpeg_output_height = 0; // Actual decoded output height
 static uint16_t* jpeg_decode_buffer = nullptr;  // Destination for JPEG/PNG decode
 
-// PNG decoder instance
-static PNG png;
+// PNG decoder instance - in PSRAM. The object is ~51KB (a 32KB zlib window, the
+// row buffer, a 2KB file buffer); as a static it sat in .dram1.bss, the internal
+// RAM that DMA-capable allocations come from. Created on the first PNG and kept,
+// so a run of station logos does not churn a 51KB allocation.
+static PNG* png = nullptr;
+
+static PNG* pngDecoder() {
+    if (!png) {
+        void* mem = heap_caps_malloc(sizeof(PNG), MALLOC_CAP_SPIRAM);
+        if (!mem) return nullptr;
+        png = new (mem) PNG();
+    }
+    return png;
+}
+
+// The row pair must fit for every width decodeToRGB565() accepts (see platformio.ini).
+static_assert(2 * (PNG_MAX_DECODE_WIDTH * 4 + 1) + 30 <= PNG_MAX_BUFFERED_PIXELS,
+              "PNGdec's row buffer must hold two rows of the widest accepted RGBA PNG");
 
 // Smooth background color transition state
 static uint32_t current_bg_color = 0x1a1a1a;
@@ -506,7 +522,7 @@ static int pngDraw(PNGDRAW* pDraw) {
     if (w > PNG_MAX_DECODE_WIDTH) return 0;   // rejected upstream; never write past the buffer
 
     // Convert PNG line to RGB565
-    png.getLineAsRGB565(pDraw, lineBuffer, PNG_RGB565_LITTLE_ENDIAN, 0xFFFFFFFF);
+    png->getLineAsRGB565(pDraw, lineBuffer, PNG_RGB565_LITTLE_ENDIAN, 0xFFFFFFFF);
 
     int y = pDraw->y;
     if (y < 0 || y >= jpeg_image_height) return 1;
@@ -542,26 +558,60 @@ static DecodeResult decodeToRGB565(uint8_t* buf, size_t len, bool isJPEG, bool i
 
     // ── PNG PATH ──────────────────────────────────────────────────────────────
     if (isPNG) {
-        int pngResult = png.openRAM(buf, (int)len, pngDraw);
+        if (!pngDecoder()) {
+            Serial.printf("[ART] No PSRAM for the PNG decoder (%u bytes)\n", (unsigned)sizeof(PNG));
+            return kDecodeFail;
+        }
+        int pngResult = png->openRAM(buf, (int)len, pngDraw);
         if (pngResult != 0) {
             Serial.printf("[ART] PNG openRAM failed - error code: %d\n", pngResult);
             return kDecodeFail;
         }
-        int w = png.getWidth();
-        int h = png.getHeight();
+        int w = png->getWidth();
+        int h = png->getHeight();
         // Width limit is tied to pngDraw()'s row buffer — see PNG_MAX_DECODE_WIDTH.
         if (w <= 0 || h <= 0 || w > PNG_MAX_DECODE_WIDTH || h > PNG_MAX_DECODE_HEIGHT ||
             (size_t)w * h * 2 > 10 * 1024 * 1024) {
             Serial.printf("[ART] Invalid PNG dimensions: %dx%d (max %dx%d, 10MB)\n",
                           w, h, PNG_MAX_DECODE_WIDTH, PNG_MAX_DECODE_HEIGHT);
-            png.close();
+            png->close();
             return kDecodeFail;
+        }
+        // PNGdec's own size check is not enough. It refuses a row (iPitch) that
+        // does not fit ucPixels[PNG_MAX_BUFFERED_PIXELS], but decode() keeps TWO
+        // rows there - current and previous, each pitch+1 with up to 15 bytes of
+        // alignment before each - so anything between half and all of the buffer
+        // passes and then writes past it. With the default 2562 that is a 600px
+        // RGB logo (pitch 1800): ~1KB into ucFileBuf, the compressed input being
+        // inflated; at the widest accepted pitch, ~550 bytes past the object.
+        // Found by Benoit Goudy in #212 as heap corruption on the S3 panel.
+        //
+        // platformio.ini now sizes the buffer for two rows of the widest PNG
+        // accepted above (static_assert at pngDecoder()), so this only fires if
+        // that flag is lost - in which case it refuses rather than overruns.
+        {
+            int ch;
+            switch (png->getPixelType()) {
+                case PNG_PIXEL_TRUECOLOR:       ch = 3; break;
+                case PNG_PIXEL_GRAY_ALPHA:      ch = 2; break;
+                case PNG_PIXEL_TRUECOLOR_ALPHA: ch = 4; break;
+                default:                        ch = 1; break;  // grayscale, indexed
+            }
+            const size_t pitch = ((size_t)w * ch * png->getBpp() + 7) / 8;
+            const size_t need  = 2 * (pitch + 1) + 2 * 15;
+            if (need > PNG_MAX_BUFFERED_PIXELS) {
+                Serial.printf("[ART] PNG %dx%d type %d: two %u-byte rows exceed PNGdec's %u-byte buffer - refused\n",
+                              w, h, png->getPixelType(), (unsigned)pitch,
+                              (unsigned)PNG_MAX_BUFFERED_PIXELS);
+                png->close();
+                return kDecodeFail;
+            }
         }
         size_t decoded_size = (size_t)w * h * 2;
         uint16_t* decoded_buffer = (uint16_t*)heap_caps_malloc(decoded_size, MALLOC_CAP_SPIRAM);
         if (!decoded_buffer) {
             Serial.printf("[ART] Failed to allocate %d bytes for decoded image\n", (int)decoded_size);
-            png.close();
+            png->close();
             return kDecodeFail;
         }
         memset(decoded_buffer, 0, decoded_size);
@@ -573,8 +623,8 @@ static DecodeResult decodeToRGB565(uint8_t* buf, size_t len, bool isJPEG, bool i
         jpeg_output_width   = 0;
         jpeg_output_height  = 0;
 
-        png.decode(NULL, 0);
-        png.close();
+        png->decode(NULL, 0);
+        png->close();
         jpeg_decode_buffer = nullptr;
 
         // Compact step: if callback only wrote a sub-region, crop to actual output
@@ -1494,12 +1544,22 @@ void albumArtTask(void* param) {
                     const size_t max_art_size = MAX_ART_SIZE;
                     uint8_t* jpgBuf = art_jpgbuf;  // static PSRAM buffer; null only if init failed
                     size_t pre_drained = 0;
+                    // Last time a byte of the body arrived, shared by the pre-drain
+                    // below and the main read loop. A server that stops sending but
+                    // keeps the connection open satisfies connected() forever, and
+                    // both loops hold network_mutex the whole time - every SOAP,
+                    // browse and fetch on the panel then fails. Seen on the bench
+                    // with a speaker's /getaa for Spotify art. One clock, so a stall
+                    // costs ART_READ_STALL_MS in total, not 15s of pre-drain cap
+                    // plus ART_READ_STALL_MS again in the main loop.
+                    uint32_t t_last_data = millis();
                     if (!jpgBuf) Serial.println("[ART] art_jpgbuf unavailable — full drain disabled");
                     size_t dma_pre_get = heap_caps_get_free_size(MALLOC_CAP_DMA);
                     artLogMem("pre-GET");
                     artLogSDIO("pre-GET");
                     uint32_t t_get = millis();
                     int code = http.GET();
+                    t_last_data = millis();  // the stall clock starts with the response, not the request
                     // Full body drain: read the ENTIRE content-length immediately after GET
                     // returns, before any other processing. Each readBytes() calls tcp_recved()
                     // which frees pbufs and opens the window for the next server window.
@@ -1532,11 +1592,16 @@ void albumArtTask(void* param) {
                                        : (_known ? (size_t)full_drain_target : max_art_size);
                         if (_sd) {
                             uint32_t _ds = millis();
+                            t_last_data = _ds;
                             while (pre_drained < _target && millis() - _ds < 15000) {
                                 if (art_abort_download || art_shutdown_requested) break;
                                 int _a = _sd->available();
                                 if (_a <= 0) {
                                     if (!_sd->connected()) break;  // server closed = EOF
+                                    // Stalled with the socket open: hand over to the main
+                                    // loop, whose first idle pass sees the same clock and
+                                    // aborts at once.
+                                    if (millis() - t_last_data > ART_READ_STALL_MS) break;
                                     vTaskDelay(pdMS_TO_TICKS(1));  // yield for TCP stack
                                     continue;
                                 }
@@ -1544,6 +1609,7 @@ void albumArtTask(void* param) {
                                 size_t _g = _sd->readBytes(jpgBuf + pre_drained, _c);
                                 if (!_g) break;
                                 pre_drained += _g;
+                                t_last_data = millis();
                                 // 5ms inter-chunk yield: gives SDIO time to drain residual
                                 // packets (500 FIN-ACK, SSDP, etc.) between server windows.
                                 // Without this, rapid tcp_recved() calls fire successive
@@ -1634,6 +1700,9 @@ void albumArtTask(void* param) {
                         // failure path below could not safely increment anything.
                         bool abortedByRequest = false;
                         uint32_t t_dl_start = millis();
+                        // t_last_data carries on from the pre-drain (declared there):
+                        // not reset here, so a stall that began during the pre-drain
+                        // is not given a second ART_READ_STALL_MS.
 
                         // Read loop: keep going while connected OR data still buffered.
                         // IMPORTANT: check bytesRead < alloc_len FIRST (short-circuit).
@@ -1667,6 +1736,12 @@ void albumArtTask(void* param) {
 
                             size_t available = stream->available();
                             if (available == 0) {
+                                if (millis() - t_last_data > ART_READ_STALL_MS) {
+                                    Serial.printf("[ART] No data for %ums at %u bytes - aborting\n",
+                                                  (unsigned)ART_READ_STALL_MS, (unsigned)bytesRead);
+                                    readSuccess = false;
+                                    break;
+                                }
                                 vTaskDelay(pdMS_TO_TICKS(1));
                                 // Only break if connection closed AND no buffered data
                                 if (!stream->connected() && stream->available() == 0) break;
@@ -1688,6 +1763,7 @@ void albumArtTask(void* param) {
                             }
 
                             bytesRead += actualRead;
+                            t_last_data = millis();
                             // Log every ~80KB (20 chunks × 4KB)
                             if (chunkSize > 0 && (bytesRead / chunkSize) % 20 == 1 && bytesRead < (size_t)(len > 0 ? len : (int)alloc_len)) {
                                 Serial.printf("[ART] DL progress: %u/%d bytes avail=%u conn=%d\n",
