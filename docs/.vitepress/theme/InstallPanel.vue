@@ -74,17 +74,24 @@ const MODELS = {
       + 'or blank but the backlight is on, that is the wizard: wait, it retries by '
       + 'itself. Do not reinstall.',
     /* Same split as the 4-inch, for the same reason: the board is one product
-     * code but has shipped on both P4 silicon revisions. */
+     * code but has shipped on both P4 silicon revisions.
+     *
+     * Labelled by GUITION's BOARD sticker, not the chip, because that is what
+     * an owner can read - and the two numberings collide: a "-V2" sticker is a
+     * v1.x CHIP. Rev 1 (old LCD, no V-number) and Rev 2 (new LCD, "-V2") are
+     * both ESP32-P4 v1.x and share this build; the first-boot wizard handles
+     * their LCD difference. Rev 3 (P4V3X, "-V3") is the v3.x chip. Mapping from
+     * the sister project Sipquel's docs/HARDWARE_VARIANTS.md. */
     revisions: {
       legacy: {
-        label: 'Revision v1.x or older',
-        blurb: 'The build every 7-inch install has used so far. Pick this if unsure.',
+        label: 'Board V1 or V2',
+        blurb: 'Sticker shows "-V2" or no V-number (ESP32-P4 v1.x chip). Both LCD versions are handled on first boot. Pick this if unsure.',
         bin: 'firmware-7inch.bin',
         manifest: 'manifest-7inch.json',
       },
       r3: {
-        label: 'Revision v3.x',
-        blurb: 'Newer silicon. Needed if the backlight never comes on with the build above.',
+        label: 'Board V3 (P4V3X)',
+        blurb: 'Sticker shows "-V3" (ESP32-P4 v3.x chip). Needed if the backlight never comes on with the build above.',
         bin: 'firmware-7inch-r3.bin',
         manifest: 'manifest-7inch-r3.json',
       },
@@ -244,6 +251,13 @@ function pickRevision(id: string) {
             backlight never comes on, it is a v3.x board — install the other one
             over the top. Nothing is damaged either way. (On the 7-inch, a lit
             but striped or blank screen is the LCD wizard, not this: wait.)
+          </li>
+          <li>
+            <strong>7-inch: read the sticker.</strong> GUITION's board label ends
+            in <code>-V2</code> (or has no V-number) on the v1.x build, and in
+            <code>-V3</code> on the v3.x one. "V2" is the board, not the chip:
+            there is no v2 chip, so a V2 board takes the v1.x build. One v3.2
+            board has been reported with no label, so when in doubt, try it.
           </li>
           <li>
             <strong>Already running SonosESP?</strong> The serial log says so on

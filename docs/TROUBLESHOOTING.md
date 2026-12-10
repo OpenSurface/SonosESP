@@ -136,6 +136,11 @@ Either of these answers it:
   A board reporting `rev v3.x` needs the rev3 build. If the log shows nothing
   of ours at all, that is itself the symptom: the firmware is not starting.
 - **esptool** reports it directly, e.g. `ESP32-P4 (revision v3.2)`.
+- **7-inch only: the board sticker.** A label ending `-V2`, or with no
+  V-number, is a v1.x chip; `-V3` (GUITION's P4V3X) is v3.x. The "V2" is the
+  board version, not the chip - there is no v2 chip - so a V2 board takes the
+  normal build. One v3.2 board was reported with no label, so this is a strong
+  hint rather than proof.
 
 ### Why there are two builds
 
