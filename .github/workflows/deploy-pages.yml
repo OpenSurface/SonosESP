@@ -116,6 +116,17 @@ jobs:
         USE_CCACHE: "1"
       run: pio run -e esp32_4inch -e esp32_4inch_r3 -e esp32_7inch -e esp32_7inch_r3
 
+    - name: Check scan-out ISR placement (every variant)
+      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
+      # Same gate as build.yml, on the binaries the web installer flashes. A
+      # flash function or string on the display's cache-safe interrupt path
+      # builds cleanly and crashes only when an underrun meets a flash write,
+      # so it has to stop the job here, before anything is deployed.
+      run: |
+        for env in esp32_4inch esp32_4inch_r3 esp32_7inch esp32_7inch_r3; do
+          python tools/check_isr_placement.py -e "$env" || exit 1
+        done
+
     - name: Copy binaries to web-installer
       if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
       run: |

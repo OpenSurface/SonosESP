@@ -85,7 +85,14 @@ the two `.c` files is marked `sonos_scanout:`.
    - the IRAM flag is only asked for when everything the ISR dereferences is
      actually in internal RAM (checked with `esp_ptr_internal` on the real
      pointers, including the DPI panel's link lists, which the DW-GDMA driver
-     cannot see on its own - `sonos_scanout_dw_allow_iram_isr`).
+     cannot see on its own - `sonos_scanout_dw_allow_iram_isr`);
+   - `esp_lcd_dpi_panel_register_event_callbacks` refuses a non-IRAM callback
+     (or a context outside internal RAM) only when the interrupt that would
+     call it really was allocated cache-safe: `on_refresh_done` - the bridge
+     VSYNC interrupt on rev3, the DW-GDMA one on es; `on_color_trans_done` -
+     the SDK's DMA2D interrupt, cache-safe only with
+     `CONFIG_DMA2D_ISR_IRAM_SAFE`, which neither SDK sets. After a fallback it
+     accepts what the stock driver accepts. SonosESP registers none today.
    The worst case is the stock behaviour, reported as `cache_safe_irqs=0`.
 6. Counters, in DRAM, updated with lock-free atomics from the ISRs and read in
    task context (`sonos_scanout_get_stats`): DMA frames, max frame gap since
@@ -111,12 +118,20 @@ gate-checked in CI but has not run on rev3 hardware.
 
 ## Verification
 
-- `tools/check_isr_placement.py` (run in CI after every build) disassembles the
-  linked ELF and fails if anything reachable from the three ISR entry points
-  is in flash or PSRAM, or references a flash/PSRAM address.
+- `tools/check_isr_placement.py` disassembles the linked ELF and fails if
+  anything reachable from the three ISR entry points is in flash or PSRAM, or
+  references a flash/PSRAM address. It runs after the build in `build.yml`
+  (every matrix env) and, for all four envs, in `nightly-release.yml`,
+  `auto-release.yml` and `deploy-pages.yml`, before anything is uploaded.
+  Before dispatching a nightly from a branch whose workflows predate that,
+  run it by hand on all four ELFs.
 - Boot log: `[SCANOUT] cache_safe_irqs=1 control_internal=1`.
 - Serial `scanout` prints the counters; `scanout nvs` runs an NVS write burst
-  and reports underruns and the worst frame gap during it.
+  and reports underruns and the worst frame gap during it; `scanout erase`
+  erases 4 x 64 KB blocks at the end of the inactive OTA slot (refusing if a
+  valid image there reaches that far, or during an OTA) and reports the same,
+  plus the slowest block. That is the case Sipquel saw blue with 0 underruns;
+  run it before a full OTA so an OTA failure has one cause left, not two.
 
 ## Updating ESP-IDF
 

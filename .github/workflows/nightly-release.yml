@@ -123,6 +123,17 @@ jobs:
       # "No firmware asset for this build" on every check.
       run: pio run -e esp32_4inch -e esp32_4inch_r3 -e esp32_7inch -e esp32_7inch_r3
 
+    - name: Check scan-out ISR placement (every variant)
+      if: steps.check_release.outputs.EXISTS == 'false'
+      # Same gate as build.yml, on the binaries that actually ship. A flash
+      # function or string on the display's cache-safe interrupt path builds
+      # cleanly and crashes only when an underrun meets a flash write, so it has
+      # to stop the job here, before anything is uploaded.
+      run: |
+        for env in esp32_4inch esp32_4inch_r3 esp32_7inch esp32_7inch_r3; do
+          python tools/check_isr_placement.py -e "$env" || exit 1
+        done
+
     # firmware-merged.bin was dropped in v1.15.1 for the same reason as in
     # auto-release.yml: esptool merge-bin was placing the bootloader at 0x0 when
     # the P4 ROM reads it at 0x2000, and omitting boot_app0.bin at 0xe000, so the
