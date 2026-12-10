@@ -68,8 +68,14 @@ jobs:
           ${{ runner.os }}-pio-v3-
 
     - name: Set up ccache
+      # ubuntu-26.04: the action apt-installs ccache from a stale package index and
+      # failed one matrix job with exit 100. ccache only speeds the build up, and
+      # scripts/use_ccache.py skips it when the binary is missing, so it must never
+      # be the step that fails a build or a release.
+      continue-on-error: true
       uses: hendrikmuhs/ccache-action@v1
       with:
+        update-package-index: true
         key: ${{ runner.os }}-ccache-${{ matrix.env }}-${{ hashFiles('**/platformio.ini') }}
 
     - name: Install PlatformIO

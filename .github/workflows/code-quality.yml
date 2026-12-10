@@ -148,7 +148,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Install cppcheck
-        run: sudo apt-get install -y cppcheck
+        run: sudo apt-get update && sudo apt-get install -y cppcheck   # ubuntu-26.04: stale index fails installs
 
       - name: Run cppcheck
         # || true: don't fail here — let the SARIF upload + summary step control pass/fail
