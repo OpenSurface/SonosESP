@@ -1,0 +1,27 @@
+{
+  "_comment": "SHA-256 of the UNMODIFIED upstream files these were copied from (re-verified 2026-12-10). Diff src/ against these to see every local change.",
+  "esp-idf": "v5.5.4 735507283d (framework-arduinoespressif32-libs versions.txt)",
+  "dw_gdma.c": {
+    "upstream": "https://raw.githubusercontent.com/espressif/esp-idf/735507283d/components/esp_hw_support/dma/dw_gdma.c",
+    "sha256": "ace979c51265cd782d061c1dc157530fb13f8e8cc834234df6c50eb2fe2a349f"
+  },
+  "esp_lcd_panel_dpi.c": {
+    "upstream": "https://raw.githubusercontent.com/espressif/esp-idf/735507283d/components/esp_lcd/dsi/esp_lcd_panel_dpi.c",
+    "sha256": "6d4a59514c1401334f1a4a89933611b259ca20ef09c9670fabfc37f1dea630da"
+  },
+  "mipi_dsi_priv.h": {
+    "upstream": "https://raw.githubusercontent.com/espressif/esp-idf/735507283d/components/esp_lcd/dsi/mipi_dsi_priv.h",
+    "sha256": "ed692ae4f1d47c60f6130ddaa97ba708e777feedfaf1e77eaeb658cf2dab80e6",
+    "modified": false
+  },
+  "esp_async_fbcpy.h": {
+    "upstream": "https://raw.githubusercontent.com/espressif/esp-idf/735507283d/components/esp_lcd/priv_include/esp_async_fbcpy.h",
+    "sha256": "85b24977d2f975d76a1e42ba15980a39ac185974d5abc3cf76320520879d7a0e",
+    "modified": false
+  },
+  "LICENSE": {
+    "upstream": "https://raw.githubusercontent.com/espressif/esp-idf/735507283d/LICENSE",
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "modified": false
+  }
+}

@@ -21,6 +21,7 @@
 #include <esp_task_wdt.h>
 #include "ui_fonts.h"
 #include "screenshot.h"
+#include "scanout_diag.h"
 #include "analytics.h"
 #include "hosted_rx_stats.h"  // esp-hosted RX drop + pool counters (src/esp_hosted_sdio)
 #if SCREEN_SIZE == 7
@@ -524,6 +525,7 @@ void setup() {
     uiFontsInit();
     lv_init();
     if (!display_init()) { Serial.println("Display FAIL"); while(1) delay(1000); }
+    scanoutLogBoot();   // did the panel's scan-out interrupts come up cache-safe?
     if (!touch_init()) { Serial.println("Touch FAIL"); while(1) delay(1000); }
 
     // Initialize hardware watchdog timer - auto-reboot if system hangs
@@ -877,6 +879,7 @@ void logHeapStatus() {
         // high-water follows the live pool rather than the boot.
         if (hs.pool_valid) last_blocks = blocks;
     }
+    scanoutCheck();   // display underruns: one line if any happened, silent otherwise
 
     // Warn if heap or DMA is getting low
     if (free_heap < 50000) {
