@@ -361,9 +361,10 @@ void createGeneralScreen() {
         lv_obj_t* card = addCard(content, "Anonymous stats");
 
         lv_obj_t* slot = addSettingRow(card, "Count this panel",
-                                       "Sends the firmware version and screen size once at "
-                                       "startup, so the project knows how many panels are in "
-                                       "use. No ID, no location, nothing about your music.",
+                                       "Sends the firmware version and screen size at startup "
+                                       "(and once if an update fails and rolls back), so the "
+                                       "project knows how many panels are in use. No ID, no "
+                                       "location, nothing about your music.",
                                        false);
         lv_obj_t* sw_stats = addSwitch(slot, analytics_enabled);
         lv_obj_add_event_cb(sw_stats, [](lv_event_t* e) {

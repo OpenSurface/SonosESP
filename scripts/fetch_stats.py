@@ -6,7 +6,10 @@ API token never reaches the published site — only the aggregate numbers do.
 
 The firmware pings /boot/<version>/<4|7>in once per startup, so a path hit is a
 panel boot and the country comes from GoatCounter's server-side IP lookup. No
-identifier is involved at any point; see PRIVACY.md.
+identifier is involved at any point; see PRIVACY.md. A panel whose update rolled
+back also sends one /rolledback/<version>/<4|7>in hit. The boot total and the
+version breakdown below match /boot/ paths only, so it never counts as a boot,
+and it comes from a panel that pinged /boot/ moments earlier on the same boot.
 
 Writes a file shaped for StatsPanel.vue:
 
