@@ -31,6 +31,13 @@ VERSION_FILES = {
         'type': 'json',
         'key': 'version'
     },
+    # Added with the rev3 variant (#206) but not here, so the first stable bump
+    # after it left this manifest behind - and auto-release.yml's guard, which
+    # checks every web-installer/manifest*.json, would have failed the release.
+    'web-installer/manifest-4inch-r3.json': {  # ESP32-P4 rev 3.x 4"
+        'type': 'json',
+        'key': 'version'
+    },
     'include/ui_common.h': {
         'type': 'regex',
         'pattern': r'#define FIRMWARE_VERSION "([^"]+)"',
