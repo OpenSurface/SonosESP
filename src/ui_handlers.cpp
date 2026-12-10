@@ -803,23 +803,31 @@ static void checkForUpdates() {
             // Note "firmware-4inch.bin".indexOf("firmware.bin") is -1 (no substring match),
             // so the legacy check cannot accidentally swallow a variant asset.
             //
-            // The rev3 4" build (#203) is a THIRD asset, not a variant of the
-            // 4" one: its image header declares chip revisions 301..399 while
-            // the pre-rev3 build declares 1..199, and the bootloader enforces
-            // that for application images. Cross-installing is therefore not a
-            // cosmetic mistake - the app is refused and the panel goes dark
-            // until rollback brings the old slot back.
+            // The rev3 builds (#203) are separate assets, one per screen:
+            // firmware-4inch-r3.bin and firmware-7inch-r3.bin. Rev3 silicon has
+            // a different internal memory map, so the two revisions link
+            // differently (sections.ld.in vs sections.rev3.ld.in) against
+            // different precompiled libs.
             //
-            // The substring match is safe in both directions, for the same
-            // reason the legacy check is: "firmware-4inch-r3.bin" does not
-            // contain "firmware-4inch.bin" (".bin" does not follow "4inch"),
-            // and "firmware-4inch.bin" does not contain the r3 name. So a
-            // release carrying both assets cannot feed either one to the wrong
-            // silicon.
+            // NOTHING in the image stops a cross-install. Both variants'
+            // headers carry min_chip_rev_full=0 / max_chip_rev_full=65535
+            // (pioarduino's elf2image passes no --min/--max-rev-full), so the
+            // bootloader accepts either, and a wrong one fails later, in the
+            // app, with no rollback to save it. The asset name chosen here is
+            // the ONLY guard, which is why it must match exactly.
             //
-            // kAllowLegacy is FALSE on r3: every unsuffixed firmware.bin ever
-            // published is a pre-rev3 4" build.
-            #if SCREEN_SIZE == 7
+            // The substring match is exact in every direction that matters:
+            // "firmware-4inch-r3.bin" does not contain "firmware-4inch.bin"
+            // (".bin" does not follow "4inch"), the same holds for the 7", and
+            // neither screen's name contains the other's. So a release carrying
+            // all four cannot feed any of them to the wrong panel or silicon.
+            //
+            // kAllowLegacy is FALSE everywhere but the pre-rev3 4": every
+            // unsuffixed firmware.bin ever published is a pre-rev3 4" build.
+            #if SCREEN_SIZE == 7 && !CONFIG_ESP32P4_SELECTS_REV_LESS_V3
+                const char* kVariantAsset = "firmware-7inch-r3.bin";
+                const bool  kAllowLegacy  = false;   // legacy asset is the 4" build
+            #elif SCREEN_SIZE == 7
                 const char* kVariantAsset = "firmware-7inch.bin";
                 const bool  kAllowLegacy  = false;   // legacy asset is the 4" build
             #elif !CONFIG_ESP32P4_SELECTS_REV_LESS_V3

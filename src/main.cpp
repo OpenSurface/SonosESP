@@ -277,10 +277,11 @@ void setup() {
 
     // Silicon revision, and which revision THIS image was built for (#203).
     //
-    // Logged because the failure it guards against is completely silent: a
-    // pre-rev3 image on rev3 silicon is refused by the BOOTLOADER, before any
-    // of our code runs, so the only symptom is a dark panel and a log with
-    // nothing of ours in it. Printing both numbers means any future log answers
+    // Logged because the failure it guards against is nearly silent: nothing
+    // refuses a pre-rev3 image on rev3 silicon (every header we build declares
+    // chip revisions 0..65535, so the bootloader accepts it), and the image then
+    // fails in the app because it was linked for the other memory map - often
+    // before this line, leaving a dark panel and a log with nothing of ours in it. Printing both numbers means any future log answers
     // "is this board/image pair even compatible" on its first line, instead of
     // someone losing an evening to it as in #203.
     //

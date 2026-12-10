@@ -1,13 +1,15 @@
-# JD9165 LCD driver — 7" variant  (CODE-COMPLETE / NOT YET HARDWARE-VALIDATED)
+# JD9165 LCD driver — 7" variant
 
 MIPI DSI panel driver for the 7" **GUITION JC1060P470C** (JD9165 controller,
-**1024×600 native landscape**), used by the `esp32_7inch` build environment.
+**1024×600 native landscape**), used by the `esp32_7inch` and `esp32_7inch_r3`
+build environments.
 
-## Status: builds & links, awaiting bench validation
-`pio run -e esp32_7inch` compiles and links cleanly. The driver has **not** yet
-been run on a physical 7" unit — panel init timings, touch orientation, and the
-backlight/reset GPIOs (LCD_RST=23, BL=23, touch INT=11/RST=22) are taken from the
-reference fork and must be confirmed on hardware before a 7" release.
+## Status: in daily use
+Runs on 7" panels in the field. GUITION ship two LCDs under this product code;
+`JD9165_PANELS` holds the init for each and a first-boot wizard picks one (see
+`docs/MULTI_SCREEN_SUPPORT.md`). Backlight/reset GPIOs: LCD_RST=23, BL=23, touch
+INT=11/RST=22. The rev3 DSI PHY clock fix in `jd9165_lcd.cpp` is built into
+`esp32_7inch_r3` and not yet confirmed on a rev3 7" panel.
 
 ## Contents (ported from https://github.com/CoopsInChina/SonosESP)
 - `esp_lcd_jd9165.c` / `esp_lcd_jd9165.h` — Espressif-style JD9165 panel driver
