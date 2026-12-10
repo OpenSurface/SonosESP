@@ -36,12 +36,15 @@ the same source via PlatformIO envs (see `platformio.ini`):
 
 | Variant | Env | Board | App binary |
 |---|---|---|---|
-| **4″** (shipping) | `esp32_4inch` | GUITION JC4880P443C (ST7701, 800×480) | `firmware-4inch.bin` |
-| **7″** (BETA) | `esp32_7inch` | GUITION JC1060P470C (JD9165, 1024×600) | `firmware-7inch.bin` |
+| **4″** | `esp32_4inch` | GUITION JC4880P443C (ST7701, 800×480) | `firmware-4inch.bin` |
+| **4″**, P4 rev 3.x | `esp32_4inch_r3` | same board, rev 3.x silicon | `firmware-4inch-r3.bin` |
+| **7″** | `esp32_7inch` | GUITION JC1060P470C (JD9165, 1024×600) | `firmware-7inch.bin` |
+| **7″**, P4 rev 3.x | `esp32_7inch_r3` | same board, rev 3.x silicon | `firmware-7inch-r3.bin` |
 
-- `bootloader.bin` / `partitions.bin` are **board-level and identical** across both, so a release ships one shared copy of each.
+- `partitions.bin` is **identical across all four**, and `bootloader.bin` across the two pre-rev3 envs; rev3 has its own `bootloader-r3.bin`, shared by the two rev3 envs. A release ships one copy of each, and every workflow `cmp`s them before publishing.
+- `boot_app0.bin` (otadata reset at `0xe000`) ships as its own asset and inside every zip.
+- OTA picks its asset by exact name (`src/ui_handlers.cpp`). Image headers declare chip revisions 0..65535, so nothing else stops a rev3 panel taking a pre-rev3 image: **renaming an asset breaks updates for that variant.**
 - **Legacy `firmware.bin` / `firmware-merged.bin` were removed in v1.15.1.** Both showed 0 downloads on every release from v1.13.0 onward while the per-screen assets in those same releases saw real traffic, so the ≤v1.8.4 fleet they existed for is gone. The merged images were also malformed (see below).
-- The **7″ is not yet hardware-validated**: it is offered as **BETA via the web installer**, not pushed to the stable OTA fleet. Don't gate a 7″ rollout on `auto-release` until a physical 7″ unit confirms panel/touch bring-up.
 
 ---
 
@@ -88,7 +91,7 @@ python scripts/bump_version.py nightly
 - Appends `-nightly.COMMITHASH` (e.g., `1.1.6-nightly.abc1234`)
 - Updates all version files:
   - `version.json`
-  - `web-installer/manifest-4inch.json` and `web-installer/manifest-7inch.json`
+  - every `web-installer/manifest*.json` (found by glob, so a new variant's manifest is never missed)
   - `include/ui_common.h`
 
 **Output:**
@@ -192,10 +195,12 @@ https://github.com/OpenSurface/SonosESP/releases
 
 **Release should contain:**
 - (`firmware-merged.bin` was removed in v1.15.1 — see the note on merged images below)
-- `sonos-controller-nightly-v1.1.6-nightly.abc1234.zip` - Individual binaries
-- `firmware.bin` - Application binary
-- `bootloader.bin` - Bootloader
-- `partitions.bin` - Partition table
+- `firmware-4inch.bin`, `firmware-4inch-r3.bin`, `firmware-7inch.bin`, `firmware-7inch-r3.bin` - what the Nightly OTA channel installs, by exact name
+- `firmware.bin` - the pre-rev3 4″ image again, for 4″ panels still on a nightly from before per-variant assets
+- `bootloader.bin`, `bootloader-r3.bin`, `partitions.bin`, `boot_app0.bin`
+- `sonos-controller-nightly-<variant>-v1.1.6-nightly.abc1234.zip` - one complete set per variant
+
+The workflow stamps the tag into `FIRMWARE_VERSION` before building, so the binary reports exactly the version it was published as. Without that, a nightly made from a stable `version.json` (v2.3.2-nightly.5a1626c shipped reporting 2.3.1) is offered again after every install.
 
 ### Step 8: Test OTA Update
 
@@ -302,12 +307,12 @@ gh release view v1.2.0
 gh release list
 ```
 
-**Release should contain (both screens — built by `auto-release.yml`):**
-- `firmware-4inch.bin`, `firmware-7inch.bin` — per-screen app binaries
+**Release should contain (every variant — built by `auto-release.yml`):**
+- `firmware-4inch.bin`, `firmware-4inch-r3.bin`, `firmware-7inch.bin`, `firmware-7inch-r3.bin` — per-variant app binaries
 - ~~`firmware-merged-*.bin`~~ — **removed in v1.15.1.** Built by `esptool merge-bin` at `0x0 bootloader / 0x8000 partitions / 0x10000 firmware`, which is wrong twice: the P4 ROM reads the bootloader at **0x2000**, and **boot_app0.bin at 0xe000 was omitted** — the same omission fixed for the web installer, and which `deploy-pages.yml` now guards against. Nothing consumed them (the installer flashes the multi-part manifest) and they had 0 downloads on every release. If a single-file image is needed again, do **not** reintroduce esptool: PlatformIO already emits `firmware.factory.bin` with the correct layout on every build.
-- `bootloader.bin`, `partitions.bin` — shared (board-level)
-- `sonos-controller-firmware-4inch-v1.2.0.zip`, `…-7inch-v1.2.0.zip`
-- ~~`firmware.bin`, `firmware-merged.bin`~~ — legacy 4″ aliases, **removed in v1.15.1** (transition complete; 0 downloads). Note `firmware.bin` in a **nightly** release is not legacy: it is the asset the Nightly OTA channel installs.
+- `bootloader.bin`, `bootloader-r3.bin`, `partitions.bin`, `boot_app0.bin` — shared
+- `sonos-controller-firmware-{4inch,4inch-r3,7inch,7inch-r3}-v1.2.0.zip`
+- ~~`firmware.bin`, `firmware-merged.bin`~~ — legacy 4″ aliases, **removed in v1.15.1** (transition complete; 0 downloads). A **nightly** still carries `firmware.bin`, as a fallback for pre-rev3 4″ panels on older nightlies.
 - Auto-generated release notes
 
 ### Step 6: Test OTA Update
@@ -516,19 +521,21 @@ gh release view vX.Y.Z                   # View specific release
 ```
 SonosESP/
 ├── version.json                          # Version source of truth
-├── bump_version.py                       # Version bump script (updates both manifests)
+├── bump_version.py                       # Version bump script (updates every manifest)
 ├── create_nightly.py                     # Nightly release trigger
-├── platformio.ini                        # esp32_4inch + esp32_7inch envs
+├── platformio.ini                        # esp32_{4,7}inch + esp32_{4,7}inch_r3 envs
 ├── web-installer/
 │   ├── manifest-4inch.json               # 4" installer manifest (canonical)
-│   ├── manifest-7inch.json               # 7" installer manifest (BETA)
+│   ├── manifest-4inch-r3.json            # 4" on ESP32-P4 rev 3.x
+│   ├── manifest-7inch.json               # 7" installer manifest
+│   ├── manifest-7inch-r3.json            # 7" on ESP32-P4 rev 3.x
 ├── include/
 │   └── ui_common.h                       # Firmware version constant
 └── .github/workflows/
-    ├── auto-release.yml                  # Stable release (auto) — builds BOTH screens, attaches all assets
-    ├── nightly-release.yml               # Nightly release (manual, 4" only)
-    ├── build.yml                         # CI verification (push/PR) — matrix builds both screens
-    └── deploy-pages.yml                  # Web installer deployment — builds both, publishes both binaries
+    ├── auto-release.yml                  # Stable release (auto) — builds all four variants, attaches all assets
+    ├── nightly-release.yml               # Nightly release (manual) — all four variants
+    ├── build.yml                         # CI verification (push/PR) — matrix builds all four
+    └── deploy-pages.yml                  # Web installer deployment — builds all four, publishes every binary
 ```
 
 ---

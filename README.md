@@ -120,11 +120,12 @@ stops: **UNTIL 22:15**. Touch the screen at any time to return to the player.
 
 SonosESP runs on **GUITION ESP32-P4 + ESP32-C6 touchscreen boards**. Both panel sizes
 build from the same codebase, and the installer and OTA select the right image
-automatically (`firmware-4inch.bin` / `firmware-7inch.bin`).
+automatically (`firmware-4inch.bin` / `firmware-7inch.bin`, plus an `-r3` build of each
+for boards with ESP32-P4 rev 3.x silicon).
 
 ![GUITION JC4880P443C ESP32-P4 touchscreen development board](docs/public/panel.png)
 
-| | **4″ — stable** | **7″ — beta** |
+| | **4″** | **7″** |
 |---|---|---|
 | **Board** | GUITION JC4880P443C | GUITION JC1060P470C |
 | **Display** | 800×480, ST7701 (MIPI DSI) | 1024×600, JD9165 (MIPI DSI) |
@@ -137,17 +138,16 @@ automatically (`firmware-4inch.bin` / `firmware-7inch.bin`).
 > This firmware targets these specific GUITION boards and will not run on other ESP32
 > boards without significant changes.
 >
-> The 4″ is the production target. The 7″ is **beta**: it builds from the same source
-> and runs on hardware, but has had considerably less testing. GUITION also ship two
-> different LCD panels under the same 7″ product code — a first-boot wizard detects
-> which one is fitted. See [docs/MULTI_SCREEN_SUPPORT.md](docs/MULTI_SCREEN_SUPPORT.md).
+> Both sizes are fully supported, from the same source. GUITION ship two different
+> LCD panels under the same 7″ product code — a first-boot wizard detects which one
+> is fitted. See [docs/MULTI_SCREEN_SUPPORT.md](docs/MULTI_SCREEN_SUPPORT.md).
 
 ## Installation
 
 ### Web installer (recommended)
 
 1. Open the [web installer](https://opensurface.github.io/SonosESP/)
-2. Choose your screen size — 4″ (stable) or 7″ (beta)
+2. Choose your screen size (4″ or 7″), then your ESP32-P4 revision
 3. Connect the board over USB-C
 4. Select **Install** and pick the serial port
 5. Unplug and replug when it finishes, then set up Wi-Fi on screen
@@ -162,6 +162,7 @@ git clone https://github.com/OpenSurface/SonosESP.git
 cd SonosESP
 pio run -e esp32_4inch -t upload      # 4" board
 pio run -e esp32_7inch -t upload      # 7" board
+# ESP32-P4 rev 3.x silicon: esp32_4inch_r3 / esp32_7inch_r3
 ```
 
 ### OTA updates
@@ -239,7 +240,7 @@ Real SonosESP installs — kitchens, offices, studios, dorm rooms.
   <tr>
     <td align="center" width="50%">
       <a href="https://github.com/OpenSurface/SonosESP/issues/95"><img src="https://github.com/user-attachments/assets/d0f0d7e4-73a2-46f6-aeab-50cc429ea9e4" width="380" alt="7-inch SonosESP variant on a kitchen table"/></a><br>
-      <sub><b>Kitchen table · 7&quot; variant <em>(beta)</em></b><br>Sonos Move 2 · <a href="https://github.com/johnhenrick3-cpu">@johnhenrick3-cpu</a></sub>
+      <sub><b>Kitchen table · 7&quot; variant</b><br>Sonos Move 2 · <a href="https://github.com/johnhenrick3-cpu">@johnhenrick3-cpu</a></sub>
     </td>
     <td align="center" width="50%">
       <a href="https://github.com/OpenSurface/SonosESP/issues/94"><img src="https://github.com/user-attachments/assets/b7f5e037-3ea3-4802-8b7d-62adacd9078d" width="380" alt="4-inch SonosESP on a bedside table"/></a><br>

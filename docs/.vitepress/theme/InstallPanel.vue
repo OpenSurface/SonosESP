@@ -19,7 +19,6 @@ import { withBase } from 'vitepress'
 type Build = {
   bin: string
   manifest: string
-  beta?: boolean
 }
 
 type Revision = Build & {
@@ -52,10 +51,9 @@ const MODELS = {
       },
       r3: {
         label: 'Revision v3.x',
-        blurb: 'Newer silicon. Needed if the screen stays black on the build above.',
+        blurb: 'Newer silicon. Needed if the backlight never comes on with the build above.',
         bin: 'firmware-4inch-r3.bin',
         manifest: 'manifest-4inch-r3.json',
-        beta: true,
       },
     } as Record<string, Revision>,
   },
@@ -71,13 +69,26 @@ const MODELS = {
       ['Extra', 'Ethernet'],
     ],
     note:
-      'The 7-inch build runs on hardware but has had far less testing than the '
-      + '4-inch. GUITION also ship two different LCDs under this product code - '
-      + 'a first-boot wizard works out which one you have.',
-    revisions: null,
-    bin: 'firmware-7inch.bin',
-    manifest: 'manifest-7inch.json',
-    beta: true,
+      'GUITION ship two different LCDs under this product code, so the first boot '
+      + 'shows colour bars and asks if you can read them. If the picture is striped '
+      + 'or blank but the backlight is on, that is the wizard: wait, it retries by '
+      + 'itself. Do not reinstall.',
+    /* Same split as the 4-inch, for the same reason: the board is one product
+     * code but has shipped on both P4 silicon revisions. */
+    revisions: {
+      legacy: {
+        label: 'Revision v1.x or v2.x',
+        blurb: 'The build every 7-inch install has used so far. Pick this if unsure.',
+        bin: 'firmware-7inch.bin',
+        manifest: 'manifest-7inch.json',
+      },
+      r3: {
+        label: 'Revision v3.x',
+        blurb: 'Newer silicon. Needed if the backlight never comes on with the build above.',
+        bin: 'firmware-7inch-r3.bin',
+        manifest: 'manifest-7inch-r3.json',
+      },
+    } as Record<string, Revision>,
   },
 } as const
 
@@ -190,7 +201,6 @@ function pickRevision(id: string) {
       >
         <span class="ip-b-top">
           <span class="ip-b-name">{{ m.name }}</span>
-          <span v-if="(m as any).beta" class="ip-beta">beta</span>
         </span>
         <span class="ip-b-part">{{ m.part }}</span>
         <span class="ip-b-bin">{{ m.specs[0][1] }}</span>
@@ -216,7 +226,6 @@ function pickRevision(id: string) {
           <span class="ip-r-body">
             <span class="ip-r-top">
               <span class="ip-r-label">{{ r.label }}</span>
-              <span v-if="r.beta" class="ip-beta">beta</span>
             </span>
             <span class="ip-r-blurb">{{ r.blurb }}</span>
             <span class="ip-r-bin">{{ r.bin }}</span>
@@ -232,8 +241,9 @@ function pickRevision(id: string) {
         <ul>
           <li>
             <strong>Just try it.</strong> Install the v1.x / v2.x build. If the
-            screen stays black, it is a v3.x board — install the other one over
-            the top. Nothing is damaged either way.
+            backlight never comes on, it is a v3.x board — install the other one
+            over the top. Nothing is damaged either way. (On the 7-inch, a lit
+            but striped or blank screen is the LCD wizard, not this: wait.)
           </li>
           <li>
             <strong>Already running SonosESP?</strong> The serial log says so on
@@ -261,8 +271,7 @@ function pickRevision(id: string) {
       </div>
     </dl>
 
-    <!-- Per-model, not per-beta: more than one board is flagged beta and they
-         need different warnings. -->
+    <!-- Per-model caveat (the 7-inch LCD wizard). -->
     <p v-if="model && model.note" class="ip-note">{{ model.note }}</p>
 
     <!-- ── step 3 : connect ─────────────────────────────────────────────── -->
@@ -402,12 +411,6 @@ function pickRevision(id: string) {
   color: var(--vp-c-text-3);
 }
 .ip-b-part { color: var(--vp-c-text-2); }
-.ip-beta {
-  font-family: var(--vp-font-family-mono);
-  font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase;
-  padding: 3px 7px; border-radius: 4px;
-  background: rgba(201, 117, 47, .18); color: #e09a5a;
-}
 
 .ip-specs {
   margin: 16px 0 0; display: grid; gap: 1px; border-radius: 12px; overflow: hidden;

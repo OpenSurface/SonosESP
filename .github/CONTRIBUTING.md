@@ -54,6 +54,10 @@ Two panels are supported, and both build from the same source:
   LCD changed mid-production under the same SKU; a boot wizard and a panel
   registry handle the variants.
 
+Each also has an ESP32-P4 rev 3.x build, `esp32_4inch_r3` and `esp32_7inch_r3`:
+same code, different silicon target, linker script and bootloader. CI builds all
+four.
+
 Both share an ESP32-P4 paired with an ESP32-C6 over SDIO, and 32MB OPI PSRAM at
 200MHz. A Sonos system is needed for meaningful testing.
 
