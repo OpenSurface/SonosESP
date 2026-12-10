@@ -91,6 +91,15 @@ jobs:
         USE_CCACHE: "1"
       run: pio run -e ${{ matrix.env }}
 
+    - name: Check scan-out ISR placement (${{ matrix.screen }})
+      # lib/sonos_scanout lets the display's DMA-restart interrupts run while a
+      # flash write has the cache off. One function or string on that path in
+      # flash or PSRAM turns a blue frame into a crash, and nothing at compile
+      # time says so - so the linked ELF is disassembled and checked. Uses the
+      # toolchain objdump PlatformIO just installed. How it decides: the
+      # docstring at the top of tools/check_isr_placement.py.
+      run: python tools/check_isr_placement.py -e ${{ matrix.env }}
+
     - name: Stage binaries (${{ matrix.screen }})
       run: |
         OUT=".pio/build/${{ matrix.env }}"
