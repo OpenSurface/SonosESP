@@ -158,6 +158,11 @@ jobs:
         # and the cppcheck on ubuntu-26.04 (ubuntu-latest from Dec 2026) reports
         # that macro as a syntaxError - 26 errors that failed every run, on files
         # nobody edits by hand.
+        #
+        # -i src/esp_hosted_sdio: Espressif's esp-hosted 2.12.3 driver, vendored
+        # with a small patch. It includes headers only the SDK has, so
+        # cppcheck cannot analyse it meaningfully, and its findings would be
+        # upstream's to fix, not ours.
         run: |
           cppcheck \
             --enable=warning,performance,portability \
@@ -175,6 +180,7 @@ jobs:
             -D CONFIG_SPIRAM \
             -I include \
             -i src/fonts \
+            -i src/esp_hosted_sdio \
             src/ include/ \
             2> cppcheck.xml || true
 

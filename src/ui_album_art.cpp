@@ -38,7 +38,9 @@ static int sw_jpeg_height = 0;
 
 // ── Pre-connect helpers ───────────────────────────────────────────────────────
 // Root cause of pkt_rxbuff :928: server blasts initial TCP cwnd (~10 segments)
-// into C6 pkt_rxbuff before P4 lwIP can ACK. SO_RCVBUF does NOT control the
+// before P4 lwIP can ACK, and every segment takes a buffer from the P4-side
+// esp-hosted RX packet pool (internal DMA RAM; see config.h SDIO CRASH DEFENCE,
+// it is not a C6 buffer). SO_RCVBUF does NOT control the
 // TCP window advertisement (pcb->rcv_wnd = 65534 baked into pre-compiled liblwip.a).
 // Setting SO_RCVBUF constrains the app-layer recv buffer, which gradually reduces
 // the advertised window as the buffer fills — limiting subsequent bursts but NOT
@@ -1433,7 +1435,8 @@ void albumArtTask(void* param) {
                     // Re-check cooldowns under mutex (another task may have used network while we waited)
                     // SDIO_GENERAL_COOLDOWN_MS (200ms) applied OUTSIDE the mutex in sdioPreWait.
                     // Inside the mutex we need enough time for the last SOAP's TCP FIN-ACK to
-                    // arrive and be drained from C6 pkt_rxbuff before we open the art connection.
+                    // arrive and be drained from the esp-hosted RX packet pool (P4 internal DMA)
+                    // before we open the art connection.
                     // WiFi FIN-ACK RTT on LAN: ~10-30ms. The old 10ms was too short:
                     // SOAP #N completes → mutex released → art acquires mutex (net=0ms) → only
                     // 23ms passes before http.GET() → FIN-ACK still in transit → GET response
@@ -1568,7 +1571,8 @@ void albumArtTask(void* param) {
                     // the server has nothing left to send → no burst → no pkt_rxbuff overflow.
                     // Root cause of :928: pre-drain stopping at available()==0 left the NEXT
                     // in-flight window arriving during setup code (size checks / logs / setsockopt)
-                    // → two simultaneous windows fill C6 pkt_rxbuff → crash.
+                    // → two simultaneous windows exhaust the esp-hosted RX packet pool
+                    // (P4 internal DMA) → crash (now a dropped packet, see config.h).
                     int full_drain_target = (code == 200) ? http.getSize() : 0;
                     if (code == 200 && jpgBuf) {
                         WiFiClient* _sd = http.getStreamPtr();
@@ -1669,7 +1673,8 @@ void albumArtTask(void* param) {
                         // lwIP doesn't create the PCB (and thus pcb->rcv_wnd) until connect()
                         // is called. If SO_RCVBUF is set before the PCB exists, lwIP cannot
                         // apply it to the SYN → server sees TCP_WND=65534 → blasts 53KB initial
-                        // burst into C6 pkt_rxbuff → SDIO overflow. Setting it HERE, after GET,
+                        // burst into the esp-hosted RX packet pool (P4 internal DMA) → pool
+                        // exhaustion. Setting it HERE, after GET,
                         // takes effect immediately: subsequent ACKs advertise the constrained
                         // window → server slows to ≤8KB chunks → SDIO handles them safely.
                         // The initial burst (already received) is absorbed by the 5ms inter-chunk
