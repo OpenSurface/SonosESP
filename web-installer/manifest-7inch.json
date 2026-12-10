@@ -1,6 +1,6 @@
 {
   "name": "SonosESP — 7\" Screen (GUITION JC1060P470C)",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "new_install_prompt_erase": true,
   "_note": "firmware-7inch.bin: JD9165 1024x600 panel driver + resolution-relative UI; a first-boot wizard picks between the two LCDs sold under this product code. Built by deploy-pages.yml from the esp32_7inch env. See docs/MULTI_SCREEN_SUPPORT.md.",
   "builds": [
