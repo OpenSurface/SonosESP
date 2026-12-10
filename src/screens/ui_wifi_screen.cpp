@@ -26,6 +26,7 @@ lv_obj_t* createSettingsSidebar(lv_obj_t* screen, int activeIdx);
 // Keeping those identical matters - two different scales for "good signal" in
 // one product is worse than not showing it at all.
 #define WB_BARS   4
+#define WB_RESERVE_W 96   // status text keeps clear of the dBm label + bars
 static lv_obj_t* wifi_bars[WB_BARS];
 static lv_obj_t* lbl_wifi_rssi   = nullptr;
 static lv_timer_t* wifi_rssi_timer = nullptr;
@@ -120,6 +121,9 @@ void createWiFiScreen() {
     lv_obj_set_style_text_font(lbl_wifi_status, &font_icon_16, 0);
     lv_obj_set_width(lbl_wifi_status, lv_pct(100));
     lv_label_set_long_mode(lbl_wifi_status, LV_LABEL_LONG_DOT);
+    // Keep the text out from under the signal widget on the right ("-75 dBm"
+    // plus four bars, ~85px): "Connected to <SSID> (<IP>)" ran beneath it.
+    lv_obj_set_style_pad_right(lbl_wifi_status, SX(WB_RESERVE_W), 0);
     lv_obj_align(lbl_wifi_status, LV_ALIGN_LEFT_MID, 0, 0);
 
     // Signal strength, right-aligned in the status card (#196). Built here so
