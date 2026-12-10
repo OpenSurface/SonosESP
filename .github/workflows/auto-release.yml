@@ -169,8 +169,8 @@ jobs:
 
         # ESP32-P4 rev 3.x (#203), both screens. NOT in the loop above, because
         # that loop leans on the shared pre-rev3 bootloader.bin, and rev3's
-        # bootloader is a DIFFERENT binary (espidf.py picks bootloader.rev3.ld.in
-        # for that chip_variant). Pairing the pre-rev3 bootloader with a rev3
+        # bootloader is a DIFFERENT binary (the framework's prebuilt one for
+        # chip_variant esp32p4, not esp32p4_es). Pairing the pre-rev3 bootloader with a rev3
         # app is an untested combination. The two rev3 builds share one
         # bootloader-r3.bin, as the two pre-rev3 builds share bootloader.bin.
         cp .pio/build/esp32_4inch_r3/bootloader.bin dist/bootloader-r3.bin

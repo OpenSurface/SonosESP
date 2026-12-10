@@ -125,7 +125,7 @@ outside of the box distinguishes them.
 
 Either of these answers it:
 
-- **The web installer** — pick **Revision v3.x** instead of **v1.x or v2.x**. If
+- **The web installer** — pick **Revision v3.x** instead of **v1.x or older**. If
   you guessed wrong, reinstall the other one over the top; nothing is damaged.
 - **The serial log**, from v2.3.2 onwards, prints it on the first few lines:
 

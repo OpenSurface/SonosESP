@@ -44,7 +44,7 @@ const MODELS = {
      * rev3 also needs its own bootloader. */
     revisions: {
       legacy: {
-        label: 'Revision v1.x or v2.x',
+        label: 'Revision v1.x or older',
         blurb: 'Every panel sold up to late 2026. Pick this if unsure.',
         bin: 'firmware-4inch.bin',
         manifest: 'manifest-4inch.json',
@@ -77,7 +77,7 @@ const MODELS = {
      * code but has shipped on both P4 silicon revisions. */
     revisions: {
       legacy: {
-        label: 'Revision v1.x or v2.x',
+        label: 'Revision v1.x or older',
         blurb: 'The build every 7-inch install has used so far. Pick this if unsure.',
         bin: 'firmware-7inch.bin',
         manifest: 'manifest-7inch.json',
@@ -240,7 +240,7 @@ function pickRevision(id: string) {
         </p>
         <ul>
           <li>
-            <strong>Just try it.</strong> Install the v1.x / v2.x build. If the
+            <strong>Just try it.</strong> Install the v1.x build. If the
             backlight never comes on, it is a v3.x board — install the other one
             over the top. Nothing is damaged either way. (On the 7-inch, a lit
             but striped or blank screen is the LCD wizard, not this: wait.)

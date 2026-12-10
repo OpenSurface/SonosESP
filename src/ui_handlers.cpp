@@ -804,17 +804,18 @@ static void checkForUpdates() {
             // so the legacy check cannot accidentally swallow a variant asset.
             //
             // The rev3 builds (#203) are separate assets, one per screen:
-            // firmware-4inch-r3.bin and firmware-7inch-r3.bin. Rev3 silicon has
-            // a different internal memory map, so the two revisions link
-            // differently (sections.ld.in vs sections.rev3.ld.in) against
-            // different precompiled libs.
+            // firmware-4inch-r3.bin and firmware-7inch-r3.bin. Rev3 differs in
+            // ROM function addresses, ISA extensions, the internal memory map
+            // and compile-time HAL register layouts, so an image runs only on
+            // the revision family it was built for (platformio.ini has detail).
             //
             // NOTHING in the image stops a cross-install. Both variants'
             // headers carry min_chip_rev_full=0 / max_chip_rev_full=65535
             // (pioarduino's elf2image passes no --min/--max-rev-full), so the
-            // bootloader accepts either, and a wrong one fails later, in the
-            // app, with no rollback to save it. The asset name chosen here is
-            // the ONLY guard, which is why it must match exactly.
+            // bootloader accepts either, and a wrong one dies in the app before
+            // the backlight comes on. The OTA trial rolls back a crash or reset
+            // inside its 60 s, but not a hang. The asset name chosen here is
+            // the real guard, which is why it must match exactly.
             //
             // The substring match is exact in every direction that matters:
             // "firmware-4inch-r3.bin" does not contain "firmware-4inch.bin"
