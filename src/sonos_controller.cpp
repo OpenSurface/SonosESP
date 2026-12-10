@@ -224,7 +224,11 @@ String SonosController::sendSOAP(SonosDevice* dev, const char* service, const ch
         if (clock_photo_in_progress) {
             Serial.println("[SOAP] Deferred - clock photo has the radio (expected)");
         } else {
-            Serial.println("[SOAP] Failed to acquire network mutex - request failed");
+            // Name the holder: "nothing reacts" is a task sitting on this mutex.
+            TaskHandle_t holder = xSemaphoreGetMutexHolder(network_mutex);
+            Serial.printf("[SOAP] %s.%s: network mutex busy for %dms (held by %s) - request failed\n",
+                          service, action, NETWORK_MUTEX_TIMEOUT_MS,
+                          holder ? pcTaskGetName(holder) : "?");
         }
         // Nothing was sent, so say that rather than leaving the last call's code.
         last_soap_http_code = SOAP_NOT_SENT;
@@ -300,7 +304,20 @@ String SonosController::sendSOAP(SonosDevice* dev, const char* service, const ch
     // HTTP/1.1 keep-alive (persistent connections cause -1 / connection-refused errors).
     HTTPClient http;
     http.begin(url);
-    http.setTimeout(2000);
+    // Transport changes answer only once the player has acted on them: a
+    // grouped stereo pair starting a radio stream took over 2s, so Play and
+    // Pause timed out although they worked, the UI kept the old state and the
+    // next tap undid them. Queries keep the short timeout.
+    //
+    // 6s outlasts NETWORK_MUTEX_TIMEOUT_MS (5s), so a poll queued behind a slow
+    // Play can give up with "mutex busy". That path leaves errorCount alone and
+    // the next poll follows 300ms later, whereas a Play that times out here
+    // counts toward the three-timeout disconnect below.
+    const bool transport = !strcmp(service, "AVTransport") &&
+        (!strcmp(action, "Play") || !strcmp(action, "Pause") || !strcmp(action, "Next") ||
+         !strcmp(action, "Previous") || !strcmp(action, "Seek") ||
+         !strcmp(action, "SetAVTransportURI") || !strcmp(action, "AddURIToQueue"));
+    http.setTimeout(transport ? 6000 : 2000);
     http.addHeader("Content-Type", "text/xml; charset=\"utf-8\"");
     // Tell Sonos to close the connection after the response. Sonos already does this
     // (no keep-alive per comment above), but making it explicit ensures the server
@@ -330,13 +347,14 @@ String SonosController::sendSOAP(SonosDevice* dev, const char* service, const ch
         // This is transient - don't count as error.
         // Read and discard the 500 response body: this lets the server send its FIN
         // alongside/after the body → we reach CLOSE_WAIT → passive close → no TIME_WAIT.
-        http.getString();
+        // The body is the UPnP fault; its <errorCode> says why (701: nothing to play).
+        String fault = http.getString();
         last_transient_500_ms = millis();  // arm 3s storm gate in art task pre-wait (unthrottled)
         // Throttle logging to avoid spam (only log first 500 in a burst)
         static unsigned long last_500_log = 0;
         if (millis() - last_500_log > 2000) {  // 2s throttle
-            Serial.printf("[SOAP] Transient 500 for %s.%s | adlp=%d heap=%u dma=%u\n",
-                service, action,
+            Serial.printf("[SOAP] Transient 500 for %s.%s (UPnP %d) | adlp=%d heap=%u dma=%u\n",
+                service, action, (int)extractXML(fault, "errorCode").toInt(),
                 (int)art_download_in_progress,
                 heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
                 heap_caps_get_free_size(MALLOC_CAP_DMA));
