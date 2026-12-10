@@ -13,6 +13,7 @@
 #include "position_estimate.h"
 #include "clock_screen.h"
 #include <esp_task_wdt.h>
+#include <esp_ota_ops.h>    // pending-verify guard in ev_install_update()
 #include "ui_fonts.h"
 
 // ============================================================================
@@ -1831,11 +1832,49 @@ void otaBackgroundCheckTick() {
     toast_pending = true;       // announced on the next iteration
 }
 
+// True while the running image is still on its OTA trial (main.cpp,
+// OTA_TRIAL_MS = 60s) and esp_ota_mark_app_valid_cancel_rollback() has not run
+// yet.
+//
+// Installing inside that window does not do what the user asked for.
+// ev_install_update() saves the URL and restarts, and the bootloader treats a
+// restart of an image still in ESP_OTA_IMG_PENDING_VERIFY as a failed trial:
+// bootloader_utility.c marks it ABORTED and boots the previous build. That
+// build then finds the saved URL, downloads ~2.4MB again and installs it - so
+// one tap in the first minute after an update costs a silent rollback, a second
+// download and a second trial, and the screen never says why. Sipquel refuses
+// the same way (src/platform/ota.cpp, ota_pending_confirmation()).
+//
+// Fails open. If the state cannot be read, the install goes ahead, which is
+// exactly what happened before this guard existed. Refusing on an unreadable
+// state could leave a panel that never accepts an update again.
+static bool otaRunningImagePendingVerify() {
+    const esp_partition_t* running = esp_ota_get_running_partition();
+    esp_ota_img_states_t st;
+    return running && esp_ota_get_state_partition(running, &st) == ESP_OK &&
+           st == ESP_OTA_IMG_PENDING_VERIFY;
+}
+
 void ev_install_update(lv_event_t* e) {
     if (download_url.isEmpty()) {
         if (lbl_ota_status) {
             lv_label_set_text(lbl_ota_status, MDI_ALERT " No firmware URL - check for updates first");
             lv_obj_set_style_text_color(lbl_ota_status, COL_ERROR, 0);
+        }
+        return;
+    }
+
+    // Before anything is saved or restarted: see otaRunningImagePendingVerify().
+    // Nothing is queued either - the user taps Install again once the trial is
+    // over, which is the only moment the restart is harmless. The wording is
+    // shorter than it could be on purpose: lbl_ota_status is one DOT-ellipsised
+    // line, 68% of the content width, and the longer phrasing measured past it
+    // on both panels (montserrat_16 on the 4", _20 on the 7").
+    if (otaRunningImagePendingVerify()) {
+        Serial.println("[OTA] Install refused - this build is still on its trial run");
+        if (lbl_ota_status) {
+            lv_label_set_text(lbl_ota_status, MDI_ALERT " Finishing last update - try in a minute");
+            lv_obj_set_style_text_color(lbl_ota_status, COL_WARN, 0);
         }
         return;
     }
