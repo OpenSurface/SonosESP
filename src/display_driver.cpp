@@ -20,6 +20,11 @@ typedef st7701_lcd panel_lcd_t;
 #include <esp_lcd_mipi_dsi.h>   // esp_lcd_dpi_panel_get_frame_buffer() - partial render
 #include <esp_cache.h>                        // esp_cache_msync() - PPA coherency
 #include <driver/ppa.h>
+#include <driver/gpio.h>                      // display_hold_backlight_dark()
+#include <esp_lcd_panel_io.h>                 // esp_lcd_panel_io_tx_param() - restart sleep
+#include <esp_lcd_panel_commands.h>           // LCD_CMD_DISPOFF / LCD_CMD_SLPIN
+#include <esp_rom_sys.h>                      // esp_rom_delay_us()
+#include <atomic>
 
 // Hardware rotation on the ESP32-P4's Pixel Processing Accelerator.
 //
@@ -46,6 +51,11 @@ static lv_color_t *buf1 = NULL;
 static lv_color_t *buf2 = NULL;
 static lv_display_t *disp = NULL;
 static bsp_lcd_handles_t lcd_handles;
+
+// Set by display_prepare_for_restart(). From then on display_set_brightness()
+// forces 0, so the auto-dim fade (LVGL task) cannot relight the backlight in
+// the ~170 ms between the helper turning it off and the chip reset.
+static std::atomic<bool> restart_pending{false};
 
 #if SCREEN_SIZE != 7
 // ============================================================================
@@ -600,6 +610,86 @@ void display_set_brightness(uint8_t brightness_percent) {
     if (lcd) {
         // Clamp brightness to 0-100%
         if (brightness_percent > 100) brightness_percent = 100;
+        if (restart_pending.load(std::memory_order_relaxed)) brightness_percent = 0;
         lcd->example_bsp_set_lcd_backlight(brightness_percent);
     }
+}
+
+// ─── Dark restart ───────────────────────────────────────────────────────────
+// Sequence and timings ported from Sipquel (src/platform/display.cpp,
+// display_restart()), which runs it on the 7" JD9165 board. Sipquel never
+// confirmed the visual result on the bench either; the bench decides.
+//   DISPOFF -> 30 ms : about two frames at 60 Hz, so the panel has latched
+//                      display-off at a frame boundary before it is told to sleep.
+//   SLPIN   -> 140 ms: 120 ms is the figure these controllers' datasheets give
+//                      between sleep transitions (ST7701S, SLPIN 10h); the
+//                      extra 20 ms is margin. Not measured on either panel.
+// Both drivers' init tables end in command page 0 followed by SLPOUT (0x11,
+// 120 ms) and DISPON (0x29) - st7701 vendor_specific_init_default, jd9165
+// vendor_specific_init_default and jd9165_init_old - so the next boot wakes
+// the panel even where LCD_RST is not a true reset line (7": it is GPIO 23,
+// the backlight). Page 0 matters: 0x28/0x10 sent from a vendor page would hit
+// vendor registers instead of DCS.
+static constexpr uint32_t RESTART_DISPOFF_SETTLE_MS = 30;
+static constexpr uint32_t RESTART_SLPIN_SETTLE_MS   = 140;
+
+// vTaskDelay where it is legal, a busy-wait where it is not. Every current
+// caller is an ordinary task, but a restart helper must not become the thing
+// that asserts on the way down.
+static void restart_wait_ms(uint32_t ms) {
+    if (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING && !xPortInIsrContext()) {
+        vTaskDelay(pdMS_TO_TICKS(ms));
+    } else {
+        esp_rom_delay_us(ms * 1000);
+    }
+}
+
+void display_prepare_for_restart(void) {
+    // Only the first caller sends the panel commands; a second task racing to
+    // restart just waits out the same window. Either way the caller restarts.
+    const bool first = !restart_pending.exchange(true);
+
+    // Never initialised (a restart before display_init()): LEDC does not own
+    // the backlight yet and there is no panel IO to talk to. Nothing is lit.
+    if (!lcd) return;
+
+    // Backlight first: what shows as blue is the backlight behind a panel in
+    // its power-on state. The sleep below is for the panel itself.
+    display_set_brightness(0);
+
+    // DCS over the DBI IO handle. No lock: the IDF DBI IO has none, and this
+    // path shares nothing with the frame path (draw_bitmap writes the DPI frame
+    // buffer; commands go through the DSI host's generic command FIFO, sent in
+    // the blanking intervals). The HAL spins only while that FIFO is full; it
+    // is empty here, since nothing else sends commands after init.
+    // tx_param() always reports ESP_OK on this IO, so there is nothing to check.
+    if (first && lcd_handles.io) {
+        esp_lcd_panel_io_tx_param(lcd_handles.io, LCD_CMD_DISPOFF, NULL, 0);
+        restart_wait_ms(RESTART_DISPOFF_SETTLE_MS);
+        esp_lcd_panel_io_tx_param(lcd_handles.io, LCD_CMD_SLPIN, NULL, 0);
+        restart_wait_ms(RESTART_SLPIN_SETTLE_MS);
+    } else {
+        restart_wait_ms(RESTART_DISPOFF_SETTLE_MS + RESTART_SLPIN_SETTLE_MS);
+    }
+}
+
+void display_hold_backlight_dark(void) {
+    // Once display_init() has run, LEDC owns the pin; reconfiguring it as a
+    // plain GPIO here would detach the PWM until the next boot.
+    if (lcd) return;
+
+    // Between the chip reset and display_init() nothing drives this line, and
+    // after a warm restart the backlight can come up lit over a panel that has
+    // no picture yet. Level before direction, so the pin never drives high.
+    // Plain IDF GPIO rather than pinMode(): the drivers configure this pin
+    // through IDF (LEDC / gpio_config), never through the Arduino layer.
+    const gpio_num_t pin = (gpio_num_t)LCD_BACKLIGHT_PIN;
+    gpio_set_level(pin, 0);
+    gpio_config_t io = {};
+    io.pin_bit_mask = 1ULL << LCD_BACKLIGHT_PIN;
+    io.mode         = GPIO_MODE_OUTPUT;
+    io.pull_up_en   = GPIO_PULLUP_DISABLE;
+    io.pull_down_en = GPIO_PULLDOWN_DISABLE;
+    io.intr_type    = GPIO_INTR_DISABLE;
+    if (gpio_config(&io) == ESP_OK) gpio_set_level(pin, 0);
 }
