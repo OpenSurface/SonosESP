@@ -204,8 +204,24 @@ static int jpeg_output_width = 0;  // Actual decoded output width
 static int jpeg_output_height = 0; // Actual decoded output height
 static uint16_t* jpeg_decode_buffer = nullptr;  // Destination for JPEG/PNG decode
 
-// PNG decoder instance
-static PNG png;
+// PNG decoder instance - in PSRAM. The object is ~51KB (a 32KB zlib window, the
+// row buffer, a 2KB file buffer); as a static it sat in .dram1.bss, the internal
+// RAM that DMA-capable allocations come from. Created on the first PNG and kept,
+// so a run of station logos does not churn a 51KB allocation.
+static PNG* png = nullptr;
+
+static PNG* pngDecoder() {
+    if (!png) {
+        void* mem = heap_caps_malloc(sizeof(PNG), MALLOC_CAP_SPIRAM);
+        if (!mem) return nullptr;
+        png = new (mem) PNG();
+    }
+    return png;
+}
+
+// The row pair must fit for every width decodeToRGB565() accepts (see platformio.ini).
+static_assert(2 * (PNG_MAX_DECODE_WIDTH * 4 + 1) + 30 <= PNG_MAX_BUFFERED_PIXELS,
+              "PNGdec's row buffer must hold two rows of the widest accepted RGBA PNG");
 
 // Smooth background color transition state
 static uint32_t current_bg_color = 0x1a1a1a;
@@ -506,7 +522,7 @@ static int pngDraw(PNGDRAW* pDraw) {
     if (w > PNG_MAX_DECODE_WIDTH) return 0;   // rejected upstream; never write past the buffer
 
     // Convert PNG line to RGB565
-    png.getLineAsRGB565(pDraw, lineBuffer, PNG_RGB565_LITTLE_ENDIAN, 0xFFFFFFFF);
+    png->getLineAsRGB565(pDraw, lineBuffer, PNG_RGB565_LITTLE_ENDIAN, 0xFFFFFFFF);
 
     int y = pDraw->y;
     if (y < 0 || y >= jpeg_image_height) return 1;
@@ -542,19 +558,23 @@ static DecodeResult decodeToRGB565(uint8_t* buf, size_t len, bool isJPEG, bool i
 
     // ── PNG PATH ──────────────────────────────────────────────────────────────
     if (isPNG) {
-        int pngResult = png.openRAM(buf, (int)len, pngDraw);
+        if (!pngDecoder()) {
+            Serial.printf("[ART] No PSRAM for the PNG decoder (%u bytes)\n", (unsigned)sizeof(PNG));
+            return kDecodeFail;
+        }
+        int pngResult = png->openRAM(buf, (int)len, pngDraw);
         if (pngResult != 0) {
             Serial.printf("[ART] PNG openRAM failed - error code: %d\n", pngResult);
             return kDecodeFail;
         }
-        int w = png.getWidth();
-        int h = png.getHeight();
+        int w = png->getWidth();
+        int h = png->getHeight();
         // Width limit is tied to pngDraw()'s row buffer — see PNG_MAX_DECODE_WIDTH.
         if (w <= 0 || h <= 0 || w > PNG_MAX_DECODE_WIDTH || h > PNG_MAX_DECODE_HEIGHT ||
             (size_t)w * h * 2 > 10 * 1024 * 1024) {
             Serial.printf("[ART] Invalid PNG dimensions: %dx%d (max %dx%d, 10MB)\n",
                           w, h, PNG_MAX_DECODE_WIDTH, PNG_MAX_DECODE_HEIGHT);
-            png.close();
+            png->close();
             return kDecodeFail;
         }
         // PNGdec's own size check is not enough. It refuses a row (iPitch) that
@@ -566,26 +586,24 @@ static DecodeResult decodeToRGB565(uint8_t* buf, size_t len, bool isJPEG, bool i
         // inflated; at the widest accepted pitch, ~550 bytes past the object.
         // Found by Benoit Goudy in #212 as heap corruption on the S3 panel.
         //
-        // Refused here rather than fixed with a bigger buffer: `png` lives in
-        // internal RAM, and room for a 1024px RGBA row pair would cost ~5.6KB of
-        // the DMA-capable pool. What it turns away - RGB wider than 421px,
-        // RGBA wider than 316px - already decoded wrong, as the second row
-        // overwrote the input inflate was reading. Station logos come at 145px.
+        // platformio.ini now sizes the buffer for two rows of the widest PNG
+        // accepted above (static_assert at pngDecoder()), so this only fires if
+        // that flag is lost - in which case it refuses rather than overruns.
         {
             int ch;
-            switch (png.getPixelType()) {
+            switch (png->getPixelType()) {
                 case PNG_PIXEL_TRUECOLOR:       ch = 3; break;
                 case PNG_PIXEL_GRAY_ALPHA:      ch = 2; break;
                 case PNG_PIXEL_TRUECOLOR_ALPHA: ch = 4; break;
                 default:                        ch = 1; break;  // grayscale, indexed
             }
-            const size_t pitch = ((size_t)w * ch * png.getBpp() + 7) / 8;
+            const size_t pitch = ((size_t)w * ch * png->getBpp() + 7) / 8;
             const size_t need  = 2 * (pitch + 1) + 2 * 15;
             if (need > PNG_MAX_BUFFERED_PIXELS) {
                 Serial.printf("[ART] PNG %dx%d type %d: two %u-byte rows exceed PNGdec's %u-byte buffer - refused\n",
-                              w, h, png.getPixelType(), (unsigned)pitch,
+                              w, h, png->getPixelType(), (unsigned)pitch,
                               (unsigned)PNG_MAX_BUFFERED_PIXELS);
-                png.close();
+                png->close();
                 return kDecodeFail;
             }
         }
@@ -593,7 +611,7 @@ static DecodeResult decodeToRGB565(uint8_t* buf, size_t len, bool isJPEG, bool i
         uint16_t* decoded_buffer = (uint16_t*)heap_caps_malloc(decoded_size, MALLOC_CAP_SPIRAM);
         if (!decoded_buffer) {
             Serial.printf("[ART] Failed to allocate %d bytes for decoded image\n", (int)decoded_size);
-            png.close();
+            png->close();
             return kDecodeFail;
         }
         memset(decoded_buffer, 0, decoded_size);
@@ -605,8 +623,8 @@ static DecodeResult decodeToRGB565(uint8_t* buf, size_t len, bool isJPEG, bool i
         jpeg_output_width   = 0;
         jpeg_output_height  = 0;
 
-        png.decode(NULL, 0);
-        png.close();
+        png->decode(NULL, 0);
+        png->close();
         jpeg_decode_buffer = nullptr;
 
         // Compact step: if callback only wrote a sub-region, crop to actual output
