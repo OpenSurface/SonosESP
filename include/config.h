@@ -263,6 +263,17 @@
 // body[] is a single static shared under network_mutex, so this is a one-off
 // cost in internal RAM, not per-request.
 #define SOAP_BODY_SIZE          4096    // sendSOAP() envelope buffer
+#define SOAP_TIMEOUT_MS         2000    // sendSOAP() read timeout, every call by default
+// One user tap on the transport: Play, Pause, Next, Previous, Seek from the
+// network task's command queue, and nothing else. A grouped stereo pair starting
+// a radio stream answered Play after more than 2s, so the request timed out
+// although it had worked and the next tap undid it.
+//
+// NOT for the multi-call chains (playPlaylist, playContainer): they run on the
+// UI task from a Browse tap, and that task only feeds the 30s watchdog in its
+// loop. Up to nine transport calls at 6s each would reboot the panel on a slow
+// speaker, where 2s each stays at the ~13s worst case they always had.
+#define SOAP_TRANSPORT_TIMEOUT_MS 6000
 #define SOAP_MAX_ARGS           3700    // rejected above this; leaves ~110B slack
 
 #define SONOS_CMD_QUEUE_SIZE    10      // Command queue depth

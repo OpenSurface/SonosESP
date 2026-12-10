@@ -1544,12 +1544,22 @@ void albumArtTask(void* param) {
                     const size_t max_art_size = MAX_ART_SIZE;
                     uint8_t* jpgBuf = art_jpgbuf;  // static PSRAM buffer; null only if init failed
                     size_t pre_drained = 0;
+                    // Last time a byte of the body arrived, shared by the pre-drain
+                    // below and the main read loop. A server that stops sending but
+                    // keeps the connection open satisfies connected() forever, and
+                    // both loops hold network_mutex the whole time - every SOAP,
+                    // browse and fetch on the panel then fails. Seen on the bench
+                    // with a speaker's /getaa for Spotify art. One clock, so a stall
+                    // costs ART_READ_STALL_MS in total, not 15s of pre-drain cap
+                    // plus ART_READ_STALL_MS again in the main loop.
+                    uint32_t t_last_data = millis();
                     if (!jpgBuf) Serial.println("[ART] art_jpgbuf unavailable — full drain disabled");
                     size_t dma_pre_get = heap_caps_get_free_size(MALLOC_CAP_DMA);
                     artLogMem("pre-GET");
                     artLogSDIO("pre-GET");
                     uint32_t t_get = millis();
                     int code = http.GET();
+                    t_last_data = millis();  // the stall clock starts with the response, not the request
                     // Full body drain: read the ENTIRE content-length immediately after GET
                     // returns, before any other processing. Each readBytes() calls tcp_recved()
                     // which frees pbufs and opens the window for the next server window.
@@ -1582,11 +1592,16 @@ void albumArtTask(void* param) {
                                        : (_known ? (size_t)full_drain_target : max_art_size);
                         if (_sd) {
                             uint32_t _ds = millis();
+                            t_last_data = _ds;
                             while (pre_drained < _target && millis() - _ds < 15000) {
                                 if (art_abort_download || art_shutdown_requested) break;
                                 int _a = _sd->available();
                                 if (_a <= 0) {
                                     if (!_sd->connected()) break;  // server closed = EOF
+                                    // Stalled with the socket open: hand over to the main
+                                    // loop, whose first idle pass sees the same clock and
+                                    // aborts at once.
+                                    if (millis() - t_last_data > ART_READ_STALL_MS) break;
                                     vTaskDelay(pdMS_TO_TICKS(1));  // yield for TCP stack
                                     continue;
                                 }
@@ -1594,6 +1609,7 @@ void albumArtTask(void* param) {
                                 size_t _g = _sd->readBytes(jpgBuf + pre_drained, _c);
                                 if (!_g) break;
                                 pre_drained += _g;
+                                t_last_data = millis();
                                 // 5ms inter-chunk yield: gives SDIO time to drain residual
                                 // packets (500 FIN-ACK, SSDP, etc.) between server windows.
                                 // Without this, rapid tcp_recved() calls fire successive
@@ -1684,12 +1700,9 @@ void albumArtTask(void* param) {
                         // failure path below could not safely increment anything.
                         bool abortedByRequest = false;
                         uint32_t t_dl_start = millis();
-                        // Last time a byte arrived. A server that stops sending but
-                        // keeps the connection open satisfies connected() forever,
-                        // and this loop holds network_mutex the whole time - every
-                        // SOAP, browse and fetch on the panel then fails until reboot.
-                        // Seen on the bench with a speaker's /getaa for Spotify art.
-                        uint32_t t_last_data = millis();
+                        // t_last_data carries on from the pre-drain (declared there):
+                        // not reset here, so a stall that began during the pre-drain
+                        // is not given a second ART_READ_STALL_MS.
 
                         // Read loop: keep going while connected OR data still buffered.
                         // IMPORTANT: check bytesRead < alloc_len FIRST (short-circuit).

@@ -170,7 +170,7 @@ String SonosController::sendSOAP(const char* service, const char* action, const 
 // at the wrong speaker. dev->ip and the dev->errorCount/connected bookkeeping below all
 // correctly apply to whichever device is targeted.
 String SonosController::sendSOAP(SonosDevice* dev, const char* service, const char* action,
-                                 const char* args, int* out_code) {
+                                 const char* args, int* out_code, uint32_t timeout_ms) {
     if (!dev) return "";
 
     // Validate args size to prevent buffer overflow. The envelope wrapper below is
@@ -304,20 +304,12 @@ String SonosController::sendSOAP(SonosDevice* dev, const char* service, const ch
     // HTTP/1.1 keep-alive (persistent connections cause -1 / connection-refused errors).
     HTTPClient http;
     http.begin(url);
-    // Transport changes answer only once the player has acted on them: a
-    // grouped stereo pair starting a radio stream took over 2s, so Play and
-    // Pause timed out although they worked, the UI kept the old state and the
-    // next tap undid them. Queries keep the short timeout.
-    //
-    // 6s outlasts NETWORK_MUTEX_TIMEOUT_MS (5s), so a poll queued behind a slow
-    // Play can give up with "mutex busy". That path leaves errorCount alone and
-    // the next poll follows 300ms later, whereas a Play that times out here
-    // counts toward the three-timeout disconnect below.
-    const bool transport = !strcmp(service, "AVTransport") &&
-        (!strcmp(action, "Play") || !strcmp(action, "Pause") || !strcmp(action, "Next") ||
-         !strcmp(action, "Previous") || !strcmp(action, "Seek") ||
-         !strcmp(action, "SetAVTransportURI") || !strcmp(action, "AddURIToQueue"));
-    http.setTimeout(transport ? 6000 : 2000);
+    // SOAP_TIMEOUT_MS, or SOAP_TRANSPORT_TIMEOUT_MS for a single user transport
+    // command (config.h says why only those). 6s outlasts NETWORK_MUTEX_TIMEOUT_MS
+    // (5s), so a poll queued behind a slow Play can give up with "mutex busy";
+    // that path leaves errorCount alone and the next poll follows 300ms later,
+    // whereas a Play that times out here counts toward the disconnect below.
+    http.setTimeout(timeout_ms);
     http.addHeader("Content-Type", "text/xml; charset=\"utf-8\"");
     // Tell Sonos to close the connection after the response. Sonos already does this
     // (no keep-alive per comment above), but making it explicit ensures the server
@@ -1916,7 +1908,8 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
 
     switch (cmd->type) {
         case CMD_PLAY:
-            sendSOAP(transportTarget(), "AVTransport", "Play", "<InstanceID>0</InstanceID><Speed>1</Speed>");
+            sendSOAP(transportTarget(), "AVTransport", "Play", "<InstanceID>0</InstanceID><Speed>1</Speed>",
+                     nullptr, SOAP_TRANSPORT_TIMEOUT_MS);
             if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50))) {
                 dev->isPlaying = true;
                 xSemaphoreGive(deviceMutex);
@@ -1925,7 +1918,8 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
             break;
 
         case CMD_PAUSE:
-            sendSOAP(transportTarget(), "AVTransport", "Pause", "<InstanceID>0</InstanceID>");
+            sendSOAP(transportTarget(), "AVTransport", "Pause", "<InstanceID>0</InstanceID>",
+                     nullptr, SOAP_TRANSPORT_TIMEOUT_MS);
             if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50))) {
                 dev->isPlaying = false;
                 xSemaphoreGive(deviceMutex);
@@ -1939,14 +1933,16 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
             // vTaskDelay and fires GetPositionInfo concurrently with the Next SOAP + subsequent
             // updateTrackInfo SOAP — 3 simultaneous TCP teardowns overflow C6 pkt_rxbuff → :928.
             art_download_in_progress = true;
-            sendSOAP(transportTarget(), "AVTransport", "Next", "<InstanceID>0</InstanceID>");
+            sendSOAP(transportTarget(), "AVTransport", "Next", "<InstanceID>0</InstanceID>",
+                     nullptr, SOAP_TRANSPORT_TIMEOUT_MS);
             vTaskDelay(pdMS_TO_TICKS(200));
             updateTrackInfo();  // sets pending_art_url → requestAlbumArt() keeps flag true
             break;
 
         case CMD_PREV:
             art_download_in_progress = true;  // same race fix as CMD_NEXT
-            sendSOAP(transportTarget(), "AVTransport", "Previous", "<InstanceID>0</InstanceID>");
+            sendSOAP(transportTarget(), "AVTransport", "Previous", "<InstanceID>0</InstanceID>",
+                     nullptr, SOAP_TRANSPORT_TIMEOUT_MS);
             vTaskDelay(pdMS_TO_TICKS(200));
             updateTrackInfo();
             break;
@@ -2071,7 +2067,7 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
             snprintf(args, sizeof(args),
                 "<InstanceID>0</InstanceID><Unit>REL_TIME</Unit><Target>%02d:%02d:%02d</Target>",
                 h, m, s);
-            sendSOAP(transportTarget(), "AVTransport", "Seek", args);
+            sendSOAP(transportTarget(), "AVTransport", "Seek", args, nullptr, SOAP_TRANSPORT_TIMEOUT_MS);
             break;
         }
 
