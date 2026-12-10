@@ -1,5 +1,6 @@
 #include "screenshot.h"
 #include "battery.h"
+#include "scanout_diag.h"
 #include "config.h"
 #include <esp_heap_caps.h>
 #include <esp_task_wdt.h>
@@ -184,6 +185,8 @@ void screenshotPoll(void) {
                     releaseBuffer();
                 } else if (batterySerialCommand(cmd)) {
                     // "bat ..." - the battery simulator (issue #165); "bat help"
+                } else if (scanoutSerialCommand(cmd)) {
+                    // "scanout" / "scanout nvs" - display scan-out counters
                 }
             }
             n = 0;

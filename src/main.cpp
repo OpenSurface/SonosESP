@@ -21,6 +21,7 @@
 #include <esp_task_wdt.h>
 #include "ui_fonts.h"
 #include "screenshot.h"
+#include "scanout_diag.h"
 #include "analytics.h"
 #if SCREEN_SIZE == 7
 #include "../lib/jd9165_lcd/jd9165_panels.h"
@@ -518,6 +519,7 @@ void setup() {
     uiFontsInit();
     lv_init();
     if (!display_init()) { Serial.println("Display FAIL"); while(1) delay(1000); }
+    scanoutLogBoot();   // did the panel's scan-out interrupts come up cache-safe?
     if (!touch_init()) { Serial.println("Touch FAIL"); while(1) delay(1000); }
 
     // Initialize hardware watchdog timer - auto-reboot if system hangs
@@ -827,6 +829,8 @@ void logHeapStatus() {
     DMA_LOG("Poll:%d ", sonos.getPollingTaskHandle() ? uxTaskGetStackHighWaterMark(sonos.getPollingTaskHandle()) : 0);
     DMA_LOG("ClkBg:%d ", clockBgTaskHandle ? uxTaskGetStackHighWaterMark(clockBgTaskHandle) : 0);
     DMA_LOG("Lyrics:%d bytes free\n", lyricsTaskHandle ? uxTaskGetStackHighWaterMark(lyricsTaskHandle) : 0);
+
+    scanoutCheck();   // display underruns: one line if any happened, silent otherwise
 
     // Warn if heap or DMA is getting low
     if (free_heap < 50000) {

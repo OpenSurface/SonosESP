@@ -1,0 +1,11 @@
+{
+  "name": "sonos_scanout",
+  "version": "1.0.0",
+  "description": "ESP-IDF 5.5.4 MIPI-DSI DPI panel and DW-GDMA drivers recompiled cache-safe (scan-out keeps running through flash writes). Ported from Sipquel's lib/sipquel_scanout.",
+  "license": "Apache-2.0",
+  "frameworks": "arduino",
+  "platforms": "espressif32",
+  "build": {
+    "libArchive": false
+  }
+}
