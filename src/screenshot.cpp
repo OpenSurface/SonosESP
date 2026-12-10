@@ -186,7 +186,7 @@ void screenshotPoll(void) {
                 } else if (batterySerialCommand(cmd)) {
                     // "bat ..." - the battery simulator (issue #165); "bat help"
                 } else if (scanoutSerialCommand(cmd)) {
-                    // "scanout" / "scanout nvs" - display scan-out counters
+                    // "scanout" / "scanout nvs" / "scanout erase" - display scan-out counters
                 }
             }
             n = 0;
