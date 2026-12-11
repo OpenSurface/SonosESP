@@ -11,6 +11,9 @@ This guide explains how to create nightly and stable releases for SonosESP.
 - [Transitioning from Nightly to Stable](#transitioning-from-nightly-to-stable)
 - [OTA Update Channels](#ota-update-channels)
 - [Troubleshooting](#troubleshooting)
+- [Quick Reference](#quick-reference)
+- [Workflow Decision Tree](#workflow-decision-tree)
+- [Changes over time](#changes-over-time)
 
 ---
 
@@ -19,7 +22,7 @@ This guide explains how to create nightly and stable releases for SonosESP.
 SonosESP has two release channels:
 
 - **Stable**: Production-ready releases for end users
-  - Auto-triggered when pushing a stable version to `main`
+  - Auto-triggered when a push to `main` changes `version.json` to a stable version
   - Marked as regular releases (not prerelease)
   - Accessible via OTA "Stable" channel
 
@@ -29,10 +32,11 @@ SonosESP has two release channels:
   - Accessible via OTA "Nightly" channel
   - Version format: `X.Y.Z-nightly.COMMITHASH`
 
-### Screen variants (one codebase, two builds)
+### Screen variants (one codebase, four builds)
 
-Since the multi-screen work (#89), every release is built for **both** screens from
-the same source via PlatformIO envs (see `platformio.ini`):
+Since the multi-screen work (#89), every release is built for **both** screens, and
+since #203 for both generations of ESP32-P4 silicon, from the same source via
+PlatformIO envs (see `platformio.ini`):
 
 | Variant | Env | Board | App binary |
 |---|---|---|---|
@@ -45,7 +49,6 @@ the same source via PlatformIO envs (see `platformio.ini`):
 - `boot_app0.bin` (otadata reset at `0xe000`) ships as its own asset and inside every zip.
 - OTA picks its asset by exact name (`src/ui_handlers.cpp`): **renaming an asset breaks updates for that variant.**
 - Each `firmware-*.bin` header declares the chip revisions its SDK supports (`scripts/stamp_chip_window.py`): pre-rev3 **v0.1–v1.99**, rev3 **v3.1–v3.99**. A wrong-family image is refused by the panel's OTA (`Update failed: Could Not Activate The Firmware`, nothing installed), by the bootloader, and by esptool. Releases up to v2.4.0 declared 0..65535, i.e. no limit. `bootloader*.bin` are not stamped.
-- **Legacy `firmware.bin` / `firmware-merged.bin` were removed in v1.15.1.** Both showed 0 downloads on every release from v1.13.0 onward while the per-screen assets in those same releases saw real traffic, so the ≤v1.8.4 fleet they existed for is gone. The merged images were also malformed (see below).
 
 ---
 
@@ -88,8 +91,8 @@ python scripts/bump_version.py nightly
 ```
 
 **What this does:**
-- Reads current version from `version.json` (e.g., `1.1.6`)
-- Appends `-nightly.COMMITHASH` (e.g., `1.1.6-nightly.abc1234`)
+- Reads current version from `version.json` (e.g., `2.4.1`)
+- Appends `-nightly.COMMITHASH` (e.g., `2.4.1-nightly.abc1234`)
 - Updates all version files:
   - `version.json`
   - every `web-installer/manifest*.json` (found by glob, so a new variant's manifest is never missed)
@@ -97,16 +100,24 @@ python scripts/bump_version.py nightly
 
 **Output:**
 ```
-Current version: 1.1.6
-New version: 1.1.6-nightly.abc1234
+Current version: 2.4.1
+New version: 2.4.1-nightly.abc1234
 
-[SUCCESS] Version bumped to 1.1.6-nightly.abc1234
+Updating files:
+  [OK] version.json
+  [OK] include/ui_common.h
+  [OK] web-installer/manifest-4inch-r3.json
+  ...                                   (one line per manifest)
+
+[SUCCESS] Version bumped to 2.4.1-nightly.abc1234
 
 [NIGHTLY] Next steps:
   1. Build and test locally: pio run
-  2. git add -A && git commit -m "chore: Nightly build 1.1.6-nightly.abc1234"
+  2. git add -A && git commit -m "chore: Nightly build 2.4.1-nightly.abc1234"
   3. git push origin main
   4. python scripts/create_nightly.py  # Creates GitHub nightly release
+
+[NOTE] Nightly versions won't trigger auto-release workflow
 ```
 
 ### Step 3: Test Locally (Optional but Recommended)
@@ -121,14 +132,16 @@ Verify the build succeeds and test on your device if possible.
 
 ```bash
 git add -A
-git commit -m "chore: Nightly build 1.1.6-nightly.abc1234"
+git commit -m "chore: Nightly build 2.4.1-nightly.abc1234"
 git push origin main
 ```
 
-**Important:** Pushing a nightly version will **NOT** trigger automatic releases. The following workflows will skip:
+**Important:** Pushing a nightly version will **NOT** trigger automatic releases:
 - Auto Release (skipped - nightly detected)
-- Build Firmware (skipped - nightly detected)
 - Deploy Web Installer (skipped - nightly detected)
+
+Build Firmware (`build.yml`) still runs. It is plain CI on every push to `main`
+and every PR, and never publishes anything.
 
 ### Step 5: Trigger Nightly Release Workflow
 
@@ -145,8 +158,9 @@ python scripts/create_nightly.py
 **Interactive Prompt:**
 ```
 [CONFIRM] This will create a nightly prerelease:
-  - Tag: v1.1.6-nightly.abc1234
-  - Commit: chore: Nightly build 1.1.6-nightly.abc1234
+  - Tag:    v2.4.1-nightly.abc1234
+  - Branch: main (default)
+  - Commit: chore: Nightly build 2.4.1-nightly.abc1234
   - Author: Your Name
   - Marked as: Prerelease (unstable)
 
@@ -175,40 +189,41 @@ gh run watch
 ```
 
 **Workflow Steps:**
-1. Validate version tag format
+1. Validate version tag format (`X.Y.Z-nightly.<7 hex chars>`)
 2. Check if release already exists
-3. Build firmware with PlatformIO
-4. Create merged firmware binary
-5. Create release ZIP
-6. Create GitHub prerelease with binaries
+3. Stamp the nightly tag into `FIRMWARE_VERSION`
+4. Build all four variants with PlatformIO
+5. Check scan-out ISR placement (`tools/check_isr_placement.py`, every variant)
+6. Create the per-variant release ZIPs
+7. Create GitHub prerelease with binaries
 
-**Expected Duration:** ~5 minutes
+**Expected Duration:** about 7 minutes
 
 ### Step 7: Verify Release
 
 ```bash
 # View the release
-gh release view v1.1.6-nightly.abc1234
+gh release view v2.4.1-nightly.abc1234
 
 # Or visit GitHub
 https://github.com/OpenSurface/SonosESP/releases
 ```
 
 **Release should contain:**
-- (`firmware-merged.bin` was removed in v1.15.1 — see the note on merged images below)
 - `firmware-4inch.bin`, `firmware-4inch-r3.bin`, `firmware-7inch.bin`, `firmware-7inch-r3.bin` - what the Nightly OTA channel installs, by exact name
 - `firmware.bin` - the pre-rev3 4″ image again, for 4″ panels still on a nightly from before per-variant assets
 - `bootloader.bin`, `bootloader-r3.bin`, `partitions.bin`, `boot_app0.bin`
-- `sonos-controller-nightly-<variant>-v1.1.6-nightly.abc1234.zip` - one complete set per variant
+- `sonos-controller-nightly-<variant>-v2.4.1-nightly.abc1234.zip` - one complete set per variant
 
 The workflow stamps the tag into `FIRMWARE_VERSION` before building, so the binary reports exactly the version it was published as. Without that, a nightly made from a stable `version.json` (v2.3.2-nightly.5a1626c shipped reporting 2.3.1) is offered again after every install.
 
 ### Step 8: Test OTA Update
 
 1. On your device, go to **Settings → Update**
-2. Select **Nightly** channel from dropdown
+2. Set the **Channel** dropdown to **Nightly**
 3. Tap **Check for Updates**
-4. Should show: `Latest (Nightly): v1.1.6-nightly.abc1234 (prerelease)`
+4. The **AVAILABLE** card should show `v2.4.1-nightly.abc1234 (pre)`, and the
+   status line `Update available: v2.4.1-nightly.abc1234`
 5. Tap **Install Update** to test OTA
 
 ---
@@ -229,29 +244,32 @@ Stable releases are for production deployment and trigger automatically.
 Choose the appropriate version bump:
 
 ```bash
-# Patch release (1.1.6 -> 1.1.7) - Bug fixes
+# Patch release (2.4.1 -> 2.4.2) - Bug fixes
 python scripts/bump_version.py patch
 
-# Minor release (1.1.6 -> 1.2.0) - New features (backward compatible)
+# Minor release (2.4.1 -> 2.5.0) - New features (backward compatible)
 python scripts/bump_version.py minor
 
-# Major release (1.1.6 -> 2.0.0) - Breaking changes
+# Major release (2.4.1 -> 3.0.0) - Breaking changes
 python scripts/bump_version.py major
 
 # Or specify exact version
-python scripts/bump_version.py 1.2.0
+python scripts/bump_version.py 2.5.0
 ```
 
 **Output:**
 ```
-Current version: 1.1.6-nightly.abc1234
-New version: 1.2.0
+Current version: 2.4.1-nightly.abc1234
+New version: 2.5.0
 
-[SUCCESS] Version bumped to 1.2.0
+Updating files:
+  ...
+
+[SUCCESS] Version bumped to 2.5.0
 
 [STABLE] Next steps:
   1. Build and test locally
-  2. git add -A && git commit -m "v1.2.0: <description>"
+  2. git add -A && git commit -m "v2.5.0: <description>"
   3. git push origin main
   4. Auto-release workflow will trigger automatically
 
@@ -268,16 +286,20 @@ pio run
 
 ```bash
 git add -A
-git commit -m "v1.2.0: Add dual OTA channels and fast boot"
+git commit -m "v2.5.0: <one-line summary of the release>"
 git push origin main
 ```
 
+Merging a pull request that changes `version.json` into `main` counts as the same
+push and triggers the same workflows.
+
 **What happens automatically:**
-1. **Auto Release** workflow triggers
-2. **Build Firmware** workflow triggers
+1. **Auto Release** workflow triggers (it runs only when `version.json` changes on `main`)
+2. **Build Firmware** workflow triggers (CI, on every push)
 3. **Deploy Web Installer** workflow triggers
 
-All workflows detect stable version and proceed with build and deployment.
+Auto Release and Deploy Web Installer detect the stable version and proceed with
+build and deployment.
 
 ### Step 4: Monitor Auto-Release Workflow
 
@@ -289,20 +311,22 @@ gh run watch
 
 **Workflow Steps:**
 1. Read version from `version.json`
-2. Check if nightly (skip if nightly)
-3. Check if release already exists
-4. Build firmware with PlatformIO
-5. Create merged firmware binary
-6. Create release ZIP
-7. Create GitHub release (NOT marked as prerelease)
+2. Guard: `version.json`, every manifest and `FIRMWARE_VERSION` must agree
+3. Check if nightly (skip if nightly)
+4. Check if release already exists
+5. Build all four variants with PlatformIO
+6. Check scan-out ISR placement (`tools/check_isr_placement.py`, every variant)
+7. Assemble the release assets and per-variant ZIPs (the shared bootloaders and
+   partition table are `cmp`-checked here)
+8. Create GitHub release (NOT marked as prerelease)
 
-**Expected Duration:** ~5 minutes
+**Expected Duration:** about 7 minutes
 
 ### Step 5: Verify Release
 
 ```bash
 # View the release
-gh release view v1.2.0
+gh release view v2.5.0
 
 # List all releases
 gh release list
@@ -310,18 +334,17 @@ gh release list
 
 **Release should contain (every variant — built by `auto-release.yml`):**
 - `firmware-4inch.bin`, `firmware-4inch-r3.bin`, `firmware-7inch.bin`, `firmware-7inch-r3.bin` — per-variant app binaries
-- ~~`firmware-merged-*.bin`~~ — **removed in v1.15.1.** Built by `esptool merge-bin` at `0x0 bootloader / 0x8000 partitions / 0x10000 firmware`, which is wrong twice: the P4 ROM reads the bootloader at **0x2000**, and **boot_app0.bin at 0xe000 was omitted** — the same omission fixed for the web installer, and which `deploy-pages.yml` now guards against. Nothing consumed them (the installer flashes the multi-part manifest) and they had 0 downloads on every release. If a single-file image is needed again, do **not** reintroduce esptool: PlatformIO already emits `firmware.factory.bin` with the correct layout on every build.
 - `bootloader.bin`, `bootloader-r3.bin`, `partitions.bin`, `boot_app0.bin` — shared
-- `sonos-controller-firmware-{4inch,4inch-r3,7inch,7inch-r3}-v1.2.0.zip`
-- ~~`firmware.bin`, `firmware-merged.bin`~~ — legacy 4″ aliases, **removed in v1.15.1** (transition complete; 0 downloads). A **nightly** still carries `firmware.bin`, as a fallback for pre-rev3 4″ panels on older nightlies.
+- `sonos-controller-firmware-{4inch,4inch-r3,7inch,7inch-r3}-v2.5.0.zip`
 - Auto-generated release notes
 
 ### Step 6: Test OTA Update
 
 1. On your device, go to **Settings → Update**
-2. Select **Stable** channel from dropdown
+2. Set the **Channel** dropdown to **Stable**
 3. Tap **Check for Updates**
-4. Should show: `Latest (Stable): v1.2.0`
+4. The **AVAILABLE** card should show `v2.5.0`, and the status line
+   `Update available: v2.5.0`
 5. Tap **Install Update**
 
 ---
@@ -330,33 +353,29 @@ gh release list
 
 Common workflow: Test with nightly, then promote to stable.
 
-### Scenario: You've tested v1.1.6-nightly.abc1234 and want to release v1.2.0
+### Scenario: You've tested v2.4.1-nightly.abc1234 and want to release v2.5.0
 
 **Current state:**
-- `version.json`: `1.1.6-nightly.abc1234`
-- Last commit: "chore: Nightly build 1.1.6-nightly.abc1234"
+- `version.json`: `2.4.1-nightly.abc1234`
+- Last commit: "chore: Nightly build 2.4.1-nightly.abc1234"
 
 **Steps:**
 
 1. **Bump to stable version:**
    ```bash
-   python scripts/bump_version.py 1.2.0
+   python scripts/bump_version.py 2.5.0
    ```
 
 2. **Commit with release notes:**
    ```bash
    git add -A
-   git commit -m "v1.2.0: Add dual OTA channels and NVS device caching
+   git commit -m "v2.5.0: <one-line summary of the release>
 
-   Features:
-   - Dual OTA channels (Stable/Nightly) with UI selector
-   - Fast boot via NVS caching (~2s vs ~15s)
-   - Dark theme dropdown styling
-   - Commit SHA based nightly versioning
+   What's new:
+   - ...
 
    Fixes:
-   - Workflow filtering for nightly releases
-   - OTA channel tag validation
+   - ...
    "
    ```
 
@@ -371,7 +390,7 @@ Common workflow: Test with nightly, then promote to stable.
    ```
 
 5. **Verify both channels work:**
-   - **Stable channel:** Should show `v1.2.0`
+   - **Stable channel:** Should show `v2.5.0`
    - **Nightly channel:** Should still show last nightly or "No nightly releases found"
 
 ---
@@ -386,13 +405,13 @@ Common workflow: Test with nightly, then promote to stable.
 - Only shows production releases
 
 **Nightly Channel:**
-- Uses GitHub API: `/releases?per_page=1`
+- Uses GitHub API: `/releases?per_page=5`
 - Filters to only show versions with `-nightly` in tag name
-- Shows most recent prerelease
+- Offers the most recently published nightly among those five
 
 ### User Experience
 
-Users can switch channels in **Settings → Update → Release Channel** dropdown:
+Users can switch channels with the **Channel** dropdown in **Settings → Update**:
 - **Stable** (default): Production releases only
 - **Nightly**: Latest test builds
 
@@ -409,7 +428,7 @@ Channel preference is saved to NVS (persists across reboots).
 **Fix:**
 ```bash
 # Delete the incorrectly marked release
-gh release delete v1.1.6-nightly.abc1234 --yes
+gh release delete v2.4.1-nightly.abc1234 --yes
 
 # Recreate with correct settings
 python scripts/create_nightly.py
@@ -430,8 +449,8 @@ python scripts/create_nightly.py
 1. Version doesn't contain `-nightly`
    ```bash
    cat version.json
-   # Should be: {"version": "1.2.0"}
-   # NOT: {"version": "1.2.0-nightly.abc1234"}
+   # Should be: {"version": "2.5.0"}
+   # NOT: {"version": "2.5.0-nightly.abc1234"}
    ```
 
 2. Workflow logs:
@@ -448,7 +467,7 @@ python scripts/create_nightly.py
 
 ```bash
 python scripts/bump_version.py patch
-git add -A && git commit -m "v1.2.1: ..."
+git add -A && git commit -m "v2.5.1: ..."
 git push origin main
 ```
 
@@ -456,14 +475,14 @@ git push origin main
 > used to be here (`git commit --amend --no-edit && git push -f origin main`) is
 > wrong twice over. It would fail — branch protection sets
 > `allow_force_pushes: false` — and if it succeeded it would rewrite published
-> history on a repository with more than ten thousand devices tracking it,
-> breaking every clone and every checked-out branch.
+> history on a public repository, breaking every clone, fork and checked-out
+> branch.
 >
 > If the release genuinely has to go, delete that release and its tag
 > deliberately, then re-run — never by rewriting the branch:
 >
 > ```bash
-> gh release delete v1.2.0 --yes --cleanup-tag
+> gh release delete v2.5.0 --yes --cleanup-tag
 > ```
 >
 > A version number is cheap. Published history is not.
@@ -481,11 +500,11 @@ git push origin main
 ### Version Bump Commands
 
 ```bash
-python scripts/bump_version.py patch      # 1.1.6 -> 1.1.7
-python scripts/bump_version.py minor      # 1.1.6 -> 1.2.0
-python scripts/bump_version.py major      # 1.1.6 -> 2.0.0
-python scripts/bump_version.py nightly    # 1.1.6 -> 1.1.6-nightly.abc1234
-python scripts/bump_version.py 2.0.0      # Set specific version
+python scripts/bump_version.py patch      # 2.4.1 -> 2.4.2
+python scripts/bump_version.py minor      # 2.4.1 -> 2.5.0
+python scripts/bump_version.py major      # 2.4.1 -> 3.0.0
+python scripts/bump_version.py nightly    # 2.4.1 -> 2.4.1-nightly.abc1234
+python scripts/bump_version.py 2.5.0      # Set specific version
 ```
 
 ### Release Creation
@@ -522,8 +541,9 @@ gh release view vX.Y.Z                   # View specific release
 ```
 SonosESP/
 ├── version.json                          # Version source of truth
-├── bump_version.py                       # Version bump script (updates every manifest)
-├── create_nightly.py                     # Nightly release trigger
+├── scripts/
+│   ├── bump_version.py                   # Version bump script (updates every manifest)
+│   └── create_nightly.py                 # Nightly release trigger
 ├── platformio.ini                        # esp32_{4,7}inch + esp32_{4,7}inch_r3 envs
 ├── web-installer/
 │   ├── manifest-4inch.json               # 4" installer manifest (canonical)
@@ -548,15 +568,38 @@ Push to main
     │
     ├─ version.json contains "-nightly"?
     │   │
-    │   ├─ YES → All auto workflows SKIP
+    │   ├─ YES → Auto Release and Deploy Web Installer SKIP
+    │   │         Build Firmware (CI) still runs
     │   │         Manual: python scripts/create_nightly.py
     │   │         Result: Nightly prerelease created
     │   │
-    │   └─ NO → All auto workflows RUN
-    │            Result: Stable release created
-    │                    Web installer deployed
-    │                    Build artifacts uploaded
+    │   └─ NO → If version.json changed: Auto Release creates the stable release
+    │            Deploy Web Installer deploys (if the push touched version.json,
+    │              docs/, web-installer/ or firmware code)
+    │            Build Firmware runs as CI (every push; publishes nothing)
 ```
+
+---
+
+## Changes over time
+
+History that explains why the release assets look the way they do. None of it
+is a step you need to follow.
+
+- **v1.15.1: legacy `firmware.bin` and the `firmware-merged*.bin` images were
+  removed from stable releases.** Both showed 0 downloads on every release from
+  v1.13.0 onward, while the per-screen assets in those same releases saw real
+  traffic, so the ≤v1.8.4 fleet they existed for is gone. A **nightly** still
+  carries `firmware.bin`, as a fallback for pre-rev3 4″ panels on older
+  nightlies.
+- **Why the merged images were dropped rather than fixed.** They were built by
+  `esptool merge-bin` at `0x0 bootloader / 0x8000 partitions / 0x10000
+  firmware`, which is wrong twice: the P4 ROM reads the bootloader at
+  **0x2000**, and **boot_app0.bin at 0xe000 was omitted** (the same omission
+  fixed for the web installer, which `deploy-pages.yml` now guards against).
+  Nothing consumed them; the installer flashes the multi-part manifest. If a
+  single-file image is needed again, do **not** reintroduce esptool: PlatformIO
+  already emits `firmware.factory.bin` with the correct layout on every build.
 
 ---
 

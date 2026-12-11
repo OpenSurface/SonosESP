@@ -1,52 +1,82 @@
 ---
 name: Bug report
-about: Create a report to help us improve
+about: Something on your panel isn't working the way it should
 title: '[BUG] '
 labels: bug
 assignees: ''
 
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+<!--
+Thanks for taking the time to report this. The questions below are the ones
+that actually get a bug fixed, so please fill in what you can. If you don't
+know an answer, just say so. Notes like this one won't show up in your issue
+once it's posted, so you can leave them in place.
+-->
 
-**Hardware**
-- Board: [e.g., GUITION JC4880P443C]
-- Flash: [e.g., Boya BY25Q]
-- PSRAM: [e.g., 32MB OPI]
-- Display: [e.g., ST7701 MIPI DSI 480x800]
+**What happened?**
+<!-- A sentence or two is plenty. -->
 
-**Firmware Version**
-- Version: [e.g., v1.2.1]
-- Build date: [from serial logs or About screen]
 
-**To Reproduce**
-Steps to reproduce the behavior:
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+**What did you expect to happen instead?**
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
 
-**Actual behavior**
-What actually happened.
+**How can it be made to happen again?**
+<!-- If it only happens sometimes, roughly how often? Once a day, once a week? -->
+1.
+2.
+3.
 
-**Serial Logs**
+**Your panel**
+<!--
+Firmware version: shown at the top of the Settings menu (for example v2.4.1 · 4")
+and under INSTALLED on Settings → Update.
+
+Which build: the choice you made in the web installer.
+  4-inch: "Revision v1.x or older" or "Revision v3.x"
+  7-inch: "Board V1 or V2" or "Board V3 (P4V3X)"
+If you have a serial log, the line starting [CHIP] gives the exact chip revision.
+-->
+- Firmware version:
+- Screen size (4-inch or 7-inch):
+- Which build you installed:
+- 7-inch only, the version on the board sticker (-V2, -V3, or none):
+- How you installed it (web installer, over-the-air update, esptool/PlatformIO):
+- Update channel (Stable or Nightly):
+
+**Your Sonos setup**
+- Speakers involved (e.g. Era 100, a Beam with a Sub, a Move):
+- What was playing (e.g. a Favorite, a Sonos Playlist, radio, line-in, TV):
+
+**Did the panel restart?**
+<!--
+Settings → General → Device → Recent restarts lists the last 8 restarts,
+newest first. The gold ones are worth reporting: please copy what they say.
+-->
+
+
+**Serial log**
+<!--
+This is the single most useful thing you can attach, and it only takes a few
+minutes. How to get one:
+https://github.com/OpenSurface/SonosESP/blob/main/docs/TROUBLESHOOTING.md#how-to-get-a-serial-log
+
+If the panel crashed, its next boot prints lines starting [COREDUMP]. Please
+include those too. Reading a crash in full:
+https://github.com/OpenSurface/SonosESP/blob/main/docs/COREDUMP.md
+-->
 ```
-Paste relevant serial output here
-(use triple backticks for code blocks)
+Paste the serial output here
 ```
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
+**Screenshots or photos**
+<!-- A phone photo of the screen is absolutely fine. -->
 
-**Additional context**
-Add any other context about the problem here.
+
+**Anything else?**
+
 
 **Checklist**
-- [ ] I have checked existing issues
-- [ ] I have included serial logs
-- [ ] I have tested on latest version
-- [ ] I have provided steps to reproduce
+- [ ] I searched the existing issues and this isn't already reported
+- [ ] I'm on the latest version, or I've said above why not
+- [ ] I've had a look at the [troubleshooting guide](https://github.com/OpenSurface/SonosESP/blob/main/docs/TROUBLESHOOTING.md)

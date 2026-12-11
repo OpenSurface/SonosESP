@@ -1,338 +1,561 @@
+---
+title: "Troubleshooting: black screen, Wi-Fi, speakers, updates"
+description: Fixes for a black screen, Wi-Fi that won't connect, missing speakers, failed updates and surprise restarts, with quick checks first and deeper steps after.
+---
+
 # Troubleshooting
 
-Common problems and how to fix them. If none of this helps, [open an issue](https://github.com/OpenSurface/SonosESP/issues) — and please include the [serial log](#how-to-get-a-serial-log), it usually identifies the cause immediately.
+Find the problem that matches yours below. Each section starts with the quick
+checks that fix most cases, then goes deeper. If nothing here helps,
+[open an issue](https://github.com/OpenSurface/SonosESP/issues) and include a
+[serial log](#how-to-get-a-serial-log) if you can. It usually points straight
+at the cause.
 
-**Jump to:** [Computer can't see the device](#the-computer-cant-see-the-device) · [Updates fail](#updates-fail-or-stop-partway) · [Blank screen](#blank-screen-after-an-update) · [Wi-Fi](#wi-fi-wont-connect) · [No speakers](#no-sonos-speakers-found) · [Album art](#album-art-doesnt-appear) · [Lyrics](#lyrics-dont-appear) · [Screen flickers](#the-screen-flickers-during-an-update) · [Full reset](#start-completely-fresh) · [Serial log](#how-to-get-a-serial-log)
+**Installing:** [The computer can't see it](#the-computer-cant-see-the-device) ·
+[Backlight never comes on after a first install](#black-screen-from-the-very-first-install-esp32-p4-rev-3-x) ·
+[Start completely fresh](#start-completely-fresh)
+
+**Screen:** [The screen stays black](#the-screen-stays-black) ·
+[7-inch stripes or blank picture](#_7-inch-screen-stripes-or-blank-after-flashing) ·
+[Blue flashes](#the-screen-flickers-during-an-update) ·
+[Dim or dark screen](#the-screen-is-dim-or-goes-dark) ·
+[No clock](#the-clock-never-appears) ·
+[Wrong time](#the-time-is-wrong)
+
+**Network and music:** [Wi-Fi](#wi-fi-wont-connect) ·
+[Speakers](#no-sonos-speakers-found) ·
+[Album art](#album-art-doesnt-appear) ·
+[Lyrics](#lyrics-dont-appear)
+
+**Updates and stability:** [Updates fail](#updates-fail-or-stop-partway) ·
+[Blank after an update](#blank-screen-after-an-update) ·
+[Restarted on its own](#the-panel-restarted-on-its-own) ·
+[Froze](#it-froze) ·
+[Serial log](#how-to-get-a-serial-log)
 
 ---
+
+<a id="the-computer-cant-see-the-device"></a>
 
 ## The computer can't see the device
 
-Nothing appears in Device Manager / no new serial port when you plug it in. **Usually this is not a broken board.** Work through these in order.
+You plug the panel in and nothing happens on the computer: no new port, nothing
+in Device Manager, and the installer lists nothing to connect to. **This is
+almost never a broken board.** Work through these in order.
 
-### 1. Use the other USB-C port ⭐
+**Quick checks**
 
-**This is the most common cause.** The board has **two USB-C ports** and only one of them talks to a computer:
+1. **Use the other USB-C port.** This is the most common cause by far. The
+   board has two USB-C ports and only one of them talks to a computer:
 
-| Port | What it's for |
-|---|---|
-| **Full-speed Type-C** | Flashing and serial — **use this one** |
-| **High-speed Type-C** | USB host/OTG — looks completely dead to a PC |
+   | Port | What it's for |
+   |---|---|
+   | **Full-speed Type-C** | Flashing and serial. **Use this one** |
+   | **High-speed Type-C** | USB host/OTG. Looks completely dead to a computer |
 
-They look identical. If you're on the wrong one there is no beep, no Device Manager entry, nothing — exactly like a dead board. **Move the cable to the other port and try again.**
+   They look identical. On the wrong one there's no sound, no Device Manager
+   entry, nothing, exactly like a dead board.
+2. **Try a different cable.** Many USB-C cables only carry power. A cable
+   that charges your phone proves nothing; use one you know carries data.
+3. **Use a desktop Chrome, Edge or Opera.** Firefox, Safari and phone browsers
+   can't talk to the board.
 
-### 2. Try a different USB-C cable
+**Deeper steps**
 
-Many USB-C cables are **charge-only** and carry no data. If a cable charges your phone that proves nothing. Use one you know does data transfer.
+- **Force recovery (bootloader) mode.** This works even if the firmware on
+  the board crashes at start-up. There are two small buttons next to each other
+  on the board, usually marked `BOOT`/`IO0` and `RST`/`EN`:
+  1. Hold **one** of them down.
+  2. Keep holding it while you plug in the cable.
+  3. Hold for about 2 more seconds, then let go.
 
-### 3. Force recovery (bootloader) mode
+  If nothing changes, repeat with **the other button**. One of them is BOOT,
+  and that's the one that forces recovery mode. On some boards the buttons
+  aren't fitted and there are only solder pads. That's normal; rely on the
+  quick checks above.
+- **Drivers.** The ESP32-P4 uses its own built-in USB serial, so Windows
+  10/11, macOS and Linux normally need no driver. If Device Manager shows an
+  *unknown device* rather than nothing at all, the board is alive and it's a
+  driver or cable issue, not damage.
+- **Linux:** if the port appears but can't be opened, add yourself to the
+  `dialout` group (`sudo usermod -a -G dialout $USER`), then log out and back
+  in.
 
-Works even if the wrong firmware was flashed or the firmware crashes at boot.
+If the board doesn't appear **in recovery mode, on the right port, with a
+known-good data cable, on more than one computer**, it may genuinely be
+damaged.
 
-There are **two small buttons next to each other** on the board (typically marked `BOOT`/`IO0` and `RST`/`EN`):
+---
 
-1. Hold **one** of them down
-2. Keeping it held, plug in the USB-C cable
-3. Hold ~2 more seconds, then release
+## The screen stays black
 
-If nothing changes, repeat with **the other button**. One of them is BOOT — that's the one that forces recovery mode.
+**Quick checks**
 
-> On some builds of this board the buttons aren't fitted and only solder pads are present. If you can't find any buttons, that's normal — rely on steps 1 and 2.
+- **Is the backlight on?** Look closely, in a dim room or at an angle. This
+  one question splits the problem in two:
+  - **Backlight on, but the picture is striped, blank or broken, on a
+    7-inch:** that's the first-boot screen check. Wait 20 seconds. See
+    [7-inch stripes or blank picture](#_7-inch-screen-stripes-or-blank-after-flashing).
+  - **Backlight never comes on at all after a first install:** your board
+    probably needs the other build. See
+    [The backlight never comes on](#black-screen-from-the-very-first-install-esp32-p4-rev-3-x).
+- **Is it night-time?** If **Night hours** is on and **Night brightness** is
+  0, the screen switches off at night. Touch it and it wakes.
+- **Has it just dimmed?** After a while without a touch the screen dims to
+  your **Dimmed brightness**. Touch it to wake. See
+  [Dim or dark screen](#the-screen-is-dim-or-goes-dark).
+- **Did it go black right after an update?** See
+  [Blank screen after an update](#blank-screen-after-an-update).
 
-### 4. Check the driver
+**Deeper steps**
 
-The ESP32-P4 uses its **built-in USB serial** — no driver is normally required on Windows 10/11, macOS or Linux. If Device Manager shows an *unknown device* rather than nothing at all, the board is alive and it's a driver/cable issue, not damage.
-
-### Still nothing?
-
-If the board doesn't appear **in recovery mode, on the correct port, with a known-good data cable, on more than one computer**, then it may genuinely be damaged.
+- Try a different USB power adapter and cable. A weak supply can stop the
+  panel starting properly. If it has restarted, **Recent restarts** will show
+  **Power dipped** (see [Restarted on its own](#the-panel-restarted-on-its-own)).
+- Connect it to a computer and read the [serial log](#how-to-get-a-serial-log).
+  If the log shows nothing from SonosESP at all, the firmware isn't starting.
+  Reinstall with the [web installer](https://opensurface.github.io/SonosESP/guide/install).
 
 ---
 
-## Updates fail or stop partway
-
-Symptoms: the progress bar reaches 30–50 % and stops, or the update needs many attempts.
-
-### Updates now resume instead of restarting (1.11.0 and later)
-
-The download can stall because of a known bug in the Wi-Fi co-processor link — the connection stays open but data stops arriving. It is a platform-level issue we can't prevent, so instead the update now **survives** it.
-
-From 1.11.0 the device keeps everything it has already written and asks the server to continue from that exact byte, rather than starting over. If you see
-
-> `Download stalled - resuming...` then `Resuming from 47%...`
-
-that is the recovery working — **let it run**. It will try up to 6 times, and each attempt picks up where the last one stopped. Before 1.11.0 every retry restarted from 0 %, which is why an update could fail 20 times in a row at roughly the same place.
-
-**What to do now:** retry from **Settings → Firmware Update**. If it still fails after that, install the latest firmware with the [web installer](https://opensurface.github.io/SonosESP/) instead — that path doesn't use the network at all. Your Wi-Fi and settings are preserved unless you tick the erase option.
-
-**What the messages mean** (visible on screen, and in the serial log):
-
-| Message | Meaning |
-|---|---|
-| `Download stalled - resuming...` | No data for 30 s. The download will continue from where it stopped — not an error. |
-| `Download slow - resuming...` | This attempt hit its time limit; the next one resumes. |
-| `Resuming from N%...` | Reconnecting and continuing from N %. Normal. |
-| `Download failed - try again later` | All 6 attempts used, or the 10-minute overall limit was reached. |
-| `Download failed (HTTP …)` | The server rejected the request — check internet access. |
-| `Flash write failed: …` | Could not write to flash. Use the web installer. |
-| `Not enough space for OTA` | The firmware won't fit the OTA partition. |
-| `No firmware URL — check for updates first` | Tap *Check for Updates* before *Install*. |
-
-**Things that genuinely help:**
-- Move the device closer to the router — the download is long and a weak signal is the usual culprit
-- Avoid updating while music is streaming to the same device
-- Retry at a quieter time; the release files are served by GitHub's CDN
-
----
+<a id="_7-inch-screen-stripes-or-blank-after-flashing"></a><a id="7-inch-screen-stripes-or-blank-after-flashing"></a>
 
 ## 7-inch screen: stripes, or blank after flashing
 
-Guition changed the LCD panel partway through production without changing the
-product code, so two different panels ship as the same model. They need
-different settings, and nothing in the firmware can tell them apart.
+GUITION changed the LCD on the 7-inch partway through production without
+changing the product code, so two different screens ship as the same model.
+They need different settings, and nothing in the firmware can tell them apart.
+So on first boot, the panel lets you tell it.
 
-**You do not need to know which one you have.** After flashing, the screen shows
-colour bars and asks *"Can you read this?"*
+**You don't need to know which one you have.** After installing, the screen
+shows colour bars and asks **"Can you read this?"**, with a countdown at the
+bottom (*Display option 1 of 2 - trying the next one in …*).
 
-- **Picture looks clean** (bars run edge to edge) -> tap **Looks good**. Done, it
-  never asks again.
-- **Screen is striped, blank, or the bars are broken** -> **do nothing**. After
-  20 seconds it restarts and tries the other panel setting, then asks again.
+- **The picture looks clean** (bars run edge to edge, text readable): tap
+  **Looks good**. It never asks again.
+- **The screen is striped, blank, or the bars are broken:** **do nothing**.
+  After 20 seconds it restarts with the other setting and asks again.
 
-That is the whole fix. Just wait when it looks wrong.
+That's the whole fix: just wait when it looks wrong. Don't reinstall. The
+restarts appear in **Recent restarts** as **Screen setup**, which is expected.
 
-There is no setting to change afterwards, and that is deliberate: if the
-picture is good you have nothing to change, and if it is bad you could not reach
-the setting anyway. The check runs itself.
+**If nobody tapped in time.** If neither option was confirmed (say the panel
+was left alone on first boot), it settles on the first option and stops
+asking. There's no setting to bring the question back. If your screen is wrong
+after that, reinstall with the
+[web installer](https://opensurface.github.io/SonosESP/guide/install) and
+choose to **erase the device**. The question then appears again on the next
+start. This also clears your Wi-Fi and other settings.
+
+More about 7-inch boards: [7-inch screens](./MULTI_SCREEN_SUPPORT.md).
 
 ---
 
+<a id="black-screen-from-the-very-first-install-esp32-p4-rev-3-x"></a>
+
 ## Black screen from the very first install (ESP32-P4 rev 3.x)
 
-If a brand-new panel (4" or 7") flashes and verifies without error but the screen and
-backlight never come on, the board most likely has **ESP32-P4 revision 3.x**
-silicon and needs the separate rev3 build.
+A brand-new panel installs and verifies without an error, but the screen and
+its backlight never come on. The board most likely has the newer **ESP32-P4
+revision 3.x** chip and needs the separate rev3 build. GUITION started
+shipping these under the same product code, and nothing on the box tells you.
 
-On a **7-inch**, rule out the LCD wizard first: if the backlight is on and the
-screen shows colour bars, stripes or a blank picture, that is the wizard
-[above](#_7-inch-screen-stripes-or-blank-after-flashing) - wait for it, do not
-reinstall. The rev3 symptom is the backlight never coming on at all.
+On a **7-inch**, rule out the screen check first: if the backlight is on and
+you see colour bars, stripes or a blank picture, that's the
+[screen check](#_7-inch-screen-stripes-or-blank-after-flashing). Wait for it.
+The rev3 symptom is the backlight never coming on at all.
 
-GUITION began shipping rev3 chips under the same product code. Nothing on the
-outside of the box distinguishes them.
+**Quick fix**
 
-### How to tell
+Run the [web installer](https://opensurface.github.io/SonosESP/guide/install)
+again and pick the other option in the second step:
 
-Either of these answers it:
+| Panel | Choose this for a rev 3.x chip | Instead of |
+|---|---|---|
+| **4-inch** | **Revision v3.x** | Revision v1.x or older |
+| **7-inch** | **Board V3 (P4V3X)** | Board V1 or V2 |
 
-- **The web installer** — pick **Revision v3.x** instead of **v1.x or older**. If
-  you guessed wrong, reinstall the other one over the top; nothing is damaged.
-- **The serial log**, from v2.3.2 onwards, prints it on the first few lines:
+If you guessed wrong, install the other one over the top. Nothing is damaged.
+
+**How to tell which chip you have**
+
+- **7-inch: the sticker on the board.** Ending in `-V3` (GUITION's P4V3X)
+  means a v3.x chip. [Hardware](./guide/hardware.md#the-7-inch-board-versions-and-the-sticker)
+  explains how to read it.
+- **The serial log** (v2.4.0 and later) says it in the first few lines. A
+  board reporting `rev v3.x` needs the rev3 build:
 
   ```
   [CHIP] ESP32-P4 rev v1.0 - image built for v0.1..v1.99 (pre-rev3 build)
   ```
 
-  A board reporting `rev v3.x` needs the rev3 build. If the log shows nothing
-  of ours at all, that is itself the symptom: the firmware is not starting.
-  Builds newer than v2.4.0 declare their chip range in the image, so the
-  bootloader says it outright instead of starting the wrong one, e.g.
-  `chip revision check failed. Required <= v1.99, found v3.2.`
-- **esptool** reports it directly, e.g. `ESP32-P4 (revision v3.2)`.
-- **7-inch only: the board sticker.** A label ending `-V2`, or with no
-  V-number, is a v1.x chip; `-V3` (GUITION's P4V3X) is v3.x. The "V2" is the
-  board version, not the chip - there is no v2 chip - so a V2 board takes the
-  normal build. One v3.2 board was reported with no label, so this is a strong
-  hint rather than proof.
+**Good to know**
 
-### Why there are two builds
+- The 7-inch rev3 build hasn't yet been run on a rev3 7-inch board. If you
+  have one, please report how it goes.
+- **Updates over Wi-Fi sort this out by themselves.** Once installed, the
+  panel only ever downloads the build for its own chip.
+- **Installing by hand?** Use the complete rev3 set, including
+  `bootloader-r3.bin`, and don't mix parts. See
+  [Flashing manually](./guide/install.md#flashing-manually-advanced).
 
-The two silicon revisions have **different on-chip memory maps**. Pre-rev3
-splits the internal SRAM into an executable low region and a data-only high
-region with a reserved gap between them; rev3 presents one contiguous
-executable region. The linker therefore places code and data at different
-addresses, and a binary only works at the addresses it was linked for. Same
-source, same features, same panel — only the layout differs.
+The two builds exist because the two chip revisions lay out their internal
+memory differently, so code built for one doesn't run on the other. The
+features are the same.
 
-The rev3 build also has its own bootloader, so install the complete rev3 set
-rather than mixing parts.
+---
 
-### Updating
+<a id="the-screen-flickers-during-an-update"></a>
 
-OTA keeps the two apart automatically: a rev3 unit asks for
-`firmware-4inch-r3.bin` (or `firmware-7inch-r3.bin`) and will not accept the
-pre-rev3 asset.
+## The screen flashes blue
 
-Builds newer than v2.4.0 also carry their chip range in the image header, so
-even a wrong file is refused before it is installed: the update screen shows
-`Update failed: Could Not Activate The Firmware` and the panel keeps running
-the version it had.
+Older versions could flash the screen blue for a moment when you saved a
+setting, when the panel restarted, and while an update was being written.
+**Version 2.4.1 fixes this.**
 
-**Do not hand-install the wrong one by cable.** A v2.4.0 or older image is not
-refused and does not roll back by itself; a newer one is refused by the
-bootloader, which then starts an older version only if one is still in the
-other app slot, and otherwise leaves the screen dark. Either way, recovery is a
-cable reinstall of the correct build.
+**Quick checks**
+
+- Check your version in **Settings → Update** (the INSTALLED card). If it's
+  older than 2.4.1, update.
+- The update **to** 2.4.1 is installed by 2.4.0, so you may see blue one last
+  time during that install. From then on the fix applies.
+
+**If you still see it on 2.4.1 or later**
+
+It's harmless, but please
+[open an issue](https://github.com/OpenSurface/SonosESP/issues) saying what
+you were doing at the time, with a [serial log](#how-to-get-a-serial-log) if
+you can. Two kinds of line are especially useful:
+
+```
+[SCANOUT] cache_safe_irqs=1 control_internal=1
+[SCANOUT] 2 new underrun(s), 2 since boot - worst frame gap ...
+```
+
+The first is printed at start-up. If it says `cache_safe_irqs=0`, the fix
+couldn't switch itself on for your board, and the line ends
+`(stock fallback: flash writes may still flash blue)`. The second only appears
+when a blue frame actually happened.
+
+**Why it happened**
+
+The picture is streamed to the screen continuously from memory. Writing to
+the panel's flash memory used to pause the part of the chip that keeps that
+stream going. If a pause lasted longer than one frame, the screen showed blue
+until the write finished. 2.4.1 keeps the stream running through those writes,
+and puts the screen to sleep before every restart so its power-on blue never
+shows. Updates should be covered too, though that's the case the fix is least
+proven for so far.
+
+---
+
+## The screen is dim or goes dark
+
+**Quick checks**
+
+All of these live in **Settings → Display**:
+
+- **Auto-dim after**: after this many seconds without a touch (30 by default),
+  the screen dims. Set it to 0 to turn auto-dim off.
+- **Dimmed brightness**: how bright it is once dimmed (20% by default). The
+  lowest you can set is 1% on the 4-inch and 5% on the 7-inch.
+- **Night**: if **Night hours** is on, the screen rests at **Night
+  brightness** between the times you set, and 0 means fully off. A touch at
+  night brightens it to **Touch at night wakes to**.
+- **Screen brightness**: the normal level when you're using it.
+
+Night hours here are only about the screen. They have nothing to do with the
+Night Sound setting on a Sonos soundbar.
+
+---
+
+## The clock never appears
+
+The clock screensaver is **off until you turn it on**. Go to
+**Settings → Clock** and set **Activate clock** to **On inactivity**, **When
+paused** or **When stopped**. It then appears after the **Inactivity timeout**
+(5 minutes by default) without a touch. With **When paused** it only appears
+while nothing is playing, and with **When stopped** only when nothing is
+loaded at all. More in [Themes and clock faces](./guide/themes.md).
+
+## The time is wrong
+
+The clock starts on UTC. Pick your time zone in
+**Settings → Clock → Time Zone**. Turn on **12-hour format** in the same
+screen if you prefer it. The panel sets its clock from the internet, so it
+needs to be online first.
+
+---
+
+<a id="wi-fi-wont-connect"></a>
+
+## Wi-Fi won't connect
+
+**First: nothing asks you for Wi-Fi.** On a fresh install, the start-up screen
+shows **Wi-Fi: Not configured** and then goes to the player. That's expected.
+To connect, tap the **gear**, choose **WiFi** in the left-hand list, tap
+**Scan**, pick your network, type the password and tap **Connect**.
+
+**What the messages mean**
+
+| Message | What to do |
+|---|---|
+| `Failed: Authentication failed - check password` | Wrong password. Type it again carefully; it's case-sensitive |
+| `Failed: Network not found` | The network wasn't seen. Check it's in range and is a 2.4 GHz network |
+| `Failed: Connection timeout - check password and try again` | The router didn't finish connecting. Often a wrong password too |
+| `Failed: Connection lost` | It connected, then dropped. Move closer to the router and try again |
+
+**Quick checks**
+
+- **2.4 GHz only.** The panel's Wi-Fi can't use 5 GHz. If your router uses
+  one name for both bands and the panel won't connect, temporarily splitting
+  the bands is the reliable test.
+- **Hidden networks** can't be chosen; the list only shows networks that
+  broadcast their name.
+- **Guest networks with a login page** (captive portals) won't work.
+- **Special characters** in the password are fine, but check the on-screen
+  keyboard entered exactly what you meant.
+
+Once connected, your Wi-Fi details are saved and survive restarts and updates.
+The WiFi screen shows the live signal strength in dBm; the closer to zero,
+the stronger the signal.
+
+**Mesh networks**
+
+If several access points share one network name, the panel scans every
+channel and joins the **strongest** one. This costs about a second when
+connecting.
+
+**About the separate Wi-Fi chip**
+
+Wi-Fi runs on a second chip on the board, an ESP32-C6, with its own firmware
+from the factory. If you ever see a warning that its version (2.3.0 on current
+boards) doesn't match the panel's own Wi-Fi driver (2.12.x), that gap is
+normal and has been there on every release. There's no supported way to
+update the Wi-Fi chip, and doing it wrongly can leave a board with no Wi-Fi at
+all. For a real connection problem, a serial log is far more useful.
+
+---
+
+<a id="no-sonos-speakers-found"></a>
+
+## It can't find my speakers
+
+**Quick checks**
+
+1. **Scan for them.** The panel doesn't search by itself on a fresh install.
+   Go to **Settings → Speakers**, tap **Scan**, wait a few seconds, then
+   **tap a room** to choose it.
+2. **Check the panel is on Wi-Fi.** The start-up screen's Wi-Fi line, or the
+   WiFi screen in Settings, shows it.
+3. **Same network.** The panel and your speakers must be on the same network.
+   Guest networks, VLANs (a router feature that splits one network into
+   separate segments) and some mesh setups block the traffic used to find
+   speakers.
+4. **Check your phone.** Make sure the Sonos app on a phone on the same Wi-Fi
+   can see the speakers.
+
+**If it worked before but now says "None - scan in Settings"**
+
+The panel remembers the speaker you chose, and its address, and reconnects to
+it at start-up. If that speaker was off, or your router gave it a new address,
+the panel can't reach it. Just scan again and tap the room. Reserving a fixed
+address for the speaker in your router's settings stops this happening.
+
+**A speaker is missing from the list**
+
+From 2.4.1, a **Sub**, **Sub Mini**, **surround speakers** and the second
+speaker of a **stereo pair** are hidden on purpose, because none of them can
+be controlled on its own. Choose the room they belong to.
+
+**Deeper steps**
+
+- Turn off **AP isolation** or **client isolation** on your router. That's a
+  setting that stops devices on the same Wi-Fi from seeing each other, and it
+  blocks the panel without any error.
+- The panel finds speakers with SSDP, the discovery method Sonos uses: a
+  multicast message (one sent to every device at once) on UDP port 1900. It
+  then controls them over HTTP on port 1400. A network that blocks
+  multicast or broadcast traffic can stop the scan finding anything.
+- If **Scan** says `No Sonos devices found on network`, a
+  [serial log](#how-to-get-a-serial-log) taken while scanning shows what the
+  panel heard. Look for `[SONOS]` lines.
+
+---
+
+<a id="album-art-doesnt-appear"></a>
+
+## Album art doesn't appear
+
+- Some sources simply don't provide artwork; radio stations often have none.
+- A placeholder music note means "no artwork available", not a fault.
+- Very large images are skipped on purpose, to protect memory.
+- Occasional misses after a long time running are usually memory pressure. A
+  restart (**Settings → General → Device → Restart**) brings it back.
+
+---
+
+<a id="lyrics-dont-appear"></a>
+
+## Lyrics don't appear
+
+**Quick checks**
+
+- Make sure **Show synced lyrics** is on, in
+  **Settings → General → Lyrics & clock**. It takes turns with **Show a clock
+  on the player**: turning the clock on turns lyrics off.
+- Lyrics come from [LRCLIB](https://lrclib.net/) and **only time-synced
+  lyrics are shown**. Many songs don't have them, and that's the usual reason.
+
+**Why some songs never get lyrics**
+
+- Matching uses the artist and title that Sonos reports. Live versions,
+  remasters and titles with extra text often don't match.
+- Radio, line-in and TV audio have no lyrics.
+
+---
+
+## Updates fail or stop partway
+
+The progress bar stops, or the update needs several tries.
+
+**Quick checks**
+
+- **Let it run.** Updates resume instead of starting again. If you see
+  `Download stalled - resuming...` and then `Resuming from 47%...`, the
+  recovery is working. It tries up to 6 times, each picking up where the last
+  stopped, within 10 minutes in total.
+- **Move the panel closer to the router**, or the router closer to the panel.
+  The download is long, and a weak signal is the usual culprit.
+- **Try again** from **Settings → Update**. If it gave up, the panel restarts
+  on the version you already had, so nothing is lost.
+
+**What the messages mean**
+
+| Message | Meaning |
+|---|---|
+| `Download stalled - resuming...` | No data for 30 seconds. It carries on from where it stopped. Not an error |
+| `Download slow - resuming...` | This attempt hit its time limit. The next one carries on from the same point |
+| `Resuming from N%...` | Reconnecting and continuing from N%. Normal |
+| `Download failed - try again later` | All 6 attempts used, or the 10-minute limit reached. The panel restarts on its current version |
+| `Download failed (HTTP …)` | The server refused the request. Check the internet connection |
+| `Download corrupted - try again` | The file didn't match the fingerprint GitHub publishes, so it wasn't installed |
+| `Update failed: Could Not Activate The Firmware` | The image was refused, usually because it's for the other chip revision. Nothing was installed |
+| `Finishing last update - try in a minute` | The last update is still in its first-minute trial. Wait a moment and try again |
+| `No firmware URL - check for updates first` | Tap **Check for Updates** before **Install Update** |
+| `v… available, no build for this screen` | That release has no file for your panel. Wait for the next one |
+| `Network busy, try again` | The panel was busy with other network traffic. Try again |
+| `Flash write failed: …` | The panel couldn't write to its memory. Use the web installer |
+| `Not enough space for OTA` | The update won't fit. Use the web installer |
+
+**Deeper steps**
+
+- If it keeps failing, install the latest version with the
+  [web installer](https://opensurface.github.io/SonosESP/guide/install)
+  instead. That uses a USB cable, not Wi-Fi. Your settings are kept unless you
+  choose to erase the device.
+- A [serial log](#how-to-get-a-serial-log) of a failing update (`[OTA]` lines)
+  shows exactly where it stopped.
+
+More about how updates work: [Updating](./guide/updates.md).
 
 ---
 
 ## Blank screen after an update
 
-**Most likely cause: the wrong screen variant was installed.** A 4″ build on a 7″ panel (or the reverse) initialises the wrong display driver, so the panel stays dark even though the device is running normally.
+**Most likely cause: the build for the other screen size was installed.** A
+4-inch build on a 7-inch panel, or the reverse, starts the wrong display
+driver, so the screen stays dark even though the panel is running.
 
-This affected 7″ units updating **from v1.9.0 or earlier**, whose updater could only find one firmware file — the 4″ one. Fixed in v1.10.0+, but the fix only helps once it's on the device, so affected units need one manual reflash.
+This affected 7-inch panels updating **from v1.9.0 or earlier**, whose updater
+could only find the 4-inch file. It was fixed in v1.10.0, but the fix only
+helps once it's on the panel, so those panels need one reinstall by cable.
 
-**Fix:** install over USB with the [web installer](https://opensurface.github.io/SonosESP/) and **pick the correct screen size**. From then on updates choose the right build automatically.
-
----
-
-## Wi-Fi won't connect
-
-| Message | What it means |
-|---|---|
-| `Authentication failed - check password` | Wrong password. Re-enter it carefully — it's case-sensitive. |
-| `Network not found` | The SSID wasn't seen. Check it's in range and broadcasting. |
-| `Connection timeout` | Router didn't complete the connection. |
-
-Points to check:
-- **2.4 GHz only.** The Wi-Fi radio does not support 5 GHz. If your router uses one name for both bands, the device may be trying the 5 GHz one — temporarily splitting the bands is the reliable test.
-- **Hidden networks** aren't selectable from the scan list.
-- **Special characters** in the password are supported, but check the on-screen keyboard entered exactly what you intended.
-- **Captive portals** (guest networks needing a web login) will not work.
-
-Credentials are saved in NVS and survive reboots and firmware updates.
-
-### Mesh networks
-
-If several access points share one network name, the panel now scans every
-channel and joins the **strongest** one. Earlier firmware stopped at the first
-access point it heard, which on a mesh is whichever node answered quickest, not
-the best one — a panel in a far room could sit on a distant node while a strong
-one was in the next room. This costs about a second on connect.
-
-### The Wi-Fi co-processor, and the version warning
-
-The ESP32-P4 has no radio of its own. Wi-Fi runs on a second chip, an
-ESP32-C6, over a link called ESP-Hosted: the P4 is the *host*, the C6 is the
-*co-processor*, and each runs its own half of that software.
-
-The two halves can be different versions. Boards ship with whatever C6 firmware
-was flashed at the factory, and the host half is built into SonosESP. Measured
-on a current board: the C6 reports **2.3.0**, the host is **2.12.3**.
-
-**That gap is normal, and on its own it is not a fault.** It has been present on
-every SonosESP release so far and Wi-Fi works. Do not go looking for it as the
-explanation for an unrelated problem.
-
-You will not see it in a normal serial log. The host reports it like this —
-
-```
-Version mismatch: Host [2.12.0] > Co-proc [2.3.0] ==> Upgrade co-proc ...
-```
-
-— but that is a warning-level message, and release builds compile warnings out
-to save space. It is only visible in a build made with the log level raised.
-
-**We do not currently ship a way to update the C6.** The ESP-Hosted project has
-host/slave OTA examples, and the older API for it is deprecated upstream, but
-nothing in SonosESP drives it and we have not tested any procedure. Updating
-the co-processor firmware incorrectly can leave a board with no Wi-Fi at all,
-so this page will not guess at the steps. If you have a genuine link problem,
-a serial log is far more useful than a co-processor reflash.
-
----
-
-## No Sonos speakers found
-
-1. Confirm the device is on Wi-Fi (the settings screen shows the connection state)
-2. **Sonos and the display must be on the same network/subnet.** Guest networks, VLANs and some mesh setups block the discovery traffic used to find speakers.
-3. Go to **Settings → Speakers → Scan** and allow a few seconds
-4. Check **AP isolation / client isolation** is off on your router — this silently blocks device-to-device traffic
-5. Confirm the Sonos app on your phone sees the speakers from the same network
-
----
-
-## Album art doesn't appear
-
-- Some sources simply don't provide artwork — radio stations often have none
-- Very large images are rejected on purpose to protect memory
-- Occasional misses after long uptime are usually memory pressure; a reboot restores it
-- A placeholder music note means "no artwork available", not a fault
-
----
-
-## Lyrics don't appear
-
-- Enable them in **Settings → General → Show synced lyrics**
-- Lyrics come from [LRCLIB](https://lrclib.net/) and **only time-synced lyrics are shown**. Many tracks have none — this is the usual reason.
-- Matching relies on the artist/title reported by Sonos; live or remastered titles often fail to match
-- Radio and TV/line-in sources have no lyrics
-
----
-
-## The screen flickers during an update
-
-**This is a known hardware limitation, not a bug we can currently fix.**
-
-While firmware is written to flash, the processor's cache must be switched off. The display's image lives in external memory reached through that cache, so for those moments the panel is fed invalid data and flickers.
-
-The feature that would avoid this is flash ["auto-suspend"](https://docs.espressif.com/projects/esp-idf/en/stable/esp32p4/api-reference/peripherals/spi_flash/spi_flash_optional_feature.html), which lets the cache keep running through a write. The ESP32-P4 itself supports it. The flash chip fitted to these panels does not — they ship a Boya BY25Q, and [ESP-IDF's own driver for that part](https://github.com/espressif/esp-idf/blob/master/components/spi_flash/spi_flash_chip_boya.c) records suspend as unavailable in so many words. Espressif lists only three supported families: XM25xxD, GD25QxxE and FM25Q32.
-
-**A board with one of those chips would not necessarily fix it either.** Espressif documents auto-suspend as unsuitable for workloads with a "high requirement of real-time system or triggering interrupt very frequently (e.g. LCD flush, bluetooth, Wi-Fi, etc.)" — and an update is a Wi-Fi download, a screen refresh and a flash write happening at once, which is precisely that case. So this is less "the wrong chip was fitted" and more "no current option makes writing firmware invisible to the display."
-
-Your board reports its own chip in the serial log at boot:
-
-```
-[FLASH] Boya BY25Q 16MB (0x684018) - Auto-suspend: NO
-```
-
-It's harmless: let the update finish and the device reboots normally.
+**Fix:** reinstall with the
+[web installer](https://opensurface.github.io/SonosESP/guide/install) and
+**pick the right screen size**. From then on, updates choose the right build
+by themselves.
 
 ---
 
 ## The panel restarted on its own
 
-Since v2.0.6 the panel keeps a record. **Settings → General → Device → Recent restarts** lists the last eight, newest first, with when each happened and how long the panel had been running. The ones in gold are worth reporting:
+The panel keeps a record of its restarts. **Settings → General → Device →
+Recent restarts** lists the last eight, newest first, with when each happened
+and how long the panel had been running. **The gold ones are worth
+reporting:**
 
 | Shown as | What happened |
 |---|---|
-| **Crashed** | A firmware fault. The next boot prints a coredump summary in the [serial log](#how-to-get-a-serial-log) |
-| **Froze (watchdog)** | Something stopped responding and the watchdog restarted the panel |
-| **Power dipped** | The supply sagged. Try another USB power adapter or cable |
+| **Crashed** | A firmware fault. The next start prints a crash summary in the [serial log](#how-to-get-a-serial-log); [COREDUMP.md](./COREDUMP.md) explains how to read it |
+| **Froze (watchdog)** | Something stopped responding, and the watchdog restarted the panel |
+| **Power dipped** | The power supply sagged. Try another USB power adapter or cable |
 | **Low memory (self-restart)** · **Low memory after reconnect** | The memory Wi-Fi needs ran low, and the panel restarted to recover |
 | **Wi-Fi did not reconnect** | Wi-Fi stayed down, and the panel restarted to try again |
-| **Update failed, recovered** | An update did not complete, and the panel restarted to recover |
+| **Update failed, recovered** | An update didn't complete, and the panel restarted on the version it had |
 
-Everything else — **You restarted it**, **Firmware update**, **Powered on**, **USB connected** and the like — is expected. **USB connected** is what opening a serial monitor looks like.
+Everything else is expected: **You restarted it**, **Firmware update**,
+**Screen setup** (the 7-inch screen check), **Powered on**, **Reset button**,
+**USB connected** and the like. **USB connected** is what opening a serial
+monitor looks like.
 
-If gold entries keep appearing, [open an issue](https://github.com/OpenSurface/SonosESP/issues) with a photo of the list and, if you can, a serial log from the next boot.
+**What to do**
+
+- One gold entry now and then is worth noting but not worrying about.
+- If they keep appearing, make sure you're on the latest version. 2.4.1, for
+  example, stopped one Wi-Fi driver fault from restarting the panel.
+- Still happening? [Open an issue](https://github.com/OpenSurface/SonosESP/issues)
+  with a photo of the list and, if you can, a serial log from the next start.
+
+---
+
+## It froze
+
+If the screen stops responding to touch, unplug the panel and plug it back
+in. Your settings are kept.
+
+An occasional freeze when opening Settings is a known open problem
+([#209](https://github.com/OpenSurface/SonosESP/issues/209)). It hasn't been
+tracked down yet, so a [serial log](#how-to-get-a-serial-log) captured while
+it happens is the most useful thing you could send.
 
 ---
 
 ## Start completely fresh
 
-To wipe all settings (Wi-Fi, speaker choice, theme, clock and display preferences):
+To wipe everything (Wi-Fi, speaker choice, theme, clock and display settings):
 
-1. Open the [web installer](https://opensurface.github.io/SonosESP/)
-2. Pick your screen size
-3. Tick the **erase device** option when prompted
-4. After flashing, set up Wi-Fi again from scratch
+1. Open the [web installer](https://opensurface.github.io/SonosESP/guide/install).
+2. Pick your panel, then your chip revision (4-inch) or board version
+   (7-inch).
+3. When it asks, choose to **erase the device**.
+4. After installing, set up Wi-Fi again (**Settings → WiFi → Scan**), then choose
+   your speaker (**Settings → Speakers → Scan**). On a 7-inch, the screen check
+   runs again first.
+
+There's no reset button in the panel's own settings, so this is also the way
+to clear a panel before you give it away.
 
 ---
 
 ## How to get a serial log
 
-The log almost always names the exact failure, and it's the single most useful thing to attach to an issue.
+The log almost always names the exact failure, and it's the single most useful
+thing to attach to an issue.
 
-1. Connect the device to your computer (see [the USB section](#the-computer-cant-see-the-device) if it isn't detected)
-2. Open any serial monitor at **115200 baud** — Arduino IDE, PuTTY, `screen`, or:
+1. Connect the panel to your computer with a data cable (see
+   [the USB section](#the-computer-cant-see-the-device) if it doesn't show up).
+2. Open any serial monitor at **115200 baud**: Arduino IDE, PuTTY, `screen`,
+   or:
    ```bash
    pio device monitor -b 115200
    ```
-3. Reproduce the problem
-4. Copy the output into your issue
+   Opening the monitor may restart the panel. That's normal.
+3. Make the problem happen.
+4. Copy the output into your issue.
 
-Useful lines to look for: `[OTA]`, `[WIFI]`, `[SONOS]`, `[ART]`, `[CLOCK]`, `[REBOOT]`, `[BATT]`, `[SLEEP]`.
+Useful tags to look for: `[OTA]`, `[WIFI]`, `[SONOS]`, `[ART]`, `[CLOCK]`,
+`[REBOOT]`, `[BATT]`, `[SLEEP]`, `[CHIP]`, `[COREDUMP]`, `[SCANOUT]`.
 
 ---
 
@@ -340,8 +563,12 @@ Useful lines to look for: `[OTA]`, `[WIFI]`, `[SONOS]`, `[ART]`, `[CLOCK]`, `[RE
 
 [Open an issue](https://github.com/OpenSurface/SonosESP/issues) with:
 
-- What you were doing and what happened
-- Your screen size (4″ or 7″) and firmware version (**Settings → Update**)
-- A serial log if you can get one
-- If it restarted by itself, a photo of **Settings → General → Recent restarts**
-- A photo of the screen, if the problem is visual
+- what you were doing and what happened;
+- your screen size (4-inch or 7-inch), and on a 7-inch the board sticker
+  (V1/V2 or V3) if you know it;
+- your firmware version, shown at the top of the Settings list and in
+  **Settings → Update**;
+- a serial log if you can get one;
+- if it restarted by itself, a photo of **Settings → General → Device →
+  Recent restarts**;
+- a photo of the screen, if the problem is visual.

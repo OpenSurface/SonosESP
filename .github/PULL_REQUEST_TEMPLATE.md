@@ -1,11 +1,15 @@
 # Pull Request
 
 ## Description
-<!-- Provide a brief description of your changes -->
+<!-- What does this change, and why? A few sentences is plenty. -->
 
 ## Related Issue
-<!-- Link to related issue (if applicable) -->
-Fixes #(issue number)
+<!--
+Please write "Addresses #123" rather than "Fixes #123" for an issue someone
+else reported. "Fixes" closes it automatically on merge, and the reporter is the
+one who can confirm the fix works on their panel.
+-->
+Addresses #
 
 ## Type of Change
 <!-- Mark the relevant option with an "x" -->
@@ -22,15 +26,24 @@ Fixes #(issue number)
 -
 -
 
+## Checks
+<!-- See "Before you open a PR" in .github/CONTRIBUTING.md. CI runs the builds and the ISR check on every PR, and the lint and unit tests on any PR that touches code. -->
+- [ ] `pio run` builds for `esp32_4inch` and `esp32_7inch` (CI also builds the two `_r3` envs)
+- [ ] `python tools/ui_lint.py --strict` passes
+- [ ] `python tools/check_isr_placement.py -e <env>` passes, if I touched display or interrupt code
+- [ ] `pio test -e native` passes (or I left it to CI because I have no host compiler)
+
 ## Testing
 <!-- Describe the tests you ran to verify your changes -->
 
 ### Hardware Testing
-- [ ] Tested on GUITION JC4880P443C (ESP32-P4 + ESP32-C6)
-- [ ] Tested on other hardware: _______________
+<!-- Untested on a panel you don't own is fine; just say so. -->
+- [ ] Tested on the 4-inch (GUITION JC4880P443C), chip revision: ____
+- [ ] Tested on the 7-inch (GUITION JC1060P470C), board sticker V1 / V2 / V3: ____
+- [ ] Not tested on hardware (docs or CI-only change)
 
 ### Functionality Testing
-- [ ] Device discovery works
+- [ ] Speaker discovery works
 - [ ] Playback control works (play/pause/skip)
 - [ ] Volume control works
 - [ ] Album art loads correctly
@@ -39,7 +52,7 @@ Fixes #(issue number)
 
 ### Edge Cases
 - [ ] Source switching (music → radio → TV)
-- [ ] WiFi reconnection
+- [ ] Wi-Fi reconnection
 - [ ] Rapid track skipping
 - [ ] Memory leak check (monitored free heap)
 
@@ -50,12 +63,12 @@ Paste serial logs here
 ```
 
 ## Screenshots
-<!-- If applicable, add screenshots showing the changes -->
+<!-- If applicable. tools/screenshot.py grabs a real screenshot over serial; see docs/SCREENSHOT.md -->
 
 ## Memory Impact
-<!-- If you modified code that affects memory usage -->
-- **Before**: DRAM: X%, Flash: Y%
-- **After**: DRAM: X%, Flash: Y%
+<!-- If you modified code that affects memory usage. `pio run` prints RAM and Flash usage at the end of a build. -->
+- **Before**: RAM: X%, Flash: Y%
+- **After**: RAM: X%, Flash: Y%
 - **Change**: +/- X bytes
 
 ## Checklist
@@ -64,7 +77,6 @@ Paste serial logs here
 - [ ] I have commented my code, particularly in hard-to-understand areas
 - [ ] I have made corresponding changes to the documentation
 - [ ] My changes generate no new compiler warnings
-- [ ] I have tested my changes on actual hardware
 - [ ] I have checked for memory leaks
 - [ ] I have added CRITICAL comments for SDIO/mutex/memory-sensitive code
 - [ ] I have verified no SDIO crashes occur with my changes

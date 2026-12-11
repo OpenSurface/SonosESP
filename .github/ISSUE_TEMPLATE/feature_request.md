@@ -1,36 +1,43 @@
 ---
 name: Feature request
-about: Suggest an idea for this project
+about: Suggest something the panel could do
 title: '[FEATURE] '
 labels: enhancement
 assignees: ''
 
 ---
 
-**Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+<!--
+Thanks for the idea. If it's still half-formed, Discussions → Ideas is a good
+place to talk it through first:
+https://github.com/OpenSurface/SonosESP/discussions/categories/ideas
 
-**Describe the solution you'd like**
-A clear and concise description of what you want to happen.
+Notes like this one won't show up in your issue once it's posted.
+-->
 
-**Describe alternatives you've considered**
-A clear and concise description of any alternative solutions or features you've considered.
+**What would you like the panel to do?**
+<!-- Describe it the way you'd explain it to a friend. -->
 
-**Use cases**
-Describe how you would use this feature. When would you use it? How often?
 
-**Implementation ideas**
-If you have ideas about how to implement this, share them here. (Optional)
+**What problem does it solve for you?**
+<!-- For example: "I'm always frustrated when..." or "Every evening I have to..." -->
 
-**Additional context**
-Add any other context, screenshots, or mockups about the feature request here.
 
-**Hardware compatibility**
-- Would this work on all ESP32-P4 boards?
-- Are there any hardware-specific requirements?
+**How would you use it?**
+<!-- When, how often, and in which room or setup. -->
+
+
+**Have you found a workaround, or considered another approach?**
+
+
+**Your setup**
+- Screen size (4-inch or 7-inch):
+- Sonos speakers it would involve, if any:
+
+**Anything else?**
+<!-- Screenshots, sketches or mockups are very welcome. If you have ideas about
+how it could be built, add them here too. -->
+
 
 **Checklist**
-- [ ] I have checked existing feature requests
-- [ ] I have described the use case clearly
-- [ ] I have considered alternatives
-- [ ] This feature is within the scope of this project
+- [ ] I searched the existing issues and discussions for this idea

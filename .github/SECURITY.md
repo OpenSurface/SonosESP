@@ -1,5 +1,10 @@
 # Security Policy
 
+SonosESP is firmware for a touchscreen that sits on your home network and
+controls your Sonos speakers. This page explains how to report a security
+problem, and what the panel does and does not protect, so you can decide where
+it belongs on your network.
+
 ## Supported Versions
 
 Fixes ship in the newest release, and the panel updates itself over the air, so
@@ -7,110 +12,115 @@ in practice the supported version is whatever is current on the Stable channel.
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 2.1.x   | :white_check_mark: |
-| 2.0.x   | :x:                |
-| < 2.0   | :x:                |
+| 2.4.x   | :white_check_mark: |
+| < 2.4   | :x:                |
 
-If you are on something older, **Settings → General → Updates** will bring you up
-to date; there is no back-porting.
+If you are on something older, **Settings → Update** will bring you up to date;
+there is no back-porting.
 
 ## Reporting a Vulnerability
 
-**Please do not report security vulnerabilities through public GitHub issues.**
+**Please do not report security problems in a public issue.**
 
-If you discover a security vulnerability within SonosESP, please send an email to the project maintainer or create a **private security advisory** on GitHub:
+Report them privately through GitHub instead:
 
-1. Go to the **Security** tab
-2. Click **Report a vulnerability**
-3. Fill in the details
+1. Go to the repository's **Security** tab.
+2. Click **Report a vulnerability**.
+3. Fill in the details.
 
-### What to Include
+Only you and the maintainers can see the report.
 
-When reporting a vulnerability, please include:
+### What to include
 
-- **Type of issue** (e.g., buffer overflow, SQL injection, cross-site scripting, etc.)
-- **Full paths** of source file(s) related to the issue
-- **Location** of the affected source code (tag/branch/commit or direct URL)
-- **Step-by-step instructions** to reproduce the issue
-- **Proof-of-concept or exploit code** (if possible)
-- **Impact** of the issue, including how an attacker might exploit it
+Whatever you have is useful. The most helpful reports cover:
 
-### What to Expect
+- **What kind of problem it is**, for example a buffer overflow in a network
+  parser or a way to make the panel run unexpected code.
+- **Where it is**: the source file(s) and the release, tag or commit.
+- **How to reproduce it**, step by step.
+- **What an attacker could do with it**, and from where (same Wi-Fi network,
+  the internet, physical access).
+- **Proof-of-concept code**, if you have it.
 
-- You should receive an acknowledgment within **48 hours**
-- We will send a more detailed response within **7 days** indicating next steps
-- We will keep you informed of the progress towards a fix
-- We may ask for additional information or guidance
+### What to expect
 
-## Security Considerations for Deployment
+- You should receive an acknowledgment within **48 hours**.
+- We will send a more detailed response within **7 days** indicating next steps.
+- We will keep you informed of progress towards a fix.
+- We may ask you for more information.
 
-### Network Security
+## What the panel protects, and what it doesn't
 
-**WiFi Credentials:**
-- WiFi credentials are stored in NVS (Non-Volatile Storage)
-- Credentials are NOT encrypted in NVS
-- ⚠️ **Do not share firmware dumps** as they contain your WiFi password
-- ⚠️ **Factory reset** before disposing of hardware
+SonosESP is a hobby device on a trusted home network. It has no login, and the
+Sonos speakers it talks to don't ask for one either. Knowing its limits helps
+you decide where to put it.
 
-**Network Traffic:**
-- Album art from public CDNs uses HTTP (not HTTPS) for performance
-- Sonos SOAP API uses HTTP over local network (Sonos limitation)
-- Lyrics API uses HTTPS with certificate validation disabled (performance trade-off)
-- OTA updates use HTTPS with certificate validation disabled
+### Your Wi-Fi password
 
-**Recommendations:**
-- Use a secure, private WiFi network
-- Do not expose the device to untrusted networks
-- Consider network segmentation (IoT VLAN)
+- Your Wi-Fi name and password are stored in the panel's flash memory (NVS,
+  the ESP32's settings storage). They are **not encrypted** there.
+- **Don't share a flash dump** of your panel: it contains your Wi-Fi password.
+- **Erase the panel before you give it away or sell it.** There is no
+  factory-reset option in the panel's settings. Use the web installer and
+  choose to erase the device, or run
+  `esptool.py --chip esp32p4 --port <PORT> erase_flash`. See
+  ["Start completely fresh"](../docs/TROUBLESHOOTING.md#start-completely-fresh)
+  in the troubleshooting guide.
 
-### Physical Security
+### Network traffic
 
-**Flash Memory:**
-- Firmware contains WiFi credentials in plaintext
-- Enable flash encryption in production deployments (performance impact)
-- Use secure boot for critical deployments
+- **Sonos control** uses plain HTTP on your local network. That is how the
+  Sonos local API works, and the speakers don't require authentication.
+- **Album art** is fetched over plain HTTP wherever the server allows it. This
+  keeps the panel's Wi-Fi link stable.
+- **HTTPS connections skip certificate checks.** That covers lyrics, weather,
+  the clock's photo backgrounds, the anonymous panel count and firmware
+  updates. The traffic is encrypted, but the panel doesn't verify who it is
+  talking to.
+- [PRIVACY.md](../PRIVACY.md) lists every outside service the panel contacts
+  and when.
 
-**Serial Access:**
-- Serial port provides full system access
-- Disable serial output in production builds if needed
-- Physical access = full compromise
+**Suggestions:**
 
-### OTA Updates
+- Keep the panel on a private Wi-Fi network you trust.
+- If your router supports it, a separate network or VLAN for smart-home devices
+  is a good home for it.
 
-**Update Security:**
-- OTA downloads use HTTPS but skip certificate validation
-- ⚠️ **Verify** download URLs before updating
-- Updates are **not cryptographically signed** (ESP-IDF limitation in Arduino framework)
+### Physical access
 
-**Recommendations:**
-- Only update from official GitHub releases
-- Verify firmware file hashes if provided
-- Use a trusted network for updates
+Anyone who can plug a USB cable into the panel can read its flash (including
+your Wi-Fi password) or install different firmware. The released builds don't
+enable secure boot or flash encryption. Treat physical access as full access.
 
-### Code Security
+### Firmware updates
 
-**Known Limitations:**
-- No authentication on device (physical access = control)
-- No encryption of stored data (NVS)
-- Sonos API does not use authentication (local network trust model)
-- LVGL UI does not sanitize all input
+- Over-the-air (OTA) updates are downloaded from the project's GitHub releases
+  over HTTPS, without certificate checks.
+- Since v2.4.1 the panel checks each download's SHA-256 against the digest
+  GitHub publishes for that release file, and won't install a mismatch. That
+  catches a corrupted or truncated download. It is an integrity check, not a
+  signature: the digest arrives over the same connection as the firmware.
+- Updates are **not cryptographically signed**.
 
-**Best Practices:**
-- Keep firmware up to date
-- Monitor serial logs for suspicious activity
-- Report suspicious behavior immediately
+**Suggestions:**
+
+- Only install firmware from the official GitHub releases or the web
+  installer.
+- Run updates on a network you trust.
 
 ## Disclosure Policy
 
-- We will publish security advisories for accepted vulnerabilities
-- Credit will be given to the reporter (unless anonymity is requested)
-- We aim to release patches within 30 days of a verified report
-- We follow coordinated disclosure - please allow time for a patch before public disclosure
+- We will publish security advisories for accepted vulnerabilities.
+- Credit will be given to the reporter (unless you ask to stay anonymous).
+- We aim to release patches within 30 days of a verified report.
+- We follow coordinated disclosure: please allow time for a patch before
+  talking about it publicly.
 
 ## Comments on This Policy
 
-If you have suggestions on how this process could be improved, please submit a pull request or open an issue.
+If you have suggestions on how this process could be improved, please open a
+pull request or an issue.
 
 ---
 
-Last updated: 2026-09-25
+Last updated: 2026-12-10

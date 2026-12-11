@@ -10,11 +10,11 @@ const cards = [
   { n: '02', t: 'Synced lyrics',
     d: 'Time-synced and following the track, colour-matched to the artwork, and out of the way on songs that have none.' },
   { n: '03', t: 'Album art, properly',
-    d: 'Decoded by the P4’s hardware JPEG unit, with the dominant colour pulled out to tint the rest of the screen.' },
+    d: 'Decoded by the P4’s hardware JPEG unit. The SonosESP and Immersive themes pull out its dominant colour to tint the screen.' },
   { n: '04', t: 'Multi-room and groups',
     d: 'Switch zones with live indicators for what is playing where. Create and break speaker groups from the panel.' },
   { n: '05', t: 'Clock, weather, themes',
-    d: 'Five clock faces with a six-hour forecast, three player themes, and auto-dimming when you walk away.' },
+    d: 'Five clock faces, weather from Open-Meteo, three player themes, and auto-dimming when you walk away.' },
 ]
 
 // The toggle swaps the spec row. Values match docs/guide/hardware.md.

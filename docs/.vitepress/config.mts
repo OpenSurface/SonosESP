@@ -1,13 +1,195 @@
 import { defineConfig } from 'vitepress'
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+
+// Absolute site root. Canonical links, the sitemap and the structured data all
+// need full URLs; relative ones are not resolved by most crawlers.
+const SITE_URL = 'https://opensurface.github.io/SonosESP/'
+
+// What a shared link to the HOME page previews as. Every other page previews
+// with its own frontmatter title and description (transformPageData below):
+// these used to sit in the global head, so a shared install or troubleshooting
+// link showed the home page's card.
+const HOME_SHARE_TITLE = 'SonosESP - a touchscreen Sonos controller for ESP32-P4'
+const HOME_SHARE_DESCRIPTION =
+  'Album art, synced lyrics, multi-room control and a weather clock on a 4-inch or 7-inch panel. Free, MIT licensed, and you flash it from your browser.'
+
+const SIDEBAR = [
+  {
+    text: 'Getting started',
+    items: [
+      { text: 'Everything it does', link: '/guide/features' },
+      { text: 'Install', link: '/guide/install' },
+      { text: 'First-time setup', link: '/guide/setup' },
+      { text: 'Hardware', link: '/guide/hardware' },
+    ]
+  },
+  {
+    text: 'Using it',
+    items: [
+      { text: 'Music sources', link: '/guide/sources' },
+      { text: 'Themes', link: '/guide/themes' },
+      { text: 'Updating', link: '/guide/updates' },
+    ]
+  },
+  {
+    text: 'Help',
+    items: [
+      { text: 'FAQ', link: '/guide/faq' },
+      { text: 'Troubleshooting', link: '/TROUBLESHOOTING' },
+      { text: '7-inch screens', link: '/MULTI_SCREEN_SUPPORT' },
+    ]
+  },
+]
+
+// ---------------------------------------------------------------------------
+// llms.txt (https://llmstxt.org) and Markdown copies of every page, written at
+// build time so they can never drift from the site. AI assistants and answer
+// engines read these instead of scraping rendered HTML:
+//   /SonosESP/llms.txt        - what SonosESP is, plus a linked index of pages
+//   /SonosESP/llms-full.txt   - every page's text in one file
+//   /SonosESP/<page>.md       - the Markdown of each page, links made absolute
+// The convention allows a subpath, so /SonosESP/llms.txt is a valid location
+// (unlike robots.txt, which crawlers read only from the host root).
+// ---------------------------------------------------------------------------
+const LLMS_INTRO = `# SonosESP
+
+> SonosESP is free, open-source (MIT) firmware that turns a GUITION ESP32-P4 touchscreen into a Sonos controller: a dedicated Sonos remote and now-playing display with album art, synced lyrics, multi-room control and a clock screensaver. You install it from a web browser over USB, with no soldering and no toolchain.
+
+Key facts:
+
+- Hardware: the 4-inch GUITION JC4880P443C or the 7-inch GUITION JC1060P470C (ESP32-P4 with an ESP32-C6 for Wi-Fi). 7-inch boards come in versions; the installer asks for the one printed on the board sticker.
+- Sonos: it finds speakers with SSDP and controls them over Sonos's local UPnP/SOAP interface (HTTP, port 1400) on your home network. No Sonos account, no sign-in, no cloud service of its own. The panel needs 2.4 GHz Wi-Fi on the same network as the speakers. Sonos S1 systems are unconfirmed.
+- Features: play, pause, skip, volume and grouping; browsing Favorites, Sonos Playlists, the music library and radio; time-synced lyrics from LRCLIB; a sleep timer; battery levels for portable speakers such as Move and Roam; an optional clock screensaver with five faces and weather from Open-Meteo; three player themes.
+- Install: https://opensurface.github.io/SonosESP/guide/install (Chrome, Edge or Opera). Updates then install over Wi-Fi from the panel, on a Stable or a Nightly channel.
+- Source code, releases and issues: https://github.com/OpenSurface/SonosESP
+- SonosESP is an independent project and is not affiliated with or endorsed by Sonos, Inc.
+`
+
+interface PageInfo { rel: string; title: string; description: string; body: string }
+
+function readPage(srcDir: string, rel: string): PageInfo {
+  const raw = readFileSync(join(srcDir, rel), 'utf8').replace(/\r\n/g, '\n')
+  const fm = raw.match(/^---\n([\s\S]*?)\n---\n?/)
+  const field = (key: string) => {
+    const m = fm?.[1].match(new RegExp(`^${key}:\\s*(.+)$`, 'm'))
+    return m ? m[1].trim().replace(/^(['"])(.*)\1$/, '$2') : ''
+  }
+  // Site-relative links ("/guide/install", "/panel.png") are relative to the
+  // /SonosESP/ base, which a reader of the bare Markdown does not know.
+  const body = (fm ? raw.slice(fm[0].length) : raw).replace(/\]\(\/(?!\/)/g, `](${SITE_URL}`)
+  const h1 = body.match(/^#\s+(.+)$/m)?.[1] ?? rel
+  return { rel, title: field('title') || h1, description: field('description'), body }
+}
+
+const pageUrl = (rel: string) => SITE_URL + rel.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')
+
+function writeLlmsFiles(srcDir: string, outDir: string, pages: string[]) {
+  const sitePages = pages.filter((p) => !p.startsWith('public/') && p !== 'index.md')
+  const ordered = SIDEBAR.flatMap((g) => g.items.map((i) => i.link.replace(/^\//, '') + '.md'))
+    .filter((p) => sitePages.includes(p))
+  const extra = sitePages.filter((p) => !ordered.includes(p)).sort()
+  const info = new Map([...ordered, ...extra].map((p) => [p, readPage(srcDir, p)]))
+
+  for (const p of info.values()) {
+    const dest = join(outDir, p.rel)
+    mkdirSync(dirname(dest), { recursive: true })
+    writeFileSync(dest, p.body)
+  }
+
+  const entry = (p: PageInfo) =>
+    `- [${p.title}](${SITE_URL}${p.rel})${p.description ? `: ${p.description}` : ''}`
+  writeFileSync(join(outDir, 'llms.txt'), [
+    LLMS_INTRO,
+    '## Docs\n',
+    ...ordered.map((p) => entry(info.get(p)!)),
+    '\n## Optional\n',
+    ...extra.map((p) => entry(info.get(p)!)),
+    `- [README on GitHub](https://github.com/OpenSurface/SonosESP/blob/main/README.md): The project overview, build-from-source notes and community builds.`,
+    `- [Privacy](https://github.com/OpenSurface/SonosESP/blob/main/PRIVACY.md): Exactly what the anonymous install counter sends, and how to turn it off.`,
+    `- [Releases](https://github.com/OpenSurface/SonosESP/releases): Firmware downloads and release notes.`,
+    `- [Full text of every page](${SITE_URL}llms-full.txt)`,
+    '',
+  ].join('\n'))
+
+  writeFileSync(join(outDir, 'llms-full.txt'), [
+    LLMS_INTRO,
+    ...[...info.values()].map((p) => `\n---\n\nSource: ${pageUrl(p.rel)}\n\n${p.body.trim()}\n`),
+  ].join('\n'))
+}
+
+const SITE_DESCRIPTION =
+  'A touchscreen Sonos controller and remote for GUITION ESP32-P4 panels, with album art, synced lyrics, multi-room control and a clock. Free and open source.'
+
+// schema.org description of the firmware for search engines. softwareVersion is
+// left out on purpose: nothing would keep it in step with releases, and a stale
+// version in search results is worse than none.
+const STRUCTURED_DATA = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'SonosESP',
+  description: SITE_DESCRIPTION,
+  applicationCategory: 'MultimediaApplication',
+  operatingSystem: 'ESP32-P4 firmware',
+  license: 'https://opensource.org/licenses/MIT',
+  url: SITE_URL,
+  image: `${SITE_URL}og-card.png`,
+  sameAs: ['https://github.com/OpenSurface/SonosESP'],
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+}
 
 export default defineConfig({
+  lang: 'en-US',
   title: 'SonosESP',
-  description: 'A touchscreen Sonos controller for ESP32-P4',
+  // Guide pages read "Install | SonosESP - touchscreen Sonos controller". The
+  // home page sets its own titleTemplate in index.md, which wins over this one.
+  titleTemplate: ':title | SonosESP - touchscreen Sonos controller',
+  description: SITE_DESCRIPTION,
   // Repo is served from https://opensurface.github.io/SonosESP/
   base: '/SonosESP/',
   srcDir: '.',
   cleanUrls: true,
   lastUpdated: true,
+
+  // Written to dist/sitemap.xml. Submit it in Search Console and Bing Webmaster
+  // Tools: crawlers only read robots.txt from the host root, so one under
+  // /SonosESP/ would be ignored and nothing else advertises the sitemap.
+  // The hostname carries the /SonosESP/ base because page URLs here do not.
+  // srcDir '.' also renders docs/public/demo-art/README.md (the artwork licence
+  // note) as a page; it is not something a search result should lead to.
+  sitemap: {
+    hostname: SITE_URL,
+    transformItems: (items) => items.filter((item) => !item.url.includes('public/')),
+  },
+
+  // One canonical URL per page, in the same extensionless form cleanUrls links
+  // to and the sitemap lists, so /guide/install and /guide/install.html are not
+  // indexed as two pages. og:url is set here too, from the same URL, so a shared
+  // guide page does not claim to be the home page.
+  transformPageData(pageData) {
+    const path = pageData.relativePath
+      .replace(/(^|\/)index\.md$/, '$1')
+      .replace(/\.md$/, '')
+    const url = SITE_URL + path
+    const isHome = path === ''
+    const title = isHome ? HOME_SHARE_TITLE : `${pageData.title} | SonosESP`
+    const description = isHome
+      ? HOME_SHARE_DESCRIPTION
+      : (pageData.frontmatter.description || pageData.description || SITE_DESCRIPTION)
+    pageData.frontmatter.head ??= []
+    pageData.frontmatter.head.push(
+      ['link', { rel: 'canonical', href: url }],
+      ['meta', { property: 'og:url', content: url }],
+      ['meta', { property: 'og:title', content: title }],
+      ['meta', { property: 'og:description', content: description }],
+      ['meta', { name: 'twitter:title', content: title }],
+      ['meta', { name: 'twitter:description', content: description }],
+    )
+  },
+
+  buildEnd(siteConfig) {
+    writeLlmsFiles(siteConfig.srcDir, siteConfig.outDir, siteConfig.pages)
+  },
 
   head: [
     // Sora + Space Mono carry the home page's type. Preconnect first so the
@@ -33,17 +215,13 @@ export default defineConfig({
     // relative ones are not resolved by most crawlers.
     ['meta', { property: 'og:type',        content: 'website' }],
     ['meta', { property: 'og:site_name',   content: 'SonosESP' }],
-    ['meta', { property: 'og:url',         content: 'https://opensurface.github.io/SonosESP/' }],
-    ['meta', { property: 'og:title',       content: 'SonosESP - a touchscreen Sonos controller for ESP32-P4' }],
-    ['meta', { property: 'og:description', content: 'Album art, synced lyrics, multi-room control and a weather clock on a 4-inch or 7-inch panel. Free, MIT licensed, and you flash it from your browser.' }],
     ['meta', { property: 'og:image',       content: 'https://opensurface.github.io/SonosESP/og-card.png' }],
     ['meta', { property: 'og:image:width',  content: '1200' }],
     ['meta', { property: 'og:image:height', content: '630' }],
     ['meta', { property: 'og:image:alt',   content: 'A wall-mounted touchscreen showing album art, track title and synced lyrics, with playback controls below.' }],
     ['meta', { name: 'twitter:card',        content: 'summary_large_image' }],
-    ['meta', { name: 'twitter:title',       content: 'SonosESP - a touchscreen Sonos controller for ESP32-P4' }],
-    ['meta', { name: 'twitter:description', content: 'Album art, synced lyrics, multi-room control and a weather clock on a 4-inch or 7-inch panel. Free, MIT licensed, and you flash it from your browser.' }],
     ['meta', { name: 'twitter:image',       content: 'https://opensurface.github.io/SonosESP/og-card.png' }],
+    ['script', { type: 'application/ld+json' }, JSON.stringify(STRUCTURED_DATA)],
   ],
 
   vue: {
@@ -72,36 +250,13 @@ export default defineConfig({
       { text: 'Install', link: '/guide/install' },
       { text: 'Features', link: '/guide/features' },
       { text: 'Guide', link: '/guide/hardware' },
+      { text: 'FAQ', link: '/guide/faq' },
       { text: 'Troubleshooting', link: '/TROUBLESHOOTING' },
       { text: 'Releases', link: 'https://github.com/OpenSurface/SonosESP/releases' },
     ],
 
-    sidebar: [
-      {
-        text: 'Getting started',
-        items: [
-          { text: 'Everything it does', link: '/guide/features' },
-          { text: 'Install', link: '/guide/install' },
-          { text: 'First-time setup', link: '/guide/setup' },
-          { text: 'Hardware', link: '/guide/hardware' },
-        ]
-      },
-      {
-        text: 'Using it',
-        items: [
-          { text: 'Music sources', link: '/guide/sources' },
-          { text: 'Themes', link: '/guide/themes' },
-          { text: 'Updating', link: '/guide/updates' },
-        ]
-      },
-      {
-        text: 'Help',
-        items: [
-          { text: 'Troubleshooting', link: '/TROUBLESHOOTING' },
-          { text: '7-inch screens', link: '/MULTI_SCREEN_SUPPORT' },
-        ]
-      },
-    ],
+    // Defined at the top: llms.txt lists the pages in this same order.
+    sidebar: SIDEBAR,
 
     socialLinks: [
       { icon: 'github', link: 'https://github.com/OpenSurface/SonosESP' }
@@ -117,7 +272,7 @@ export default defineConfig({
     footer: {
       message:
         'MIT licensed · <a href="https://ko-fi.com/pizzapasta" target="_blank" rel="noopener">Support on Ko-fi</a>',
-      copyright: 'SonosESP'
+      copyright: 'SonosESP is an independent project, not affiliated with or endorsed by Sonos, Inc.'
     }
   }
 })

@@ -8,8 +8,8 @@ covers the one thing it sends anywhere else, and what it deliberately does not.
 Once per startup, about ninety seconds in, the panel makes a single request:
 
 ```
-GET https://pizza.goatcounter.com/count?p=/boot/2.1.2/4in
-User-Agent: SonosESP/2.1.2 (esp32-p4)
+GET https://pizza.goatcounter.com/count?p=/boot/2.4.1/4in
+User-Agent: SonosESP/2.4.1 (esp32-p4)
 ```
 
 That is the whole thing. **Two facts: which firmware version it is running, and
@@ -35,13 +35,16 @@ From the outside, a panel that rolled back looks exactly like one that never
 updated, so without this nobody would know a release was failing on real
 panels.
 
-The firmware file cannot say which version it is, so when an update finishes
-installing the panel notes the version it just installed. If that note is
-missing, the request says `unknown` instead of a version number. It is sent
-once for each failed update, not on every startup. To manage that, the panel
-keeps a note of which update it has already reported. Both notes stay on the
-panel and are never sent. If the request does not get through, the
-panel tries again at the next startup — never more than once per startup.
+A few details, for completeness:
+
+- The firmware file cannot say which version it is, so when an update finishes
+  installing, the panel notes the version it just installed. If that note is
+  missing, the request says `unknown` instead of a version number.
+- It is sent once for each failed update, not on every startup. To manage that,
+  the panel keeps a note of which update it has already reported.
+- Both notes stay on the panel and are never sent.
+- If the request does not get through, the panel tries again at the next
+  startup — never more than once per startup.
 
 ### What is never sent
 
@@ -85,9 +88,9 @@ is not shared with anyone else, sold, or used for advertising.
 This is the one other thing worth spelling out, because it is on by default
 when you enable the weather widget and it is not part of the panel count.
 
-The widget needs coordinates. Its location setting defaults to **Auto-detect**,
-and in that mode the panel asks a third-party service to guess where it is from
-its public IP address:
+The widget needs coordinates. Its **Location method** setting defaults to
+**Auto-detect from IP**, and in that mode the panel asks a third-party service
+to guess where it is from its public IP address:
 
 ```
 GET http://ip-api.com/json?fields=lat,lon,city
@@ -105,21 +108,23 @@ Three things to know about it:
   session. The coordinates are then sent to Open-Meteo (over HTTPS) to get the
   forecast, and are never sent to us.
 
-**To avoid it entirely:** pick your city, or enter your own coordinates, in
-**Settings → Clock → Weather location**. Any setting other than Auto-detect
-skips the lookup completely. Turning the weather widget off also skips it.
+**To avoid it entirely:** go to **Settings → Clock**, and in the Weather card set
+**Location method** to **Predefined city** (then pick your city) or
+**Custom coordinates** (then enter your own). Any choice other than
+Auto-detect from IP skips the lookup completely. Turning the weather widget off
+also skips it.
 
 ## Everything else the panel talks to
 
-All of these are direct requests from the panel, on your own initiative, and
-none of them involve us:
+The panel contacts each of these directly, and none of them go through us. The
+optional ones only happen while you have that feature switched on:
 
 | Service | Why | When |
 |---|---|---|
 | Your Sonos speakers | The entire point of the device | Continuously, on your LAN |
 | LRCLIB | Synced lyrics | When a track changes, if lyrics are enabled |
 | Open-Meteo | Weather on the clock screensaver | Periodically, if the widget is on |
-| ip-api.com | Approximate location for that weather lookup, from your IP — **plain HTTP** | Once per screensaver session, only on Auto-detect |
+| ip-api.com | Approximate location for that weather lookup, from your IP — **plain HTTP** | Once per screensaver session, only on Auto-detect from IP |
 | Bing | Daily wallpaper photos for the clock screensaver background | On entry and every few minutes, if photo backgrounds are on |
 | Album art hosts | Cover images, at whatever URL Sonos supplies | Per track |
 | GitHub | Checking for and downloading firmware updates | On an update check, and once a day in the background |

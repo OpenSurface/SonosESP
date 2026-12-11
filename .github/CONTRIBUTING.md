@@ -1,91 +1,148 @@
 # Contributing to SonosESP
 
-First off, thank you for considering contributing to SonosESP! It's people like you that make this project better.
+Thanks for thinking about helping out. SonosESP is a small open-source project,
+and it gets better through bug reports from real panels, photos of real builds,
+fixes to the docs and the occasional pull request. All of those count, and none
+of them need you to be an embedded developer.
 
-## How Can I Contribute?
+## Your first contribution
 
-### Reporting Bugs
+Pick whichever of these suits you:
 
-Before creating bug reports, please check existing issues to avoid duplicates. When you create a bug report, include as many details as possible:
+- **Report a bug.** Open an issue with the
+  [bug report template](https://github.com/OpenSurface/SonosESP/issues/new?template=bug_report.md).
+  It asks for the handful of details that actually get bugs fixed: your firmware
+  version, panel size, which build you installed, and ideally a serial log.
+- **Suggest an idea.** Use the
+  [feature request template](https://github.com/OpenSurface/SonosESP/issues/new?template=feature_request.md),
+  or start a thread in
+  [Discussions → Ideas](https://github.com/OpenSurface/SonosESP/discussions/categories/ideas)
+  if it is still half-formed.
+- **Show off your build.** A photo of your panel in its spot helps other people
+  picture theirs. Use the
+  [showcase template](https://github.com/OpenSurface/SonosESP/issues/new?template=showcase.yml).
+- **Fix the docs.** Pages on the [docs site](https://opensurface.github.io/SonosESP/)
+  have an "Edit this page on GitHub" link at the bottom.
+  Typos, unclear steps and out-of-date menu paths are all fair game, and you do
+  not need a board to fix them.
+- **Write some code.** Issues labelled
+  [`good first issue`](https://github.com/OpenSurface/SonosESP/labels/good%20first%20issue)
+  or [`help wanted`](https://github.com/OpenSurface/SonosESP/labels/help%20wanted)
+  are a good place to start. If you are planning something bigger, open an issue
+  or a discussion first so we can agree the shape of it before you spend your
+  evenings on it.
 
-**Bug Report Template:**
-- **Device**: GUITION JC4880P443C (ESP32-P4 + ESP32-C6) or your specific board
-- **Firmware Version**: (e.g., v1.2.1)
-- **Description**: Clear description of the issue
-- **Steps to Reproduce**: Numbered list of steps
-- **Expected Behavior**: What you expected to happen
-- **Actual Behavior**: What actually happened
-- **Serial Logs**: Include relevant serial output (use code blocks)
-- **Screenshots**: If applicable
+## Where to ask
 
-### Suggesting Enhancements
+- **Questions and "is this normal?"**: [Discussions → Q&A](https://github.com/OpenSurface/SonosESP/discussions/categories/q-a).
+- **Something is broken**: an issue, using the bug report template.
+- **Something is not working after install**: check
+  [docs/TROUBLESHOOTING.md](../docs/TROUBLESHOOTING.md) first. It covers the
+  common ones (USB not detected, Wi-Fi, no speakers found, black screen on newer
+  chips) and explains how to grab a serial log.
 
-Enhancement suggestions are tracked as GitHub issues. When creating an enhancement suggestion, include:
+Please search existing issues and discussions before posting. Someone may
+already have hit the same thing.
 
-- **Use Case**: Why is this enhancement useful?
-- **Proposed Solution**: How would you implement it?
-- **Alternatives**: What other approaches have you considered?
-- **Additional Context**: Screenshots, mockups, etc.
+## Pull requests
 
-### Pull Requests
+1. **Fork** the repository.
+2. **Create a branch** from `main`, e.g. `fix/ota-crash` or `docs/install-typo`.
+3. **Make your change**, following the guidelines below.
+4. **Run the checks** in [Before you open a PR](#before-you-open-a-pr).
+5. **Test on a real panel** if the change touches firmware. Compiling is not
+   enough on this board; see [Testing](#testing).
+6. **Open the pull request** and fill in the template: what changed, why, which
+   panel you tested on, and a serial log if it is relevant.
 
-1. **Fork** the repository
-2. **Create a branch** from `main` (e.g., `feature/add-spotify-connect` or `fix/ota-crash`)
-3. **Make your changes** following the coding guidelines below
-4. **Test thoroughly** on actual hardware (not just compilation)
-5. **Commit** with clear, descriptive messages
-6. **Push** to your fork
-7. **Open a Pull Request** with:
-   - Clear title and description
-   - Reference any related issues (e.g., "Fixes #123")
-   - List of changes made
-   - Test results (serial logs, screenshots)
+When you link an issue that someone else reported, please write
+"Addresses #123" rather than "Fixes #123". "Fixes" closes the issue
+automatically on merge, and the person who reported it is the only one who can
+confirm the fix works on their panel.
 
-## Development Guidelines
+## Setting up to build
 
-### Hardware Requirements
+- **Platform:** `pioarduino` (not the official espressif32 platform). It is
+  pinned in `platformio.ini`; PlatformIO downloads it on the first build.
+- **Framework:** Arduino.
+- **Editor:** VS Code with the PlatformIO extension is what the project uses,
+  but any editor plus the PlatformIO CLI works.
 
-Two panels are supported, and both build from the same source:
+There are four build environments: two panels, each built for two generations
+of ESP32-P4 silicon.
 
-- **4-inch**: GUITION JC4880P443C — ST7701 MIPI DSI, 480x800 portrait panel
-  rendered 800x480 landscape. Build env `esp32_4inch` (the default).
-- **7-inch**: GUITION JC1060P470C — JD9165 MIPI DSI, native 1024x600 landscape,
-  so the flush path does not rotate. Build env `esp32_7inch`. Note the panel
-  LCD changed mid-production under the same SKU; a boot wizard and a panel
-  registry handle the variants.
+| Env | Board | Notes |
+|---|---|---|
+| `esp32_4inch` | GUITION JC4880P443C (4-inch) | The default env. ST7701 MIPI-DSI panel, natively 480x800 portrait, rotated in software to an 800x480 landscape UI. |
+| `esp32_4inch_r3` | same, ESP32-P4 rev 3.x | Same code; different silicon target, linker script and bootloader. |
+| `esp32_7inch` | GUITION JC1060P470C (7-inch) | JD9165 MIPI-DSI panel, native 1024x600 landscape, so the flush path does not rotate. The LCD changed mid-production under the same SKU; a first-boot wizard and a panel registry handle both. |
+| `esp32_7inch_r3` | same, ESP32-P4 rev 3.x | Same code, rev 3.x target. Not yet run on a rev 3.x 7-inch. |
 
-Each also has an ESP32-P4 rev 3.x build, `esp32_4inch_r3` and `esp32_7inch_r3`:
-same code, different silicon target, linker script and bootloader. CI builds all
-four.
+Every board pairs the ESP32-P4 with an ESP32-C6 that provides Wi-Fi over SDIO,
+and has 32 MB of OPI PSRAM at 200 MHz. You need a Sonos system on the same
+network for any meaningful testing.
 
-Both share an ESP32-P4 paired with an ESP32-C6 over SDIO, and 32MB OPI PSRAM at
-200MHz. A Sonos system is needed for meaningful testing.
+To build and flash the 4-inch, then watch the serial log:
 
-### Build System
+```bash
+pio run -e esp32_4inch -t upload
+pio device monitor -b 115200
+```
 
-- **Platform**: `pioarduino` (NOT official espressif32)
-- **Framework**: Arduino
-- **IDE**: VSCode with PlatformIO extension
+## Before you open a PR
 
-### Code Style
+CI runs these on every pull request that touches code (the four builds and the
+ISR check run on every PR, whatever it changes), so running them first saves a
+round trip:
+
+```bash
+pio run -e esp32_4inch          # 4-inch build (the default env)
+pio run -e esp32_4inch_r3       # 4-inch, ESP32-P4 rev 3.x
+pio run -e esp32_7inch          # 7-inch build
+pio run -e esp32_7inch_r3       # 7-inch, ESP32-P4 rev 3.x
+python tools/ui_lint.py --strict                  # UI consistency: palette, geometry, fonts
+python tools/check_isr_placement.py -e esp32_4inch  # after a build; repeat per env
+pio test -e native              # host unit tests, no hardware needed
+```
+
+A few notes on those:
+
+- **Build the environments one after another, not in parallel.** They share a
+  framework package directory and will collide.
+- **At minimum, build `esp32_4inch` and `esp32_7inch`.** All four share every
+  line of code, so a break in one usually shows up in its pair, but CI builds
+  all four and will catch the rest.
+- **`check_isr_placement.py`** reads the linked `firmware.elf` and proves the
+  display's scan-out interrupt path stays in internal RAM. It finds the RISC-V
+  `objdump` in PlatformIO's toolchain package by itself.
+- **`pio test -e native`** compiles the tests for your computer, so it needs a
+  host C/C++ compiler (`gcc`/`g++`) on your PATH. Without one every suite fails
+  to build, which is not a regression. If you do not have one, CI runs the tests
+  on any PR that touches code.
+
+## Development guidelines
+
+### Code style
 
 **General:**
-- Use 4 spaces for indentation (NOT tabs)
-- Keep lines under 120 characters where possible
-- Use descriptive variable names (e.g., `album_art_url` not `url`)
+- Use 4 spaces for indentation (not tabs).
+- Keep lines under 120 characters where possible.
+- Use descriptive variable names (e.g. `album_art_url`, not `url`).
 
 **Comments:**
-- Add comments for complex logic
-- Use `// CRITICAL:` for critical sections (SDIO, mutex, memory)
-- Document hardware limitations and workarounds
+- Add comments for complex logic.
+- Use `// CRITICAL:` for critical sections (SDIO, mutex, memory).
+- Document hardware limitations and workarounds next to the code that works
+  around them.
 
-**Memory Management:**
-- Always check `malloc`/`heap_caps_malloc` return values
-- Free resources in reverse order of allocation
-- Use PSRAM for large buffers (>4KB)
-- Monitor DMA heap usage for SDIO operations
+**Memory management:**
+- Always check `malloc`/`heap_caps_malloc` return values.
+- Free resources in reverse order of allocation.
+- Use PSRAM for large buffers (>4KB).
+- Watch the DMA-capable heap around SDIO operations; it is the scarce resource
+  on this board.
 
-**SDIO-Specific (CRITICAL):**
+**SDIO-specific (critical):**
 ```cpp
 // GOOD: HTTP with proper cleanup
 if (xSemaphoreTake(network_mutex, pdMS_TO_TICKS(5000))) {
@@ -107,10 +164,10 @@ if (xSemaphoreTake(network_mutex, pdMS_TO_TICKS(5000))) {
 
 // BAD: cleanup after releasing mutex (causes SDIO crashes)
 xSemaphoreGive(network_mutex);
-http.end();  // ❌ WRONG - overlaps with next network op
+http.end();  // WRONG - overlaps with next network op
 ```
 
-**Mutex Usage:**
+**Mutex usage:**
 ```cpp
 // GOOD: Always check return value
 if (xSemaphoreTake(my_mutex, pdMS_TO_TICKS(1000))) {
@@ -121,10 +178,10 @@ if (xSemaphoreTake(my_mutex, pdMS_TO_TICKS(1000))) {
 }
 
 // BAD: No timeout, can deadlock
-xSemaphoreTake(my_mutex, portMAX_DELAY);  // ❌ WRONG
+xSemaphoreTake(my_mutex, portMAX_DELAY);  // WRONG
 ```
 
-**LVGL UI Updates:**
+**LVGL UI updates:**
 ```cpp
 // GOOD: UI updates in main thread
 void updateUI() {
@@ -135,62 +192,59 @@ void updateUI() {
 
 // BAD: LVGL calls from background thread
 void backgroundTask(void* param) {
-    lv_label_set_text(lbl_status, "Updated");  // ❌ WRONG - crashes
+    lv_label_set_text(lbl_status, "Updated");  // WRONG - crashes
 }
 ```
 
-### Testing Requirements
+### Testing
 
-Before submitting a PR, test on **actual hardware**:
+Firmware changes need testing on a real panel. If you only have one size, test
+on that and say so in the PR; CI covers the build for the others.
 
-1. **Basic Functionality**
-   - Device discovery
+1. **Basic functionality**
+   - Speaker discovery (Settings → Speakers → Scan)
    - Playback control (play/pause/skip)
    - Volume control
    - Album art loading (Spotify, Deezer, TuneIn, local library)
 
-2. **Edge Cases**
+2. **Edge cases**
    - Source switching (music → radio → TV)
-   - WiFi reconnection
+   - Wi-Fi reconnection
    - Rapid track skipping
-   - Long playback sessions (>1 hour)
+   - Long playback sessions (more than an hour)
 
-3. **Memory & Stability**
-   - Monitor serial output for crashes
-   - Check for memory leaks (watch free heap)
-   - Test OTA updates if you modified network code
+3. **Memory and stability**
+   - Watch the serial output for crashes
+   - Check for leaks by watching free heap
+   - Test an OTA update if you touched network code
 
 4. **Logs**
-   - Include serial logs showing your changes work
-   - Include error cases if applicable
+   - Include serial logs showing your change working
+   - Include error cases if they apply
 
-### Known Limitations to Consider
+If the panel crashes while you are testing, [docs/COREDUMP.md](../docs/COREDUMP.md)
+explains how to get a full backtrace off the device.
 
-When developing, be aware of these hardware constraints:
+### Known hardware constraints
 
-- **SDIO Buffer Overflow**: ESP32-C6 SDIO WiFi crashes with rapid HTTPS. Use HTTP for public CDNs, add delays between network ops
-- **OTA Blue Strobe**: PSRAM cache disruption during flash writes (unfixable with Boya flash)
-- **Grayscale JPEG**: ESP32-P4 HW decoder can't output RGB565 for grayscale - must convert via GRAY8 format
-- **JPEG COM Markers**: ESP32-P4 decoder chokes on comment markers - strip them before decode
+- **SDIO buffer overflow:** the ESP32-C6's SDIO Wi-Fi link can fall over under
+  rapid HTTPS. Use HTTP for public CDNs and keep the cooldowns between network
+  operations.
+- **Display scan-out during flash writes:** flash writes (settings saves, OTA)
+  disable the cache. Since v2.4.1 the display's scan-out interrupts run from
+  internal RAM (`lib/sonos_scanout`) so the panel keeps refreshing through them,
+  and `tools/check_isr_placement.py` guards that in CI. Anything added to that
+  interrupt path must stay out of flash and PSRAM.
+- **Greyscale JPEG:** the ESP32-P4 hardware decoder cannot output RGB565 for
+  greyscale images; they are converted via the GRAY8 format.
+- **JPEG COM markers:** the ESP32-P4 decoder chokes on comment markers, so they
+  are stripped before decoding.
 
-Each of these is documented at the point it matters, in a comment above the code
-that works around it. `docs/TROUBLESHOOTING.md` covers the user-facing side.
+Each of these is documented where it matters, in a comment above the code that
+works around it. [docs/TROUBLESHOOTING.md](../docs/TROUBLESHOOTING.md) covers the
+user-facing side.
 
-## Before you open a PR
-
-CI runs these, so run them first — a PR that skips them comes back red:
-
-```bash
-pio run -e esp32_4inch          # 4-inch build (the default env)
-pio run -e esp32_7inch          # 7-inch build — build BOTH, they share all code
-pio test -e native              # host unit tests, no hardware needed
-python tools/ui_lint.py --strict  # UI consistency: palette, geometry, fonts
-```
-
-Build the two panel environments **one after another, not in parallel** — they
-share a framework package directory and will collide.
-
-## Project Structure
+## Project structure
 
 ```
 SonosESP/
@@ -203,55 +257,51 @@ SonosESP/
 │   └── ...
 ├── include/
 │   ├── config.h                 # Build configuration
-│   └── ui_common.h              # Shared UI declarations
-├── lib/                         # Panel drivers (st7701_lcd, jd9165_lcd)
+│   └── ui_common.h              # Shared UI declarations, firmware version
+├── lib/                         # Panel drivers (st7701_lcd, jd9165_lcd) and
+│                                #   the cache-safe scan-out (sonos_scanout)
 ├── test/                        # Host unit tests (pio test -e native)
-├── tools/                       # ui_lint.py and friends
-├── scripts/                     # PlatformIO pre-build hooks
+├── tools/                       # ui_lint.py, check_isr_placement.py, screenshot tools
+├── scripts/                     # PlatformIO build hooks and release scripts
 ├── docs/                        # VitePress site + guides
-├── web-installer/               # esp-web-tools manifests
-├── platformio.ini               # Build configuration
+├── web-installer/               # ESP Web Tools manifests
+├── platformio.ini               # Build environments
 └── README.md
 ```
 
-## Git Commit Messages
+## Commit messages
 
-- Use present tense ("Add feature" not "Added feature")
-- Use imperative mood ("Move cursor to..." not "Moves cursor to...")
-- Limit first line to 72 characters
-- Reference issues and pull requests after the first line
+- Use the imperative mood ("Fix crash", not "Fixed crash" or "Fixes crash").
+- Keep the first line under 72 characters.
+- Explain the why in the body, and reference issues after the first line.
 
 **Examples:**
 ```
 Fix SDIO crash during OTA downloads
 
-Increased TLS settle delay from 100ms to 500ms and per-chunk
-delay from 10ms to 25ms. This prevents SDIO RX buffer exhaustion
-during 2MB firmware downloads.
+Raise the TLS settle delay from 100ms to 500ms and the per-chunk
+delay from 10ms to 25ms. Without the extra time, the SDIO RX
+buffers ran out during 2MB firmware downloads.
 
-Fixes #123
+Addresses #123
 ```
 
 ```
 Add HTTP downgrade for Spotify album art
 
-Uses HTTP instead of HTTPS for public CDNs (Spotify, Deezer, TuneIn).
-Eliminates TLS overhead and reduces SDIO stress by ~80%.
+Use HTTP instead of HTTPS for public CDNs (Spotify, Deezer, TuneIn).
+That skips the TLS handshake and takes load off the SDIO link.
 
 Related to #45
 ```
 
-## Questions?
+## Code of conduct
 
-Feel free to:
-- Open a **Discussion** for general questions
-- Open an **Issue** for bug reports or feature requests
-- Check existing issues/discussions before posting
+Be kind. The short version is in [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the same license as the project (see LICENSE file).
+By contributing, you agree that your contributions will be licensed under the
+project's MIT license (see [LICENSE](../LICENSE)).
 
----
-
-Thank you for your contributions! 🎵
+Thanks for helping.
