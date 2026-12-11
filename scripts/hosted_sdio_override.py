@@ -156,7 +156,7 @@ def drop_stale_maps(target, source, env):
         try:
             p.unlink()
         except FileNotFoundError:
-            pass
+            pass    # no stale map: the state this function exists to reach
         except OSError as e:
             print("%s cannot remove stale %s: %s" % (TAG, p, e))
             return 1
