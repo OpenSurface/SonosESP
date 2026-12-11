@@ -29,7 +29,9 @@
 // reverting on real panels - from the outside a rollback looks like a panel
 // that simply stayed on the old version. Which image was reported is kept in
 // NVS (NVS_KEY_STATS_RB) on the panel, so it is sent once, not on every boot.
-// That record never leaves the device.
+// <failed version> comes from NVS_KEY_STATS_RBVER, written at install time by
+// analyticsNoteInstall(), or is "unknown" without a matching record. Neither
+// record ever leaves the device.
 //
 // Specifically NOT sent, by either request:
 //
@@ -97,5 +99,13 @@ void analyticsTick();
 // image has not been reported yet, queues the /rolledback ping for
 // analyticsTick(). No network, and no NVS write unless a new rollback is found.
 void analyticsNoteRollback();
+
+// Called by the OTA install once Update.end() has succeeded, before the
+// restart. Records in NVS which release the new image is (parsed from the
+// asset URL) against the image's ELF SHA-256 prefix, because the image itself
+// cannot say: its app descriptor carries the Arduino core's build id, not
+// FIRMWARE_VERSION. That record is where the <failed version> above comes
+// from. No network; one small NVS write per install.
+void analyticsNoteInstall(const char* download_url);
 
 #endif // ANALYTICS_H

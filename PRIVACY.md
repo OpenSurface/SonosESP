@@ -25,8 +25,8 @@ minute, and the panel puts the previous version back by itself — the panel
 sends **one** extra request, shortly after that startup's count:
 
 ```
-GET https://pizza.goatcounter.com/count?p=/rolledback/2.4.1/4in
-User-Agent: SonosESP/2.4.0 (esp32-p4)
+GET https://pizza.goatcounter.com/count?p=/rolledback/2.4.2/4in
+User-Agent: SonosESP/2.4.1 (esp32-p4)
 ```
 
 **Two facts again: the version that failed, and the panel size.** (The
@@ -35,9 +35,12 @@ From the outside, a panel that rolled back looks exactly like one that never
 updated, so without this nobody would know a release was failing on real
 panels.
 
-It is sent once for each failed update, not on every startup. To manage that,
-the panel keeps a note of which update it has already reported; the note stays
-on the panel and is never sent. If the request does not get through, the
+The firmware file cannot say which version it is, so when an update finishes
+installing the panel notes the version it just installed. If that note is
+missing, the request says `unknown` instead of a version number. It is sent
+once for each failed update, not on every startup. To manage that, the panel
+keeps a note of which update it has already reported. Both notes stay on the
+panel and are never sent. If the request does not get through, the
 panel tries again at the next startup — never more than once per startup.
 
 ### What is never sent
@@ -66,7 +69,9 @@ When it is off the panel makes no request at all — nothing is queued, retried 
 sent later. The same switch covers the rollback report: an update that rolls
 back while it is off is never reported, even if you turn it back on afterwards.
 
-If you would rather it never be compiled in, build with `-DANALYTICS_ENABLED=0`.
+If you build the firmware yourself, `-DANALYTICS_ENABLED=0` makes the switch
+start off. It only sets the default: the code is still compiled in, and a panel
+where the switch was ever turned on keeps that setting until you turn it off.
 
 ### Who can see the results
 

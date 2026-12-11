@@ -47,6 +47,71 @@ static void rollbackMarkHandled(const char* outcome) {
     s_rollback_path[0] = '\0';
 }
 
+// It goes into a URL query, so only [0-9A-Za-z._-] survives: a version string
+// can never add a parameter or break the request.
+static void sanitizeVersion(const char* in, char* out, size_t cap) {
+    size_t n = 0;
+    for (; n < cap - 1 && in[n]; n++) {
+        const char c = in[n];
+        out[n] = (isalnum((unsigned char)c) || c == '.' || c == '-' || c == '_') ? c : '_';
+    }
+    out[n] = '\0';
+    if (n == 0) snprintf(out, cap, "unknown");
+}
+
+// First 8 bytes of the image's ELF SHA-256, as 16 hex chars. Filled in per
+// build by elf2image, so it tells any two builds apart.
+static void elfShaPrefix(const esp_app_desc_t& desc, char out[17]) {
+    for (int i = 0; i < 8; i++) {
+        snprintf(out + 2 * i, 3, "%02x", desc.app_elf_sha256[i]);
+    }
+}
+
+void analyticsNoteInstall(const char* url) {
+    // Why this exists: the slot's app descriptor cannot say which SonosESP
+    // release it holds. desc.version is the precompiled Arduino libraries'
+    // build id (arduino-lib-builder's PROJECT_VER, "14a0af9" on the pinned
+    // core), the same in every release we ship. So the version is taken from
+    // the asset URL - .../releases/download/v<version>/<asset> on both
+    // channels - and stored next to the new image's ELF SHA-256 prefix, which
+    // analyticsNoteRollback() matches before using it. Local only: nothing is
+    // sent from here.
+    if (!url) return;
+    static const char kMarker[] = "/releases/download/";
+    const char* p = strstr(url, kMarker);
+    if (!p) return;
+    p += sizeof(kMarker) - 1;
+    if (*p == 'v' || *p == 'V') p++;
+    const char* end = strchr(p, '/');
+    if (!end || end == p) return;
+    char raw[32];
+    const size_t len = ((size_t)(end - p) < sizeof(raw) - 1) ? (size_t)(end - p) : sizeof(raw) - 1;
+    memcpy(raw, p, len);
+    raw[len] = '\0';
+    char version[32];
+    sanitizeVersion(raw, version, sizeof(version));
+
+    // After Update.end() the running slot is unchanged, so the "next update"
+    // slot is the one just written and now set to boot.
+    const esp_partition_t* slot = esp_ota_get_next_update_partition(NULL);
+    esp_app_desc_t desc;
+    if (!slot || esp_ota_get_partition_description(slot, &desc) != ESP_OK) return;
+    char sha[17];
+    elfShaPrefix(desc, sha);
+
+    char rec[56];
+    snprintf(rec, sizeof(rec), "%s:%s", sha, version);
+    Preferences prefs;
+    if (prefs.begin(NVS_NAMESPACE, false)) {
+        prefs.putString(NVS_KEY_STATS_RBVER, rec);
+        prefs.end();
+    }
+    // Silent in practice: performOTAUpdate() has already called Serial.end()
+    // (#156). The bench evidence is the next boot after a forced rollback,
+    // "[STATS] Update rolled back: v<real version>" instead of "vunknown".
+    Serial.printf("[STATS] Installing v%s (image %s) into slot %s\n", version, sha, slot->label);
+}
+
 void analyticsNoteRollback() {
     // Cheapest test first, because this runs in setup() on every boot. Our
     // partition table has two OTA slots, so the only place a failed update can
@@ -63,37 +128,33 @@ void analyticsNoteRollback() {
     if (esp_ota_get_state_partition(other, &st) != ESP_OK) return;
     if (st != ESP_OTA_IMG_ABORTED && st != ESP_OTA_IMG_INVALID) return;
 
-    // The failed build's own version, from its app descriptor (one ~256-byte
-    // read). No descriptor means no valid image in the slot, which the full
-    // check below would refuse anyway, so there is nothing to report.
+    // The failed image's app descriptor (one ~256-byte read). No descriptor
+    // means no valid image in the slot, which the full check below would
+    // refuse anyway, so there is nothing to report. Its ELF SHA-256 prefix
+    // identifies the image; it stays local, in NVS, never in the request.
     esp_app_desc_t desc;
     if (esp_ota_get_partition_description(other, &desc) != ESP_OK) return;
-
-    // It goes into a URL query, so only [0-9A-Za-z._-] survives: a version
-    // string can never add a parameter or break the request.
-    char version[32];
-    size_t n = 0;
-    for (; n < sizeof(version) - 1 && desc.version[n]; n++) {
-        const char c = desc.version[n];
-        version[n] = (isalnum((unsigned char)c) || c == '.' || c == '-' || c == '_') ? c : '_';
-    }
-    version[n] = '\0';
-    if (n == 0) strcpy(version, "unknown");   // a build with an empty version string
-    // First 8 bytes of the ELF SHA-256 tell two builds with the same version
-    // string apart. Local only: it is part of the NVS record, never of the
-    // request.
     char sha[17];
-    for (int i = 0; i < 8; i++) {
-        snprintf(sha + 2 * i, 3, "%02x", desc.app_elf_sha256[i]);
-    }
-    snprintf(s_rollback_mark, sizeof(s_rollback_mark), "%s:%s:%s", other->label, version, sha);
+    elfShaPrefix(desc, sha);
 
     // Read-only open. If NVS cannot be read there is no report this boot -
     // never a reason for setup() to do anything differently.
     Preferences prefs;
     if (!prefs.begin(NVS_NAMESPACE, true)) return;
     const String done = prefs.getString(NVS_KEY_STATS_RB, "");
+    const String rec  = prefs.getString(NVS_KEY_STATS_RBVER, "");
     prefs.end();
+
+    // The release this image is, as analyticsNoteInstall() recorded it when
+    // the install finished - only if that record is for this exact image.
+    // NOT desc.version: that is the Arduino core's build id, the same for
+    // every SonosESP release. No matching record (an image installed by a
+    // build older than this code) reports "unknown".
+    char version[32] = "unknown";
+    if (rec.length() > 17 && rec.startsWith(sha) && rec[16] == ':') {
+        sanitizeVersion(rec.c_str() + 17, version, sizeof(version));
+    }
+    snprintf(s_rollback_mark, sizeof(s_rollback_mark), "%s:%s:%s", other->label, version, sha);
     if (done == s_rollback_mark) return;   // this image was already handled
 
     // Only now the expensive confirmation, once per failed image rather than

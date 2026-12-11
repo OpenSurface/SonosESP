@@ -15,6 +15,7 @@
 #include <esp_task_wdt.h>
 #include <esp_ota_ops.h>    // pending-verify guard in ev_install_update()
 #include <mbedtls/sha256.h> // download digest check in performOTAUpdate()
+#include "analytics.h"      // analyticsNoteInstall() after a finished install
 #include "ui_fonts.h"
 
 // ============================================================================
@@ -1773,6 +1774,10 @@ static void performOTAUpdate() {
 
     if (Update.end()) {
         if (Update.isFinished()) {
+            // Which release is going in, for the rollback report should this
+            // image fail its trial (analytics.h). Local NVS only.
+            analyticsNoteInstall(download_url.c_str());
+
             // INSTALL COMPLETE - Clean screen and show reboot message
             lv_obj_clean(lv_screen_active());
             lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(0x000000), 0);
