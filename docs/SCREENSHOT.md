@@ -1,3 +1,8 @@
+---
+title: "Screenshots over serial"
+description: "Capture real screenshots of the SonosESP panel over USB serial with tools/screenshot.py, and how the frame grab works if you want to change it."
+---
+
 # Screenshots over serial
 
 Real screenshots for the README and the docs site, instead of photographing the
@@ -38,9 +43,22 @@ production firmware plus a reflash, to save a few minutes of tapping.
 
 ## How it works
 
-LVGL renders with `LV_DISPLAY_RENDER_MODE_FULL`, so `display_flush()` is handed
-one contiguous RGB565 buffer holding the entire screen. Nothing is re-rendered
-for a screenshot; the bytes already exist and are base64'd out of the port.
+Either way the panel is driven, there is a moment when one contiguous RGB565
+buffer holds the entire screen, and that is what gets copied. Nothing is
+re-rendered for a screenshot; the bytes already exist and are base64'd out of
+the port.
+
+- **4", default build** (`DISPLAY_PARTIAL_RENDER 1` in `config.h`): LVGL uses
+  `LV_DISPLAY_RENDER_MODE_DIRECT` with a single screen-sized buffer. It redraws
+  only the invalidated areas, in place, so the buffer always holds the whole
+  current frame. The capture is taken on the **last** flush of a refresh, when
+  every area has been drawn.
+- **7"**, and the 4" with `DISPLAY_PARTIAL_RENDER 0`: LVGL uses
+  `LV_DISPLAY_RENDER_MODE_FULL` with two buffers, and every flush carries the
+  entire screen.
+
+The capture hook checks the area it is handed and only copies a full-screen
+one; anything smaller leaves the request pending for the next flush.
 
 Typing `screenshot` sets a flag **and invalidates the active screen**. That
 second part is essential: LVGL only flushes when something has been invalidated,
@@ -48,9 +66,9 @@ so on a static screen no flush ever happens and the request would sit pending
 forever. The next flush copies the frame into a PSRAM buffer, and the main task
 ships it between `[shot]` and `[/shot]` markers.
 
-On the 4" the capture is taken from `px_map` — the landscape 800×480 frame LVGL
-drew — and **not** from `rotate_buf`, which is the portrait version sent to the
-panel and would come out sideways.
+On the 4" the capture is taken from `px_map`, the landscape 800×480 frame LVGL
+drew, and **not** from the rotated portrait copy sent to the panel, which would
+come out sideways.
 
 ### Wire format
 
@@ -75,9 +93,10 @@ Commands: `screenshot`, `shotline <hex index>` (resend one line), `shotfree`
 `bool` test. Copying every frame would be ~768 KB of `memcpy` at frame rate on
 the 4" and 1.2 MB on the 7", permanently, for a feature used occasionally.
 
-**No pointer to `px_map` is kept.** The draw buffers are double-buffered, so a
-stored pointer refers to a buffer being overwritten by the next render while you
-are still dumping it. That is what produces torn screenshots.
+**No pointer to `px_map` is kept.** The next render overwrites that buffer while
+you are still dumping it: in place on the 4" (single buffer, redrawn area by
+area), or on the next swap on the 7" (double-buffered). A stored pointer is what
+produces torn screenshots, so the frame is copied out instead.
 
 **Every line carries its index.** Other FreeRTOS tasks print to the same port
 and nothing stops one landing inside a payload line. Without an index there is

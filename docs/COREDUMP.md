@@ -1,4 +1,15 @@
+---
+title: "Reading a crash off the device"
+description: "How to read a SonosESP crash off the panel: the [COREDUMP] lines to paste into an issue, and how developers decode the full backtrace with esp-coredump."
+---
+
 # Reading a crash off the device
+
+If your panel crashed and you want to help get it fixed, the short version is:
+connect it to a computer, open a serial monitor at 115200 baud
+([how](TROUBLESHOOTING.md#how-to-get-a-serial-log)), restart the panel, and paste
+every line starting `[COREDUMP]` into your issue. The rest of this page is for
+developers who want the full backtrace.
 
 The firmware writes an ELF core dump to flash on every panic. This has always been
 on — `CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y`, ELF format, CRC32-checked, into a
@@ -6,9 +17,12 @@ on — `CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y`, ELF format, CRC32-checked, into 
 
 Two things changed:
 
-- **`setup()` now reports a stored dump** on every boot: size, offset, faulting
-  task, PC, and the RISC-V trap registers. That much lands in any serial log a
-  user pastes into an issue, with no tooling.
+- **The firmware reports a stored dump on every boot**: size, offset, faulting
+  task, PC, the RISC-V trap registers, and whether the dump came from the
+  firmware now running. That much lands in any serial log a user pastes into an
+  issue, with no tooling. Since v2.0.6 the report is printed by the main app
+  task about 6 seconds after boot, not from `setup()`, so it does not land in
+  the burst of output a console sees while it is still attaching.
 - **This page** is how to get the full symbolised backtrace.
 
 The dump is **not** erased after being reported. It survives reboots and is only
@@ -28,7 +42,19 @@ If the device has crashed, its next boot prints something like:
 [COREDUMP]   PC     : 0x400D2A1C
 [COREDUMP]   mcause : 0x00000005   mtval : 0x00000000
 [COREDUMP]   ra     : 0x400D29F0   sp    : 0x3FCA1B20
+[COREDUMP]   build  : 3f9a1c2b7 - this firmware
+[COREDUMP] Full backtrace: read the partition and decode it against
+[COREDUMP]   .pio/build/<env>/firmware.elf  (see docs/COREDUMP.md)
 ```
+
+The `build` line compares the dump's ELF hash with the firmware now running. If
+it says `a DIFFERENT firmware, not this version`, the crash happened before the
+last update or reflash, and may be an old one: the dump stays until the next
+panic overwrites it.
+
+You can also see crashes without a computer: **Settings → General → Device →
+Recent restarts** lists the last 8 restarts and marks the unexpected ones
+(crashes, freezes, power dips and the like) in gold.
 
 `mcause` is the RISC-V trap cause. The ones worth recognising:
 
@@ -84,6 +110,11 @@ python -m esp_coredump --chip esp32p4 --port COM9 \
 `-s` writes the core file out. Attach that plus the matching `firmware.elf` to an
 issue and it can be decoded anywhere.
 
+Releases do not publish `firmware.elf`, so if your panel runs a build you
+installed from a release rather than built yourself, you will not have the
+matching ELF. In that case the `[COREDUMP]` block from the boot log is the part
+to paste into the issue.
+
 ## Reading it without the serial console
 
 The console is USB CDC, which means the serial port belongs to the chip. A reset
@@ -102,7 +133,8 @@ the crash that survives, and it is why the boot-time report exists.
 | Reset reason | No dump means |
 |---|---|
 | `POWERON` | Power was applied or the button was pressed. Not a crash. |
-| `BROWNOUT` | The supply dipped. Cable, PSU, or USB port — **not firmware**. |
+| `BROWNOUT` / `PWR_GLITCH` | The supply dipped. Cable, PSU, or USB port — **not firmware**. |
+| `USB` | A serial console or flasher attached and reset the chip. Normal, not a crash. |
 | `TASK_WDT` / `INT_WDT` | A hang, not an exception. Watchdogs do not write dumps. |
 | `PANIC` | A crash that failed to write its dump — flash busy, or the panic hit inside the dump writer. |
 | `SW` | A deliberate `esp_restart()` — OTA or a settings change. |

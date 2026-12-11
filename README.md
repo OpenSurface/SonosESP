@@ -2,9 +2,9 @@
 
 # SonosESP
 
-**A touchscreen Sonos controller for ESP32-P4.**
+**A touchscreen Sonos controller you build yourself from a ready-made ESP32-P4 panel.**
 
-A wall-mount or desktop remote for Sonos speakers: album art, synced lyrics, full library browsing, multi-room control, weather and five screensaver clock faces — on a 4″ or 7″ panel, with over-the-air updates.
+No soldering and no code: you plug a GUITION 4-inch or 7-inch touchscreen into your computer, install SonosESP from your browser, and it becomes a Sonos remote and now-playing display with album art, synced lyrics, multi-room control and a clock screensaver.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![PlatformIO](https://img.shields.io/badge/PlatformIO-Ready-blue.svg)](https://platformio.org/)
@@ -18,232 +18,76 @@ A wall-mount or desktop remote for Sonos speakers: album art, synced lyrics, ful
 
 ### [Install in your browser — no toolchain required](https://opensurface.github.io/SonosESP/)
 
-[Features](#features) · [Music sources](#music-sources) · [Themes](#player-themes) · [Screensaver](#screensaver-themes) · [Hardware](#hardware) · [Install](#installation) · [Setup](#first-time-setup) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Contributing](#contributing)
+[Features](#features) · [Hardware](#hardware) · [Install](#installation) · [Setup](#first-time-setup) · [Music sources](#music-sources) · [Themes](#player-themes) · [Screensaver](#screensaver-themes) · [Updating](#updating) · [FAQ](#faq) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Contributing](#contributing)
 
 </div>
 
 ---
 
-![SonosESP running on a GUITION ESP32-P4 touchscreen, showing album art and playback controls](docs/public/sonosESP.gif)
+![SonosESP Sonos touchscreen controller on a 4-inch ESP32-P4 panel: the Amber now-playing screen with album art, the next track, playback controls and volume](docs/public/sonosESP.gif)
+
+**Getting started takes a few minutes:** [install it from your browser](#installation), [join your Wi-Fi and pick a speaker](#first-time-setup) on the panel, and press play. Everything after that, including updates, happens on the screen.
 
 ## Features
 
-### Playback
+SonosESP is a dedicated Sonos remote that sits on a shelf, a desk or a bedside table and shows what is playing. It talks to your speakers directly over your home network, so there is nothing to sign in to.
 
-- **Full transport control** — play and pause, skip, previous, shuffle, repeat, volume and mute
-- **Complete library browsing** — every source the speaker exposes, not a fixed list. See [Music sources](#music-sources)
-- **Multi-room** — switch between Sonos zones, with live indicators showing which rooms are playing
-- **Speaker groups** — create and break groups from the panel
-- **Line-in and TV audio** — dedicated screens when a soundbar is on TV input or a device is on analogue line-in
-- **Sleep timer** — the Sleep button at the bottom of the Amber player stops the music after 15 to 90 minutes, with +15 and Turn off. It sets the speaker's own timer, so one set by voice or in the Sonos app shows on the panel too
+**Playing music**
 
-### Display
+- Play and pause, skip, go back, shuffle, repeat, volume and mute. Drag the progress bar to jump around in a track.
+- Browse everything your system offers: your music library and shares, Sonos Playlists, Favorites, internet radio and the queue. See [Music sources](#music-sources).
+- Favorites and playlists from Spotify, Apple Music and other services play straight from the panel, because your speakers already hold the logins.
+- A queue you can open over the player, with Shuffle and Clear.
+- A sleep timer with 15, 30, 45, 60 and 90 minute presets, plus +15 and Turn off. It uses the speaker's own timer, so one you set by voice or in the Sonos app shows up here too.
+- Dedicated screens for TV audio from a soundbar and for line-in.
 
-- **Album art** — ESP32-P4 hardware JPEG decoder, with PNG and progressive-JPEG support, bilinear scaling and automatic dominant-colour extraction
-- **Synced lyrics** — time-synced from [LRCLIB](https://lrclib.net/), with auto-hide and colour matching
-- **Accented characters throughout** — titles, artists, lyrics, menus, dropdowns and the on-screen keyboard all render Latin-1 and Latin Extended-A correctly (Beyoncé, Björk, Sigur Rós) rather than substituting plain letters
-- **Three player themes** and **five screensaver faces** — see below
-- **Queue and Rooms as overlays** — both open over the player instead of replacing it, so the transport stays reachable
-- **Per-speaker volume** — adjust the selected room from the Speakers list or the Rooms overlay
-- **Battery levels** — Move and Roam show their charge in the Speakers, Groups and Rooms lists and at the bottom of the Amber player: green from 50%, yellow below that, red and blinking under 20%
-- **Weather** — current conditions and a 6-hour forecast from [Open-Meteo](https://open-meteo.com/), no API key
-- **Auto-dim** — configurable idle timeout and dimmed brightness, down to 1% on the 4″. While the clock screensaver is up, a new track no longer lights the screen
+**Rooms and speakers**
 
-### System
+- Switch between rooms from the player, and set each room's volume.
+- Create and break speaker groups, and set group volume.
+- Battery levels for portables such as Move and Roam: green from 50%, yellow from 20%, red and blinking below that.
+- Bonded Subs, surrounds and the hidden half of a stereo pair stay out of the speaker list, so you pick rooms rather than individual boxes.
 
-- **Two panel sizes, one codebase** — 4″ and 7″ build from the same source, with type and spacing scaling to the panel rather than being authored twice
-- **OTA updates** — install new firmware from the panel, on Stable or Nightly channels, with resumable downloads
-- **Browser installer** — flash over USB from Chrome, Edge or Opera; no toolchain required
-- **Restart history** — **Settings → General** lists the last eight restarts and why each happened, so a panel that restarted overnight can say why. See [Troubleshooting](docs/TROUBLESHOOTING.md#the-panel-restarted-on-its-own)
+**On the screen**
 
-## Music sources
+- Album art. On the SonosESP and Immersive themes the screen takes its colour from the cover; Amber keeps its own warm palette.
+- Synced lyrics from [LRCLIB](https://lrclib.net/) that follow the song line by line. No API key needed.
+- Three player themes and five clock faces. See [Player themes](#player-themes) and [Screensaver themes](#screensaver-themes).
+- An optional clock screensaver with weather from [Open-Meteo](https://open-meteo.com/) and a daily photo background from Bing.
+- Auto-dim after a quiet spell, and night hours when the screen rests darker or switches off.
+- Accented titles and artists display properly (Beyoncé, Björk, Sigur Rós).
 
-The Sources screen lists what your household actually has. It is built by asking the
-speaker at runtime rather than from a hardcoded list, so a system with no music
-share does not show an empty Music Library, and a container Sonos adds in future
-appears without a firmware update.
+**Looking after itself**
 
-| Source | Contents |
-|---|---|
-| **Music Library** | Artists, album artists, albums, genres, composers, tracks and imported playlists from your network share |
-| **Music Shares** | The SMB/NAS shares indexed by Sonos |
-| **Sonos Playlists** | Saved queues |
-| **Favorites** | Everything saved in the Sonos app, including streaming-service playlists and mixes |
-| **Internet Radio** | Radio stations and radio shows |
-| **Queue** | What is queued right now |
-| **Line-In** | Analogue input, on players that have one |
+- OTA (over-the-air) updates from the panel, on a Stable or Nightly channel. Interrupted downloads pick up where they stopped, and a bad update rolls itself back.
+- A restart history in **Settings → General** that lists the last eight restarts and why each happened. See [Troubleshooting](docs/TROUBLESHOOTING.md#the-panel-restarted-on-its-own).
 
-Browsing supports arbitrary nesting with a back arrow and a breadcrumb showing where
-you are, so a deep path like Music Library → Artists → an artist → an album stays
-navigable. Long lists load in pages rather than truncating, so a 500-track queue is
-fully reachable.
-
-**Streaming services.** Content you have saved — favourites and playlists from
-Spotify, Apple Music, YouTube Music and others — plays directly, because the speaker
-resolves it with credentials it already holds. SonosESP never asks you to sign in to
-anything. Searching a service's full catalogue is not supported; add what you want in
-the Sonos app and it appears here.
-
-## Player themes
-
-Switch in **Settings → General → Theme**. Adding one is a single registry entry — see [`src/ui_theme.cpp`](src/ui_theme.cpp).
-
-| Theme | Look |
-|---|---|
-| **Amber** *(default)* | Flat warm panel with one gold accent. Artwork edge to edge down the left with a shelf beneath it for the next track or the synced lyric; every control permanently visible on the right, with the speaker's battery and the sleep timer along the bottom |
-| **SonosESP** | The original: blurred album art fills the screen behind the player. The backdrop can be turned off in Display settings |
-| **Immersive** | Full-bleed colour, compact header, and a large animated lyric stage where each line fades in |
-
-> **Ambient was removed in v2.0.0.** Amber covers the same ground — a flat panel
-> with the lyrics off the artwork — and does it to a drawn design. Devices set to
-> Ambient move to Amber automatically; nothing else changes theme.
-
-## Screensaver themes
-
-The panel falls back to a clock after an idle timeout. Switch faces in
-**Settings → Clock → Theme**; each supports the optional photo background and the
-weather overlay. Adding one is a single registry entry — see
-[`src/clock_face.cpp`](src/clock_face.cpp).
-
-| Theme | Look |
-|---|---|
-| **Amber** *(default)* | Hours over minutes with a seconds hairline, a weather column, a 6-hour rail, and the paused track in the corner. Matches the Amber player |
-| **Horizon** | Centred clock over an ambient glow, one-line weather summary, 6-hour forecast as pill chips |
-| **Orbit** | Clock alongside a live sun-path arc tracking real sunrise and sunset, forecast drawn as a temperature curve |
-| **Monolith** | Hours stacked over minutes, a details column for humidity, wind, UV and sun times, and a forecast rail |
-| **StandBy** | Oversized overlapping digits tinted from the current album art |
-
-With a sleep timer running, the Amber face's now-playing line says when the music
-stops: **UNTIL 22:15**. Touch the screen at any time to return to the player.
-
-## Hardware
-
-SonosESP runs on **GUITION ESP32-P4 + ESP32-C6 touchscreen boards**. Both panel sizes
-build from the same codebase, and the installer and OTA select the right image
-automatically (`firmware-4inch.bin` / `firmware-7inch.bin`, plus an `-r3` build of each
-for boards with ESP32-P4 rev 3.x silicon).
-
-![GUITION JC4880P443C ESP32-P4 touchscreen development board](docs/public/panel.png)
-
-| | **4″** | **7″** |
-|---|---|---|
-| **Board** | GUITION JC4880P443C | GUITION JC1060P470C |
-| **Display** | 800×480, ST7701 (MIPI DSI) | 1024×600, JD9165 (MIPI DSI) |
-| **Touch** | GT911 capacitive (I²C) | GT911 capacitive (I²C) |
-| **MCU** | ESP32-P4, 400 MHz dual-core RISC-V | ESP32-P4, 400 MHz dual-core RISC-V |
-| **Wi-Fi** | ESP32-C6 via ESP-Hosted | ESP32-C6 via ESP-Hosted |
-| **Flash / PSRAM** | 16 MB / 32 MB OPI | 16 MB / 32 MB OPI |
-| **Interface** | USB-C | USB-C |
-
-> This firmware targets these specific GUITION boards and will not run on other ESP32
-> boards without significant changes.
->
-> Both sizes are fully supported, from the same source. GUITION ship two different
-> LCD panels under the same 7″ product code — a first-boot wizard detects which one
-> is fitted. See [docs/MULTI_SCREEN_SUPPORT.md](docs/MULTI_SCREEN_SUPPORT.md).
-
-## Installation
-
-### Web installer (recommended)
-
-1. Open the [web installer](https://opensurface.github.io/SonosESP/)
-2. Choose your screen size (4″ or 7″), then your ESP32-P4 revision
-3. Connect the board over USB-C
-4. Select **Install** and pick the serial port
-5. Unplug and replug when it finishes, then set up Wi-Fi on screen
-
-> Requires Chrome, Edge or Opera on desktop — these support Web Serial. Firefox and
-> Safari do not.
-
-### Build from source
-
-```bash
-git clone https://github.com/OpenSurface/SonosESP.git
-cd SonosESP
-pio run -e esp32_4inch -t upload      # 4" board
-pio run -e esp32_7inch -t upload      # 7" board
-# ESP32-P4 rev 3.x silicon: esp32_4inch_r3 / esp32_7inch_r3
-```
-
-### OTA updates
-
-Once installed, the panel updates itself: **Settings → Firmware Update → Check for
-Updates**. Choose Stable or Nightly in the channel dropdown; the device selects the
-correct build for its own panel.
-
-Interrupted downloads resume rather than restarting. If a transfer stalls, the panel
-reconnects and continues from the byte it reached, so an unreliable connection no
-longer means starting the image again. `Resuming from 47%…` is the recovery working —
-let it run. See [Troubleshooting](docs/TROUBLESHOOTING.md#updates-fail-or-stop-partway)
-if it still fails.
-
-## First-time setup
-
-1. **Power on** — the Wi-Fi setup screen appears if nothing is configured
-2. **Wi-Fi** — select *Scan*, choose your network, enter the password on the on-screen keyboard
-3. **Find speakers** — *Settings → Speakers → Scan*
-4. **Play** — select a room
-
-Wi-Fi credentials and all settings are stored in NVS and survive reboots and firmware
-updates.
-
-## Troubleshooting
-
-Device not appearing over USB? Update stopping partway? Blank screen after an update?
-
-**→ [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)**
-
-The two that catch people out most often:
-
-- **The board has two USB-C ports** and only one talks to a computer. If nothing
-  appears on your PC, try the other port first.
-- **Wi-Fi is 2.4 GHz only.** A combined 2.4/5 GHz network using one name is a common
-  reason setup fails.
-
-## Architecture
-
-- **UI framework** — LVGL 9.6, with resolution-relative scaling (`ui_scale.h`) so one layout serves both panels
-- **FreeRTOS tasks** — separate tasks for UI, album art, lyrics, Sonos polling, touch sampling and the clock background
-- **Thread safety** — mutex-protected shared state; all LVGL work happens on the UI thread
-- **Memory** — PSRAM for artwork, lyrics and photo buffers; internal DMA SRAM reserved for Wi-Fi and TLS
-- **Network** — SOAP over HTTP for Sonos control, HTTPS for lyrics and weather, SSDP for discovery
-- **Image pipeline** — hardware JPEG decode, software PNG and progressive-JPEG fallback, fixed-point bilinear scaling
-- **Reliability** — layered SDIO crash defences serialise network access
-
-Release process: [RELEASE.md](RELEASE.md)
-
-## Contributing
-
-Contributions are welcome — please read [CONTRIBUTING.md](.github/CONTRIBUTING.md).
-
-Found a bug, or want a feature? [Open an issue](https://github.com/OpenSurface/SonosESP/issues).
+The [full feature list](https://opensurface.github.io/SonosESP/guide/features) on the docs site goes into more detail.
 
 ## Community builds
 
-Real SonosESP installs — kitchens, offices, studios, dorm rooms.
-
-**Share yours:** open a [Show off your build](https://github.com/OpenSurface/SonosESP/issues/new?template=showcase.yml) issue with a photo.
+Real SonosESP installs, sent in by people who built one.
 
 <!-- showcase-start -->
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <a href="https://github.com/OpenSurface/SonosESP/issues/97"><img src="https://github.com/user-attachments/assets/26036636-6b42-44ce-bb5c-498b7dfd2936" width="380" alt="4-inch SonosESP with a Brennan B3 jukebox"/></a><br>
+      <a href="https://github.com/OpenSurface/SonosESP/issues/97"><img src="docs/public/community/brennan-b3.jpg" width="380" alt="4-inch SonosESP Sonos display next to a Brennan B3 jukebox"/></a><br>
       <sub><b>Living room · Brennan B3 Jukebox</b><br>Sonos Beam 2 + 2 Symfonisk frames · <a href="https://github.com/johnhenrick3-cpu">@johnhenrick3-cpu</a></sub>
     </td>
     <td align="center" width="50%">
-      <a href="https://github.com/OpenSurface/SonosESP/issues/96"><img src="https://github.com/user-attachments/assets/ec17fe9a-abac-4a81-bd77-8aa3f73e2f0c" width="380" alt="4-inch SonosESP with a Brennan B2 jukebox"/></a><br>
+      <a href="https://github.com/OpenSurface/SonosESP/issues/96"><img src="docs/public/community/brennan-b2.jpg" width="380" alt="4-inch SonosESP now-playing screen next to a Brennan B2 jukebox"/></a><br>
       <sub><b>Living room · Brennan B2 Jukebox</b><br>Sonos Era 300 · <a href="https://github.com/johnhenrick3-cpu">@johnhenrick3-cpu</a></sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <a href="https://github.com/OpenSurface/SonosESP/issues/95"><img src="https://github.com/user-attachments/assets/d0f0d7e4-73a2-46f6-aeab-50cc429ea9e4" width="380" alt="7-inch SonosESP variant on a kitchen table"/></a><br>
+      <a href="https://github.com/OpenSurface/SonosESP/issues/95"><img src="docs/public/community/kitchen-7in.jpg" width="380" alt="7-inch SonosESP Sonos controller on a kitchen table"/></a><br>
       <sub><b>Kitchen table · 7&quot; variant</b><br>Sonos Move 2 · <a href="https://github.com/johnhenrick3-cpu">@johnhenrick3-cpu</a></sub>
     </td>
     <td align="center" width="50%">
-      <a href="https://github.com/OpenSurface/SonosESP/issues/94"><img src="https://github.com/user-attachments/assets/b7f5e037-3ea3-4802-8b7d-62adacd9078d" width="380" alt="4-inch SonosESP on a bedside table"/></a><br>
+      <a href="https://github.com/OpenSurface/SonosESP/issues/94"><img src="docs/public/community/bedside.jpg" width="380" alt="4-inch SonosESP on a bedside table"/></a><br>
       <sub><b>Bedside table</b><br>Sonos Ray + 2 Symfonisk lamps · <a href="https://github.com/johnhenrick3-cpu">@johnhenrick3-cpu</a></sub>
     </td>
   </tr>
@@ -254,7 +98,232 @@ Real SonosESP installs — kitchens, offices, studios, dorm rooms.
 
 <!-- showcase-end -->
 
-More builds and casual sharing in [Show & Tell](https://github.com/OpenSurface/SonosESP/discussions/categories/show-and-tell).
+More builds and casual sharing in [Show and tell](https://github.com/OpenSurface/SonosESP/discussions/categories/show-and-tell).
+
+## Hardware
+
+Here is everything you need:
+
+- **One of two GUITION touchscreen boards.** Search for the part number:
+  - **4-inch: JC4880P443C** (sold as 4.3"; you may also see JC4880P443C_I_W)
+  - **7-inch: JC1060P470C** (also listed as JC1060P470C_I_W_Y)
+- **A USB-C cable that carries data.** Charge-only cables will not work.
+- **Chrome, Edge or Opera on a desktop or laptop.** Firefox, Safari and phone browsers cannot flash the board.
+- **A 2.4 GHz Wi-Fi network**, with at least one Sonos speaker on the same network.
+
+Both boards run SonosESP from the same code, with the same features; each gets its own build. The 4-inch is the compact one; the 7-inch gives you a bigger screen. Other ESP32 boards are not supported.
+
+![GUITION JC4880P443C, the 4-inch ESP32-P4 touchscreen board SonosESP runs on](docs/public/panel.png)
+
+<details>
+<summary><b>Full specs</b></summary>
+
+| | **4-inch** | **7-inch** |
+|---|---|---|
+| **Board** | GUITION JC4880P443C | GUITION JC1060P470C |
+| **Display** | ST7701, MIPI DSI (a fast serial display link). A 480×800 portrait panel, rotated in software to an 800×480 landscape UI | JD9165, MIPI DSI. 1024×600 landscape |
+| **Touch** | GT911 capacitive | GT911 capacitive |
+| **Processor** | ESP32-P4, dual-core RISC-V | ESP32-P4, dual-core RISC-V |
+| **Wi-Fi** | A separate ESP32-C6 chip (2.4 GHz), driven through Espressif's ESP-Hosted | A separate ESP32-C6 chip (2.4 GHz), driven through Espressif's ESP-Hosted |
+| **Flash / PSRAM** (storage / extra memory) | 16 MB / 32 MB OPI | 16 MB / 32 MB OPI |
+| **Connector** | USB-C | USB-C |
+
+- The 7-inch board has an Ethernet port, but SonosESP does not use it. The panel is Wi-Fi only.
+- GUITION have shipped two different LCDs under the 7-inch part number. On first boot the panel shows colour bars and asks "Can you read this?". Tap **Looks good** if it does. If the picture is wrong, just wait: after 20 seconds it restarts and tries the other setting. See [Troubleshooting](docs/TROUBLESHOOTING.md#7-inch-screen-stripes-or-blank-after-flashing).
+- Newer boards of both sizes carry ESP32-P4 rev 3.x silicon, which needs its own build. The installer asks which you have (see below), and updates pick the right build automatically after that.
+- The 7-inch V3 build has not been tested on a real V3 board yet. If you have one, please [report how it goes](https://github.com/OpenSurface/SonosESP/issues).
+
+</details>
+
+More on choosing a board: [Hardware guide](https://opensurface.github.io/SonosESP/guide/hardware).
+
+## Installation
+
+1. Open the **[web installer](https://opensurface.github.io/SonosESP/)** in Chrome, Edge or Opera.
+2. Choose your screen size.
+3. Choose your board version:
+   - **4-inch:** **Revision v1.x or older** (every panel sold up to late 2026) or **Revision v3.x**.
+   - **7-inch:** go by the sticker on the board. **Board V1 or V2** if it shows "-V2" or no V-number; **Board V3 (P4V3X)** if it shows "-V3".
+   - Not sure? Pick the first option. If the backlight never comes on afterwards, your board is the newer kind: install the other build over the top. Nothing is damaged.
+4. Plug the board in with your USB-C data cable. **If no port shows up, try the board's other USB-C port**: it has two and only one talks to a computer.
+5. Click **Connect and install**, pick the port, then choose **Install**. The installer offers to erase the board first. That is fine on a first install; if you are reinstalling and want to keep your settings, leave it unticked.
+6. Writing takes about a minute. Then the panel restarts (unplug it and plug it back in if it does not). The first boot can take up to 30 seconds before anything appears.
+
+<details>
+<summary><b>Flashing by hand with esptool</b></summary>
+
+The browser installer is the easy route, but you can also flash the files from the [latest release](https://github.com/OpenSurface/SonosESP/releases/latest). Rev 3.x boards use the `-r3` firmware **and** `bootloader-r3.bin`; `partitions.bin` and `boot_app0.bin` are shared.
+
+```bash
+esptool.py --chip esp32p4 --port <PORT> write_flash \
+  0x2000 bootloader.bin \
+  0x8000 partitions.bin \
+  0xe000 boot_app0.bin \
+  0x10000 firmware-4inch.bin      # or firmware-7inch.bin, or the -r3 versions
+```
+
+Do not leave out `boot_app0.bin`: without it, a board that was updated over the air keeps booting the old version. Releases up to v2.4.0 did not include it, so for those take it from <https://opensurface.github.io/SonosESP/boot_app0.bin>. The [install guide](https://opensurface.github.io/SonosESP/guide/install) has more.
+
+</details>
+
+## First-time setup
+
+On a 7-inch you may see the colour-bar screen first (see [Hardware](#hardware)). After that, a boot screen checks **Display**, **Wi-Fi** and **Speakers**. On a fresh install Wi-Fi says *Not configured*, which is expected, and then the player opens showing *Not Playing*.
+
+1. **Join your Wi-Fi.** Tap the **gear** on the player to open Settings. Choose **WiFi** in the left-hand menu and tap **Scan**. Pick your network, type the password on the on-screen keyboard and tap **Connect**.
+2. **Find your speakers.** Choose **Speakers** in the menu, tap **Scan**, then tap the room you want to control.
+3. **Play something.** Head back to the player and you are done.
+
+Two things worth setting while you are in there:
+
+- **Your time zone.** The clock starts on UTC. Change it in **Settings → Clock → Time Zone**.
+- **The clock screensaver.** It is off until you turn it on in **Settings → Clock → Activate clock**: choose *On inactivity*, *When paused* or *When stopped*.
+
+Your Wi-Fi details and settings are saved on the panel and survive restarts and updates. Next time it starts, it reconnects to the speaker you picked by itself.
+
+If Wi-Fi will not connect or no speakers appear, the usual reasons are a 5 GHz-only network, a guest network, or a router setting that keeps devices apart. [Troubleshooting](docs/TROUBLESHOOTING.md) walks through each one.
+
+## Music sources
+
+The Sources screen shows what your household actually has. It asks your speaker what it has rather than using a fixed list, so what you see matches your system.
+
+| Source | What is in it |
+|---|---|
+| **Music Library** | Artists, albums, genres, composers, tracks and imported playlists from your network share |
+| **Music Shares** | The network (SMB/NAS) shares Sonos has indexed |
+| **Sonos Playlists** | Your saved queues |
+| **Favorites** | Everything saved in the Sonos app, including streaming-service playlists and mixes |
+| **Internet Radio** | Radio stations and shows |
+| **Queue** | What is queued right now |
+| **Line-In** | The analogue input, on players that have one |
+
+Folders nest as deep as they go, with a back arrow and a breadcrumb so you know where you are. Long lists load in pages with **Load more**, so even a very long queue is reachable.
+
+**Streaming services:** anything you have saved in the Sonos app plays from the panel, with no sign-in on the device. You cannot search a service's whole catalogue from the panel; add what you want in the Sonos app and it shows up here. More in the [music sources guide](https://opensurface.github.io/SonosESP/guide/sources).
+
+## Player themes
+
+Pick one in **Settings → General → Theme**.
+
+| Theme | Look |
+|---|---|
+| **Amber** *(default)* | A flat, warm panel. Artwork down the left with a shelf underneath for the next track, the current lyric or an optional clock; every control always visible on the right |
+| **SonosESP** | The original: blurred album art fills the screen behind the player. You can turn the blur off in **Settings → Display** |
+| **Immersive** | Full-bleed colour, an oversized title and large lyrics |
+
+All three have the sleep timer and the battery indicator. The old Ambient theme was removed in v2.0.0; panels that used it moved to Amber automatically.
+
+## Screensaver themes
+
+The clock screensaver is off by default. Turn it on in **Settings → Clock → Activate clock**, and choose a look in the **Face** setting just below. Every face can show the daily photo background and the weather.
+
+| Face | Look |
+|---|---|
+| **StandBy** | Oversized overlapping digits, tinted from the album art |
+| **Orbit** | A light clock with a live sun-path arc and a temperature curve |
+| **Monolith** | Hours stacked over minutes, with a details column |
+| **Horizon** | Centred clock over an ambient glow, with a 6-hour forecast |
+| **Amber** *(default)* | Warm flat clock with weather, a forecast and the paused track. Matches the Amber player |
+
+With a sleep timer running, the Amber face shows when the music stops, for example **UNTIL 22:15**. Touch the screen to go back to the player. Screenshots and more in the [themes guide](https://opensurface.github.io/SonosESP/guide/themes).
+
+## Updating
+
+Once SonosESP is installed you never need to plug the panel into a computer again. Open **Settings → Update** and tap **Check for Updates**, then **Install Update**. The panel also shows a small notice when a new version is out.
+
+- **Channels:** choose **Stable** or **Nightly** in the **Channel** setting. Nightly gets changes first and can break.
+- **The right build, automatically:** the panel downloads the build for its own screen size and chip revision. A build for the wrong chip revision is refused at the end of the download and never activated, so your panel keeps running its current version.
+- **Interrupted downloads resume** from where they stopped, so `Resuming from 47%…` means it is working. The finished download is checked against the SHA-256 checksum GitHub publishes for it.
+- **A safety net:** after an update the new version runs on trial for its first minute. If it crashes or hangs in that time, the panel goes back to the version it had.
+- **No blue flashes:** the screen no longer flashes blue when you save a setting or the panel restarts. The same fix should cover updates, but you can only see that from the update after 2.4.1: an update is written by the version you are upgrading from, so the install of 2.4.1 itself may still flash.
+
+If an update fails, see [Troubleshooting](docs/TROUBLESHOOTING.md#updates-fail-or-stop-partway). More in the [updating guide](https://opensurface.github.io/SonosESP/guide/updates).
+
+## Privacy
+
+SonosESP has no account and no cloud of its own. What it does send is small:
+
+- **A start-up count.** About 90 seconds after it starts, the panel sends one anonymous "panel started" count carrying only the firmware version and screen size.
+- **A rollback report.** If an update ever fails and rolls back, it sends one more count saying which version failed.
+
+No device ID, Wi-Fi name or music information is sent. You can switch both counts off in **Settings → General → Anonymous stats → Count this panel**.
+
+Everything else the panel fetches (lyrics, weather, clock photos, album art and updates) it asks for directly from those services. If weather is set to auto-detect your location, it looks that up from your IP address. [PRIVACY.md](PRIVACY.md) lists every request in plain English.
+
+## FAQ
+
+**Do I need to solder or write code?**
+No. The GUITION boards are complete touchscreens with a USB-C port. You install SonosESP from your browser and set it up on the screen.
+
+**Does it need my Sonos or Spotify login?**
+No. It controls your speakers over your home network, and your Sonos Favorites and playlists play because the speakers already hold the logins. There is no catalogue search on the panel.
+
+**Which build do I pick?**
+On the 4-inch, *Revision v1.x or older* unless you know you have a v3.x chip. On the 7-inch, go by the board sticker: *Board V1 or V2*, or *Board V3 (P4V3X)* if it says "-V3". If the backlight never comes on, install the other build; nothing is harmed. After that, updates choose correctly by themselves.
+
+**Why can't it see my Wi-Fi or my speakers?**
+The panel only does 2.4 GHz, it cannot join hidden networks or ones with a sign-in page (captive portals), and it has to be on the same network as your Sonos. Guest networks and "client isolation" router settings block it from finding speakers.
+
+**Will updating wipe my settings?**
+No. Wi-Fi, speakers and every setting survive updates and restarts. They are only cleared if you erase the board, for example by ticking the erase option when reinstalling from the browser.
+
+**What can't it do yet?**
+There are no alarms, no EQ (bass, treble, loudness), no soundbar Night Sound or speech enhancement, no crossfade and no catalogue search. The Ethernet port on the 7-inch board is not used, and the panel cannot yet show its own battery level.
+
+**Is the screen in other languages?**
+The menus are in English. Song titles and artists with accented Western and Central European letters display correctly; Cyrillic, Greek, Chinese, Japanese, Korean and right-to-left scripts are not covered yet.
+
+**Can I put it on a shelf or a wall?**
+Anywhere a USB-C cable can reach: the panel is powered over USB-C. For the 4-inch there is a 3D-printable desk stand in [`3D_Files/`](3D_Files/) (STL and 3MF).
+
+## Troubleshooting
+
+Board not showing up on your computer? Update stopping partway? Blank screen? **[docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)** covers the common problems and how to get a serial log.
+
+The two that catch people out most often:
+
+- **The board has two USB-C ports** and only one talks to a computer. If nothing appears, try the other port first.
+- **Wi-Fi is 2.4 GHz only.** If your router uses one name for both 2.4 and 5 GHz, that is a common reason setup fails.
+
+Still stuck? [Open an issue](https://github.com/OpenSurface/SonosESP/issues) and say which panel you have and which version it runs (it is shown under **Settings** at the top of the menu).
+
+## Building from source
+
+You only need this if you want to change the code. SonosESP is a [PlatformIO](https://platformio.org/) project with one build per board:
+
+| Board | PlatformIO environment |
+|---|---|
+| 4-inch, ESP32-P4 v1.x | `esp32_4inch` |
+| 4-inch, ESP32-P4 v3.x | `esp32_4inch_r3` |
+| 7-inch, Board V1 or V2 | `esp32_7inch` |
+| 7-inch, Board V3 (P4V3X) | `esp32_7inch_r3` |
+
+```bash
+git clone https://github.com/OpenSurface/SonosESP.git
+cd SonosESP
+pio run -e esp32_4inch -t upload      # pick the environment for your board
+pio device monitor -b 115200          # serial log
+```
+
+<details>
+<summary><b>How it works</b></summary>
+
+- **UI:** LVGL 9.6, with resolution-relative scaling (`ui_scale.h`) so one layout serves both panel sizes.
+- **Tasks:** separate FreeRTOS tasks (independent jobs the chip runs side by side) for the UI, album art, lyrics, Sonos polling and touch sampling. All LVGL work happens on the UI thread, and shared state is mutex-protected.
+- **Sonos:** speakers are found with SSDP (a "who is out there?" search on your network) and controlled with UPnP/SOAP, Sonos's local control interface, over HTTP on port 1400, all on your local network.
+- **Images:** the ESP32-P4's hardware JPEG decoder, with software PNG and progressive-JPEG fallback and fixed-point bilinear scaling.
+- **Memory:** PSRAM holds artwork, lyrics and photo buffers; internal RAM is kept for Wi-Fi and TLS.
+- **Reliability:** network access is serialised behind layered defences for SDIO, the link between the main chip and the Wi-Fi chip, and updates run a trial boot with automatic rollback.
+
+Release process: [RELEASE.md](RELEASE.md).
+
+</details>
+
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](.github/CONTRIBUTING.md) first.
+
+Found a bug or have an idea? [Open an issue](https://github.com/OpenSurface/SonosESP/issues).
 
 ## Contributors
 
@@ -268,30 +337,30 @@ More builds and casual sharing in [Show & Tell](https://github.com/OpenSurface/S
 
 ## Support
 
-If you find this project useful, you can support its development on Ko-fi.
+If SonosESP is useful to you, you can support its development on Ko-fi.
 
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-ff5e5b?style=for-the-badge&logo=ko-fi)](https://ko-fi.com/pizzapasta)
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The demo album covers used on the docs site are not covered by the MIT license; see [docs/public/demo-art/README.md](docs/public/demo-art/README.md).
+
+SonosESP is an independent project. It is not affiliated with or endorsed by Sonos, Inc., and "Sonos" is a trademark of Sonos, Inc., used here only to say which speakers it works with.
 
 ## Acknowledgments
 
-- [LVGL](https://lvgl.io/) — the embedded graphics library behind the UI
-- [PlatformIO](https://platformio.org/) — build system and toolchain
-- [LRCLIB](https://lrclib.net/) — free synced-lyrics API
-- [Open-Meteo](https://open-meteo.com/) — free weather API, no key required
-- [LoremFlickr](https://loremflickr.com/) — photo backgrounds for the clock screensaver
-- [ESP Web Tools](https://esphome.github.io/esp-web-tools/) — browser-based installer
-- The Sonos UPnP/SOAP community for documenting the control interface
+- [LVGL](https://lvgl.io/), the embedded graphics library behind the UI
+- [PlatformIO](https://platformio.org/), the build system and toolchain
+- [LRCLIB](https://lrclib.net/), the free synced-lyrics API
+- [Open-Meteo](https://open-meteo.com/), the free weather API, no key required
+- [Bing](https://www.bing.com/), whose daily photos appear behind the clock
+- [ESP Web Tools](https://esphome.github.io/esp-web-tools/), the browser-based installer
+- The Sonos UPnP/SOAP community, for documenting the control interface
 
 ---
 
 <div align="center">
 
-[Troubleshooting](docs/TROUBLESHOOTING.md) · [Report a bug](https://github.com/OpenSurface/SonosESP/issues) · [Request a feature](https://github.com/OpenSurface/SonosESP/issues) · [Install](https://opensurface.github.io/SonosESP/)
-
-<sub>Sonos controller · ESP32-P4 touchscreen · DIY Sonos remote · smart home wall panel · LVGL · ESP32 music controller · Sonos display · album art · synced lyrics</sub>
+[Install](https://opensurface.github.io/SonosESP/) · [Docs](https://opensurface.github.io/SonosESP/guide/features) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Report a bug](https://github.com/OpenSurface/SonosESP/issues) · [Request a feature](https://github.com/OpenSurface/SonosESP/issues)
 
 </div>

@@ -3,14 +3,21 @@
 **Not a web page.** This directory holds the four ESP Web Tools manifests, and it
 is the staging area the release workflow builds firmware into.
 
-| File | Purpose |
-|---|---|
-| `manifest-4inch.json` | ESP Web Tools manifest for the 4″ panel |
-| `manifest-4inch-r3.json` | the 4″ panel on ESP32-P4 rev 3.x silicon |
-| `manifest-7inch.json` | ESP Web Tools manifest for the 7″ panel |
-| `manifest-7inch-r3.json` | the 7″ panel on ESP32-P4 rev 3.x silicon |
+| File | Purpose | Installer choice that picks it |
+|---|---|---|
+| `manifest-4inch.json` | the 4″ panel, ESP32-P4 v1.x or older | 4-inch → "Revision v1.x or older" |
+| `manifest-4inch-r3.json` | the 4″ panel on ESP32-P4 rev 3.x silicon | 4-inch → "Revision v3.x" |
+| `manifest-7inch.json` | the 7″ panel, ESP32-P4 v1.x (board sticker -V2 or none) | 7-inch → "Board V1 or V2" |
+| `manifest-7inch-r3.json` | the 7″ panel on ESP32-P4 rev 3.x silicon (sticker -V3) | 7-inch → "Board V3 (P4V3X)" |
 
-The rev3 pair use `bootloader-r3.bin`; the rest of their parts are shared.
+Each manifest writes four parts: the bootloader at `0x2000`, `partitions.bin` at
+`0x8000`, `boot_app0.bin` at `0xe000` and the app at `0x10000`. The rev3 pair use
+`bootloader-r3.bin`; the rest of their parts are shared. All four set
+`new_install_prompt_erase: true`, so ESP Web Tools offers to erase the device
+first; settings survive only if the user leaves that unticked.
+
+The 7″ rev3 build has not yet been confirmed on a rev 3.x 7″ panel (see the
+`_note` in its manifest).
 
 ## How it fits together
 
@@ -24,7 +31,9 @@ verbatim to the site root, so the manifests keep the exact `/manifest-4inch.json
 URLs that anything already linking to them expects.
 
 The `.bin` files are build output and are gitignored — they only exist here
-during a release run.
+during a deploy run. The workflow builds `main` as it stands on that push, and
+skips everything while `version.json` holds a nightly version, so the installer
+never serves a nightly.
 
 ## Where the installer UI lives
 
