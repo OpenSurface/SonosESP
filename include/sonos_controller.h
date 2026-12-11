@@ -130,6 +130,8 @@ struct SonosDevice {
     int groupMemberCount;         // Number of members in this device's group (1 if standalone)
 };
 
+namespace sonos_topology { class TopologyScanner; }   // include/sonos_topology.h
+
 class SonosController {
 private:
     // Allocated in PSRAM to preserve DMA-capable SRAM for SDIO WiFi ring buffers.
@@ -207,7 +209,10 @@ private:
     // that persist the flag must check this, or one timed-out 3s fetch is cached
     // as "this speaker has no line-in" for good.
     bool getRoomName(SonosDevice* dev);
-    int fetchTopologyCoordinators(IPAddress ip, String* coordinatorRINCONs, int maxCount);
+    // Streams GetZoneGroupState from `ip` into `topo`. False when the request
+    // was skipped or failed; `topo` may then hold a partial read and must not
+    // be trusted for hiding anything.
+    bool fetchZoneTopology(IPAddress ip, sonos_topology::TopologyScanner& topo);
     bool fetchDevicePlayingState(SonosDevice* dev);
     int timeToSeconds(const String& time);
     void notifyUI(UIUpdateType_e type);

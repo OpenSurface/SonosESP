@@ -167,6 +167,11 @@ void st7701_lcd::begin()
     ESP_ERROR_CHECK(esp_lcd_panel_reset(panel_handle));
     ESP_ERROR_CHECK(esp_lcd_panel_init(panel_handle));
 
+    // If this is ever re-enabled: lib/sonos_scanout runs the scan-out
+    // interrupts with the cache off when it can, and then refuses a callback
+    // that is not IRAM_ATTR (or a context outside internal RAM) with
+    // ESP_ERR_INVALID_ARG. Make the callback IRAM_ATTR and do not wrap the
+    // call in ESP_ERROR_CHECK, or a refusal becomes an abort() at boot.
     // esp_lcd_dpi_panel_event_callbacks_t cbs = {0};
     //     if (dsi_cfg->flags.avoid_tearing) {
     //         cbs.on_refresh_done = lvgl_port_flush_dpi_vsync_ready_callback;

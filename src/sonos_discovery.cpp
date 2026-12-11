@@ -4,8 +4,10 @@
  */
 
 #include "sonos_controller.h"
+#include "sonos_topology.h"   // TopologyScanner, under host test (test/test_topology)
 #include "ui_common.h"
 #include <esp_task_wdt.h>
+#include <esp_heap_caps.h>
 
 // ============================================================================
 // Discovery
@@ -37,9 +39,11 @@ int SonosController::discoverDevices() {
     //
     // Captured by identity here and matched back after dedup below.
     String prev_rincon;
+    String prev_room;
     IPAddress prev_ip;
     if (SonosDevice* cur = getCurrentDevice()) {
         prev_rincon = cur->rinconID;
+        prev_room   = cur->roomName;
         prev_ip     = cur->ip;
     }
     // Under the lock: the polling task holds pointers into devices[] and reads
@@ -293,27 +297,58 @@ int SonosController::discoverDevices() {
     // Both speakers in a stereo pair respond to SSDP with the same room name, but only the
     // coordinator IP accepts commands. SSDP response order is non-deterministic, so we must
     // explicitly identify the coordinator rather than just keeping the first-seen IP.
-    const int MAX_COORDINATORS = 16;
-    String coordinatorRINCONs[MAX_COORDINATORS];
-    int coordCount = 0;
+    //
+    // The same response says which players are bonded halves rather than rooms
+    // (#211): a home theatre's sub, Sub Mini and surrounds, the second speaker of
+    // a stereo pair. They answer SSDP like any player, and a sub can describe
+    // itself under a room name of its own, so the room-name dedup below never
+    // caught it and the picker listed "Sub" next to the room it belongs to.
+    //
+    // The table lives in PSRAM and only for this scan. If it cannot be had, the
+    // scanner records nothing and discovery behaves exactly as it did before.
+    const int TOPOLOGY_TABLE_SIZE = MAX_SONOS_DEVICES * 2;
+    sonos_topology::TopologyEntry* topoTable = (sonos_topology::TopologyEntry*)heap_caps_calloc(
+        TOPOLOGY_TABLE_SIZE, sizeof(sonos_topology::TopologyEntry), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    sonos_topology::TopologyScanner topo(topoTable, topoTable ? TOPOLOGY_TABLE_SIZE : 0);
+    bool topoOk = false;
     if (deviceCount > 0) {
         esp_task_wdt_reset();  // getRoomName loop may have consumed most of the WDT window
         Serial.printf("[SONOS] Fetching zone topology from %s...\n", devices[0].ip.toString().c_str());
-        coordCount = fetchTopologyCoordinators(devices[0].ip, coordinatorRINCONs, MAX_COORDINATORS);
-        if (coordCount == 0) {
+        topoOk = fetchZoneTopology(devices[0].ip, topo);
+        if (!topoOk || topo.coordinatorCount() == 0) {
             Serial.printf("[SONOS] Topology unavailable - falling back to first-seen deduplication\n");
         }
     }
 
+    // Hiding is all-or-nothing on a clean read: the request succeeded, the body
+    // ran to </ZoneGroups>, and it named at least one group. Anything less and
+    // every responder stays in the list, as it did before #211.
+    const bool hideBonded = topoOk && topo.complete() && topo.coordinatorCount() > 0;
+    if (topoOk && !hideBonded) {
+        Serial.println("[SONOS] Topology read incomplete - bonded speakers will NOT be hidden");
+    }
+
     // Helper: returns true if dev's RINCON ID appears in the coordinator list
     auto isCoordinator = [&](const SonosDevice& dev) -> bool {
-        if (dev.rinconID.length() == 0 || coordCount == 0) return false;
-        String rinconLower = dev.rinconID;
-        rinconLower.toLowerCase();
-        for (int k = 0; k < coordCount; k++) {
-            if (coordinatorRINCONs[k] == rinconLower) return true;
-        }
-        return false;
+        if (dev.rinconID.length() == 0) return false;
+        return topo.isCoordinator(dev.rinconID.c_str(), dev.rinconID.length());
+    };
+
+    // A sub, surround or invisible stereo half - never a coordinator or a
+    // visible member (TopologyScanner::isBonded is one-sided on purpose).
+    auto isBonded = [&](const SonosDevice& dev) -> bool {
+        if (!hideBonded || dev.rinconID.length() == 0) return false;
+        return topo.isBonded(dev.rinconID.c_str(), dev.rinconID.length());
+    };
+
+    // Which of two entries for the same room to keep: the coordinator, else a
+    // visible player, else whatever came first. The middle rung matters when a
+    // stereo pair is itself grouped with another room - neither half is then the
+    // group coordinator, and keeping the first-seen half could keep the invisible
+    // one, which the bonded filter below would then remove, taking the room with it.
+    auto keepRank = [&](const SonosDevice& dev) -> int {
+        if (isCoordinator(dev)) return 2;
+        return isBonded(dev) ? 0 : 1;
     };
 
     // Coordinator-aware deduplication by room name.
@@ -358,10 +393,12 @@ int SonosController::discoverDevices() {
                 isDuplicate = true;
                 keptIdx = j;
                 twin = sameName && !sameUuid;
-                if (iIsCoord && !isCoordinator(devices[j])) {
-                    // Current (i) is the coordinator; existing (j) is the slave — swap
+                if (keepRank(devices[i]) > keepRank(devices[j])) {
+                    // Current (i) outranks the kept entry (j): the coordinator over
+                    // a slave, or a visible player over a bonded one — swap
                     replaceIdx = j;
-                    Serial.printf("[SONOS]   [COORD SWAP] '%s': slave %s → coordinator %s\n",
+                    Serial.printf("[SONOS]   [%s SWAP] '%s': %s → %s\n",
+                        iIsCoord ? "COORD" : "VISIBLE",
                         devices[i].roomName.c_str(),
                         devices[j].ip.toString().c_str(),
                         devices[i].ip.toString().c_str());
@@ -402,7 +439,40 @@ int SonosController::discoverDevices() {
         Serial.printf("[SONOS] No duplicates found - all %d devices are unique\n", uniqueCount);
     }
     deviceCount = uniqueCount;
+
+    // Drop bonded halves the dedup did not already fold into their room (#211):
+    // a sub or surround whose description carried a name of its own. Same lock
+    // and same reasons as the dedup pass it continues.
+    //
+    // Never to an empty list. If the topology claims every responder is bonded
+    // it is describing a different household from the one that answered SSDP,
+    // and a picker with nothing in it is worse than one with a sub in it.
+    if (hideBonded) {
+        int visible = 0;
+        for (int i = 0; i < deviceCount; i++) if (!isBonded(devices[i])) visible++;
+        if (visible == 0) {
+            Serial.println("[SONOS] Topology marks every speaker as bonded - not hiding any");
+        } else if (visible < deviceCount) {
+            int kept = 0;
+            for (int i = 0; i < deviceCount; i++) {
+                if (isBonded(devices[i])) {
+                    Serial.printf("[SONOS]   [BONDED/HIDDEN] '%s' (%s) excluded by topology\n",
+                        devices[i].roomName.c_str(), devices[i].ip.toString().c_str());
+                    continue;
+                }
+                if (i != kept) devices[kept] = devices[i];
+                kept++;
+            }
+            Serial.printf("[SONOS] Hid %d bonded speaker(s) (subs, surrounds, stereo halves)\n",
+                          deviceCount - kept);
+            deviceCount = kept;
+        }
+    }
     if (dedup_locked) xSemaphoreGive(deviceMutex);
+
+    // Done with the topology; the lambdas above must not be called past here.
+    heap_caps_free(topoTable);
+    topoTable = nullptr;
 
     // Re-point the selection at the same speaker, wherever it landed.
     //
@@ -423,6 +493,27 @@ int SonosController::discoverDevices() {
                 devices[i].ip == prev_ip) {
                 restored = i;
                 break;
+            }
+        }
+        // Last resort, the room. The dedup above now prefers the visible half of
+        // a stereo pair over the invisible one, so a pair whose invisible half
+        // was kept (and selected) by an older scan comes back under the other
+        // half's RINCON and IP. Room names are unique after the dedup, so this
+        // cannot land on a different room. A selected sub that is now hidden
+        // lands on its room if it carried the room's name, and is otherwise
+        // cleared like any vanished speaker.
+        if (restored < 0 && prev_room.length() > 0) {
+            String want = prev_room;
+            want.trim();
+            want.toLowerCase();
+            for (int i = 0; i < deviceCount; i++) {
+                String have = devices[i].roomName;
+                have.trim();
+                have.toLowerCase();
+                if (have == want && have != devices[i].ip.toString()) {
+                    restored = i;
+                    break;
+                }
             }
         }
         if (restored != currentDeviceIndex) {
@@ -460,14 +551,39 @@ int SonosController::discoverDevices() {
     return deviceCount;
 }
 
-// Fetch zone group topology via GetZoneGroupState SOAP and extract coordinator RINCON IDs.
-// Returns the number of coordinators found (0 on failure).
-// Coordinators are stored lowercase for case-insensitive comparison.
+// Feeds an HTTP body straight into a TopologyScanner. HTTPClient::writeToStream()
+// does the reading - including chunked transfer decoding, which a raw read of
+// getStreamPtr() would hand to the parser as stray "1f40\r\n" lines mid-tag - and
+// we only ever see it in its own small read-sized pieces.
+namespace {
+class TopologySink : public Stream {
+public:
+    explicit TopologySink(sonos_topology::TopologyScanner& t) : t_(t) {}
+    size_t write(uint8_t c) override { t_.feed((char)c); return 1; }
+    size_t write(const uint8_t* buf, size_t n) override {
+        t_.feed((const char*)buf, n);
+        return n;
+    }
+    int available() override { return 0; }
+    int read() override { return -1; }
+    int peek() override { return -1; }
+private:
+    sonos_topology::TopologyScanner& t_;
+};
+}  // namespace
+
+// Fetch zone group topology via GetZoneGroupState SOAP: who coordinates each
+// group, and which players are bonded halves rather than rooms (#211). See
+// TopologyScanner in sonos_topology.h for the parsing.
+//
+// Streamed, not getString(): the body is tens of KB on a large household and
+// used to be held whole in a String, then copied by four replace() passes. The
+// scanner keeps a few hundred bytes of state and the caller's table (PSRAM).
 //
 // NOTE: /status/topology was deprecated and no longer returns coordinator info on modern
 // Sonos firmware. GetZoneGroupState (ZoneGroupTopology service) is the correct API.
 // The ZoneGroupState inner XML may be HTML-entity-encoded inside the SOAP response.
-int SonosController::fetchTopologyCoordinators(IPAddress ip, String* coordinatorRINCONs, int maxCount) {
+bool SonosController::fetchZoneTopology(IPAddress ip, sonos_topology::TopologyScanner& topo) {
     HTTPClient http;
     char url[128];
     snprintf(url, sizeof(url), "http://%s:1400/ZoneGroupTopology/Control", ip.toString().c_str());
@@ -492,7 +608,7 @@ int SonosController::fetchTopologyCoordinators(IPAddress ip, String* coordinator
     if (!network_mutex ||
         xSemaphoreTake(network_mutex, pdMS_TO_TICKS(NETWORK_MUTEX_TIMEOUT_MS)) != pdTRUE) {
         Serial.println("[SONOS] Topology fetch skipped - network busy");
-        return 0;
+        return false;
     }
 
     http.begin(url);
@@ -503,36 +619,19 @@ int SonosController::fetchTopologyCoordinators(IPAddress ip, String* coordinator
     esp_task_wdt_reset();  // belt-and-suspenders: http.setTimeout(3000) bounds this call
                            // but WDT reset ensures no 30s window overrun even if timeout
                            // fires at the edge of the window (e.g. 17 × 2s = 34s loop)
-    int count = 0;
+    bool ok = false;
     int code = http.POST((uint8_t*)soapBody, strlen(soapBody));
     if (code == 200) {
-        String xml = http.getString();
-        // The ZoneGroupState inner XML is typically HTML-entity-encoded inside the SOAP response
-        // (e.g. &lt;ZoneGroups&gt; ... &lt;/ZoneGroups&gt;).  Decode then lowercase to handle
-        // both "Coordinator=" and any case variation uniformly.
-        xml.replace("&lt;", "<");
-        xml.replace("&gt;", ">");
-        xml.replace("&quot;", "\"");
-        xml.replace("&amp;", "&");  // must be last to avoid double-decoding
-        xml.toLowerCase();
-
-        // Parse all Coordinator="RINCON_..." attributes from ZoneGroup elements.
-        // After decoding + lowercase, they appear as: coordinator="rincon_..."
-        int searchPos = 0;
-        while (count < maxCount) {
-            int pos = xml.indexOf("coordinator=\"", searchPos);
-            if (pos < 0) break;
-            pos += 13;  // skip past coordinator="
-            int end = xml.indexOf("\"", pos);
-            if (end <= pos) break;
-            String rincon = xml.substring(pos, end);
-            if (rincon.length() > 0) {
-                coordinatorRINCONs[count++] = rincon;
-                Serial.printf("[SONOS]   Topology coordinator: %s\n", rincon.c_str());
-            }
-            searchPos = end + 1;
-        }
-        Serial.printf("[SONOS] Topology: %d coordinator(s) found\n", count);
+        TopologySink sink(topo);
+        int read = http.writeToStream(&sink);
+        topo.finish();
+        ok = read > 0;
+        Serial.printf("[SONOS] Topology: %d byte(s), %d group(s), %d member(s), "
+                      "%d satellite(s), %d coordinator(s)%s%s\n",
+                      read, topo.groups(), topo.members(), topo.satellites(),
+                      topo.coordinatorCount(),
+                      topo.complete() ? "" : " - INCOMPLETE",
+                      topo.overflowed() ? " - TABLE FULL" : "");
     } else {
         Serial.printf("[SONOS] GetZoneGroupState failed (HTTP %d)\n", code);
     }
@@ -541,7 +640,7 @@ int SonosController::fetchTopologyCoordinators(IPAddress ip, String* coordinator
     // that the link was busy just now.
     last_network_end_ms = millis();
     xSemaphoreGive(network_mutex);
-    return count;
+    return ok;
 }
 
 // Send a GetTransportInfo SOAP request directly to a device's IP and return true if playing.
@@ -560,7 +659,7 @@ bool SonosController::fetchDevicePlayingState(SonosDevice* dev) {
         "<InstanceID>0</InstanceID></u:GetTransportInfo>"
         "</s:Body></s:Envelope>";
 
-    // Serialised - see the note in fetchTopologyCoordinators(). This one runs once
+    // Serialised - see the note in fetchZoneTopology(). This one runs once
     // per discovered zone, so on a large system it was the biggest offender.
     if (!network_mutex ||
         xSemaphoreTake(network_mutex, pdMS_TO_TICKS(NETWORK_MUTEX_TIMEOUT_MS)) != pdTRUE) {
@@ -595,7 +694,7 @@ bool SonosController::getRoomName(SonosDevice* dev) {
     char url[128];
     snprintf(url, sizeof(url), "http://%s:1400/xml/device_description.xml", dev->ip.toString().c_str());
 
-    // Serialised - see the note in fetchTopologyCoordinators(). Like the
+    // Serialised - see the note in fetchZoneTopology(). Like the
     // playing-state probe, this runs once per responder, so a scan of a large
     // system used to put a dozen unserialised TCP conversations onto the SDIO
     // link while the polling task was using it.

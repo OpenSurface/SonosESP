@@ -21,7 +21,9 @@
 #include <esp_task_wdt.h>
 #include "ui_fonts.h"
 #include "screenshot.h"
+#include "scanout_diag.h"
 #include "analytics.h"
+#include "hosted_rx_stats.h"  // esp-hosted RX drop + pool counters (src/esp_hosted_sdio)
 #if SCREEN_SIZE == 7
 #include "../lib/jd9165_lcd/jd9165_panels.h"
 #endif
@@ -217,6 +219,11 @@ static void logResetReason() {
 }
 
 void setup() {
+    // First, before the 500 ms serial settle: nothing drives the backlight line
+    // until display_init(), and after a warm restart it can come up lit over a
+    // panel with no picture. display_init() takes the pin over for PWM.
+    display_hold_backlight_dark();
+
     Serial.begin(SERIAL_BAUD_RATE);
     delay(500);
 
@@ -277,10 +284,10 @@ void setup() {
 
     // Silicon revision, and which revision THIS image was built for (#203).
     //
-    // Logged because the failure it guards against is nearly silent: nothing
-    // refuses a pre-rev3 image on rev3 silicon (every header we build declares
-    // chip revisions 0..65535, so the bootloader accepts it), and the image then
-    // dies in the app, built for the other revision's ROM addresses, memory map
+    // Logged because the failure it guards against was nearly silent: up to
+    // v2.4.0 every header we built declared chip revisions 0..65535, so the
+    // bootloader accepted a pre-rev3 image on rev3 silicon, and the image then
+    // died in the app, built for the other revision's ROM addresses, memory map
     // and register layouts - often before this line, leaving a dark panel and a
     // log with nothing of ours in it. Printing both numbers means any future log
     // answers "is this board/image pair even compatible" on its first line,
@@ -288,6 +295,8 @@ void setup() {
     //
     // The CONFIG_* values come from the board's chip_variant: esp32-p4 ->
     // esp32p4_es (declares v0.1..v1.99), esp32-p4_r3 -> esp32p4 (v3.1..v3.99).
+    // scripts/stamp_chip_window.py now writes the same window into the image
+    // header, so OTA, the bootloader and esptool refuse a mismatch outright.
     {
         const unsigned rev = efuse_hal_chip_revision();
         Serial.printf("[CHIP] ESP32-P4 rev v%u.%u - image built for v%u.%u..v%u.%u (%s)\n",
@@ -333,6 +342,7 @@ void setup() {
     lyrics_enabled = wifiPrefs.getBool(NVS_KEY_LYRICS, true);
     amber_shelf_clock = wifiPrefs.getBool(NVS_KEY_SHELF_CLOCK, false);
     analytics_enabled = wifiPrefs.getBool(NVS_KEY_ANALYTICS, ANALYTICS_ENABLED);
+    analyticsNoteRollback();   // needs analytics_enabled; no network, see analytics.h
     blur_bg_enabled = wifiPrefs.getBool(NVS_KEY_BLUR_BG, true);   // #49, defaults on
     // 7" panel variant. MUST be loaded before display_init() — it selects the
     // panel init sequence and DSI timings.
@@ -459,7 +469,7 @@ void setup() {
         Serial.printf("  IRAM/DRAM:  %4uKB free / %4uKB total\n",
                       int_free/1024, int_total/1024);
         Serial.println("  --- DMA SRAM consumer estimates ---");
-        Serial.printf("  WiFi/SDIO permanent:     ~%uKB (pkt_rxbuff, DMA descs, HMAC, LMAC)\n",
+        Serial.printf("  WiFi/SDIO permanent:     ~%uKB (hosted RX pool, DMA descs, HMAC, LMAC)\n",
                       wifi_used/1024);
         Serial.printf("  lwIP TIME_WAIT PCBs:     0-??KB (variable; use [SOAP/DMA] logs)\n");
         Serial.printf("  Art TCP SO_RCVBUF=%uKB:   ~9KB  (during art HTTP download only)\n",
@@ -518,6 +528,7 @@ void setup() {
     uiFontsInit();
     lv_init();
     if (!display_init()) { Serial.println("Display FAIL"); while(1) delay(1000); }
+    scanoutLogBoot();   // did the panel's scan-out interrupts come up cache-safe?
     if (!touch_init()) { Serial.println("Touch FAIL"); while(1) delay(1000); }
 
     // Initialize hardware watchdog timer - auto-reboot if system hangs
@@ -666,6 +677,7 @@ void setup() {
         // Restart to return to normal operation; NVS_KEY_OTA_PENDING is already false.
         rebootNoteCause(reboot_log::CAUSE_OTA_FAILED);
         vTaskDelay(pdMS_TO_TICKS(5000));  // let user read the error message
+        display_prepare_for_restart();    // after the 5 s, so the message stays readable
         ESP.restart();
     }
 
@@ -827,6 +839,50 @@ void logHeapStatus() {
     DMA_LOG("Poll:%d ", sonos.getPollingTaskHandle() ? uxTaskGetStackHighWaterMark(sonos.getPollingTaskHandle()) : 0);
     DMA_LOG("ClkBg:%d ", clockBgTaskHandle ? uxTaskGetStackHighWaterMark(clockBgTaskHandle) : 0);
     DMA_LOG("Lyrics:%d bytes free\n", lyricsTaskHandle ? uxTaskGetStackHighWaterMark(lyricsTaskHandle) : 0);
+
+    // esp-hosted RX: packets dropped where sdio_drv.c:928 used to assert, and
+    // the size of its grow-only packet pool in internal DMA RAM. Read here, on
+    // mainAppTask, never from the RX task that writes them.
+    //
+    // Always printed, but only when something moved: a drop, or the pool
+    // growing (it only ever grows, a few times early on). On a healthy device
+    // that is a handful of lines per boot, not a line a minute, which keeps it
+    // clear of the USB CDC cost described at DEBUG_DMA_TELEMETRY. Without this
+    // line a drop leaves no trace at all: esp-hosted's own logs are compiled
+    // out (CONFIG_LOG_MAXIMUM_LEVEL=1).
+    {
+        static uint32_t last_drops = 0, last_tx = 0, last_errs = 0, last_blocks = 0;
+        hosted_rx_stats_t hs;
+        hosted_rx_stats_get(&hs);
+        const uint32_t blocks = hs.pool_in_use + hs.pool_free;
+        const bool moved = hs.rx_drop_pkts != last_drops ||
+                           hs.tx_drop_pkts != last_tx ||
+                           hs.rx_stream_errors != last_errs ||
+                           (hs.pool_valid && blocks > last_blocks);
+        if (moved) {
+            Serial.printf("[HOSTED] RX dropped %lu pkts (+%lu, %lu B, %lu RPC), TX dropped %lu, "
+                          "%lu stream errs | pool %lu blocks (%lu in use) = %luKB DMA\n",
+                          (unsigned long)hs.rx_drop_pkts,
+                          (unsigned long)(hs.rx_drop_pkts - last_drops),
+                          (unsigned long)hs.rx_drop_bytes,
+                          (unsigned long)hs.rx_drop_serial,
+                          (unsigned long)hs.tx_drop_pkts,
+                          (unsigned long)hs.rx_stream_errors,
+                          (unsigned long)blocks, (unsigned long)hs.pool_in_use,
+                          (unsigned long)(blocks * hs.pool_block_bytes / 1024));
+        } else {
+            DMA_LOG("[HOSTED] RX dropped %lu | pool %lu blocks (%lu in use)\n",
+                    (unsigned long)hs.rx_drop_pkts, (unsigned long)blocks,
+                    (unsigned long)hs.pool_in_use);
+        }
+        last_drops = hs.rx_drop_pkts;
+        last_tx    = hs.tx_drop_pkts;
+        last_errs  = hs.rx_stream_errors;
+        // A transport restart destroys the pool and starts a new one, so the
+        // high-water follows the live pool rather than the boot.
+        if (hs.pool_valid) last_blocks = blocks;
+    }
+    scanoutCheck();   // display underruns: one line if any happened, silent otherwise
 
     // Warn if heap or DMA is getting low
     if (free_heap < 50000) {
@@ -1005,6 +1061,7 @@ static void mainAppTask(void* param) {
                                 rebootNoteCause(reboot_log::CAUSE_DMA_RECONNECT);
                                 esp_task_wdt_reset();
                                 vTaskDelay(pdMS_TO_TICKS(1000));
+                                display_prepare_for_restart();
                                 esp_restart();
                             }
                         }
@@ -1013,7 +1070,10 @@ static void mainAppTask(void* param) {
                         // (from before the ~40s reconnect window), so all sdioPreWait
                         // cooldowns would be near-zero and art would fire immediately —
                         // concurrent with the polling task's first updateQueue() (which
-                        // queued up during reconnect) → pkt_rxbuff overflow → :928.
+                        // queued up during reconnect). Two bursts at once on a DMA heap
+                        // that has only just recovered is what exhausted esp-hosted's
+                        // RX packet buffers: the sdio_drv.c:928 assert until
+                        // src/esp_hosted_sdio/ turned it into dropped packets.
                         // Setting them to now enforces the full inter-download (1s) and
                         // queue-poll (3s) cooldowns on the first post-reconnect download.
                         last_art_download_end_ms = millis();
@@ -1027,6 +1087,7 @@ static void mainAppTask(void* param) {
                         rebootNoteCause(reboot_log::CAUSE_WIFI_TIMEOUT);
                         esp_task_wdt_reset();
                         vTaskDelay(pdMS_TO_TICKS(1000));
+                        display_prepare_for_restart();
                         esp_restart();
                     }
                 } else {
@@ -1036,6 +1097,7 @@ static void mainAppTask(void* param) {
                     rebootNoteCause(reboot_log::CAUSE_DMA_WIFI_STOP);
                     esp_task_wdt_reset();
                     vTaskDelay(pdMS_TO_TICKS(1000));
+                    display_prepare_for_restart();
                     esp_restart();
                 }
             }

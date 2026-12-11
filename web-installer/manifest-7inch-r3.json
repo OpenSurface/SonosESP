@@ -1,6 +1,6 @@
 {
   "name": "SonosESP — 7\" Screen, ESP32-P4 rev 3.x (GUITION JC1060P470C)",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "new_install_prompt_erase": true,
   "_note": "The esp32_7inch_r3 env: the same 7in firmware built for ESP32-P4 rev 3.x silicon (board esp32-p4_r3), with the rev3 bootloader. Not yet confirmed with SonosESP on a rev3 7in panel. Built by deploy-pages.yml.",
   "builds": [

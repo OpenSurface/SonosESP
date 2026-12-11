@@ -286,8 +286,9 @@ void createGeneralScreen() {
             // restart flashed blue for a couple of seconds. The panel wizard and
             // the OTA path already do exactly this ("don't flash garbage on the
             // way down"); the Restart button simply had not copied them.
-            display_set_brightness(0);
-            vTaskDelay(pdMS_TO_TICKS(150));
+            // All three now share display_prepare_for_restart(), which also
+            // puts the panel itself to sleep.
+            display_prepare_for_restart();
             ESP.restart();
         }, LV_EVENT_CLICKED, NULL);
 
@@ -361,9 +362,10 @@ void createGeneralScreen() {
         lv_obj_t* card = addCard(content, "Anonymous stats");
 
         lv_obj_t* slot = addSettingRow(card, "Count this panel",
-                                       "Sends the firmware version and screen size once at "
-                                       "startup, so the project knows how many panels are in "
-                                       "use. No ID, no location, nothing about your music.",
+                                       "Sends the firmware version and screen size at startup "
+                                       "(and once if an update fails and rolls back), so the "
+                                       "project knows how many panels are in use. No ID, no "
+                                       "location, nothing about your music.",
                                        false);
         lv_obj_t* sw_stats = addSwitch(slot, analytics_enabled);
         lv_obj_add_event_cb(sw_stats, [](lv_event_t* e) {

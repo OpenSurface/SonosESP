@@ -110,6 +110,10 @@
     // JC4880P443C in a dark room.
     #define BRIGHTNESS_DIM_MIN  1
     #define LCD_RST             5       // Reset GPIO for ST7701
+    // Backlight PWM line. Must match EXAMPLE_PIN_NUM_BK_LIGHT in
+    // lib/st7701_lcd/st7701_lcd.cpp; used here only to hold it dark before
+    // display_init() (display_hold_backlight_dark()).
+    #define LCD_BACKLIGHT_PIN   23
     #define TOUCH_GT911_SDA     7
     #define TOUCH_GT911_SCL     8
     #define TOUCH_GT911_INT     -1      // Not used
@@ -131,6 +135,14 @@
     // lower "Dimmed brightness" would only be a number that changes nothing.
     #define BRIGHTNESS_DIM_MIN  5
     #define LCD_RST             23      // Reset GPIO for JD9165 (CoopsInChina fork)
+    // Backlight PWM line. Must match BACKLIGHT_PIN in lib/jd9165_lcd/
+    // jd9165_lcd.cpp. Yes, the same GPIO as LCD_RST above: the fork drives one
+    // line as both. Holding it low keeps the panel dark only UNTIL display_init():
+    // the JD9165 reset routine drives this line high, low, high, which lights the
+    // backlight through panel init (the 4" likewise starts LEDC at 100% there).
+    // So the hold covers a restart's dark gap, not a cold boot's init. Sipquel
+    // holds this pin low on the same board, with the same limit.
+    #define LCD_BACKLIGHT_PIN   23
     #define TOUCH_GT911_SDA     7
     #define TOUCH_GT911_SCL     8
     #define TOUCH_GT911_INT     11
@@ -513,9 +525,12 @@
 #define NVS_KEY_LYRICS          "lyrics"
 #define NVS_KEY_SHELF_CLOCK     "shelf_clock"    // Amber: clock in the player shelf (#199)
 #define NVS_KEY_ANALYTICS       "stats_on"     // anonymous install counter
+#define NVS_KEY_STATS_RB        "stats_rb"     // rolled-back image already reported (analytics.h)
+#define NVS_KEY_STATS_RBVER     "stats_rbver"  // "<elf sha16>:<version>" of the last OTA install (analytics.h)
 #define NVS_KEY_BLUR_BG         "blur_bg"        // Blurred album-art backdrop (#49)
 #define NVS_KEY_OTA_PENDING     "ota_pending"    // Auto-reboot OTA flag
 #define NVS_KEY_OTA_URL         "ota_url"        // Saved firmware URL for auto-reboot OTA
+#define NVS_KEY_OTA_SHA256      "ota_sha256"     // Its release-asset SHA-256 (hex), "" if none
 
 // Response-body caps. HTTPClient::getString() reserves from Content-Length, so an
 // oversized (hostile or simply broken) response would allocate that much internal
@@ -608,10 +623,20 @@
 // =============================================================================
 // SDIO CRASH DEFENCE (ESP32-P4 + ESP32-C6 SDIO architecture)
 // =============================================================================
-// The C6 WiFi chip connects to the P4 host via SDIO. C6 has a fixed-size
-// pkt_rxbuff. Concurrent TCP traffic (HTTP response residue + SOAP responses
-// + UPnP NOTIFY events) overflows it → C6 asserts sdio_push_data_to_queue:928
-// → SDIO host spins in tight register-poll loop → Interrupt WDT on CPU0.
+// The C6 WiFi chip connects to the P4 host via SDIO. "pkt_rxbuff" is NOT a
+// fixed C6 buffer, as this comment used to say: it is the P4's own per-packet
+// RX buffer in esp-hosted's host driver, taken from a grow-only pool that
+// mallocs internal DMA RAM whenever its free list is empty. Concurrent TCP
+// traffic (HTTP response residue + SOAP responses + UPnP NOTIFY events)
+// arriving while DMA RAM is exhausted made that malloc fail, and esp-hosted
+// 2.12.3 then did `assert(pkt_rxbuff)` at sdio_push_data_to_queue
+// sdio_drv.c:928: the P4 aborted and rebooted, nothing on the C6 side.
+//
+// src/esp_hosted_sdio/ now drops that one packet instead (as upstream 2.12.13
+// does) and counts it in the [HOSTED] log line. A drop is not free: TCP has to
+// retransmit it, and a dropped RPC fragment makes the waiting esp_wifi_* call
+// time out. So the spacing below still matters; it just no longer decides
+// between working and rebooting.
 // All values below are calibrated for this hardware. Do NOT reduce without testing.
 #define SDIO_GENERAL_COOLDOWN_MS      200   // Min gap between any two network operations
 #define SDIO_HTTPS_COOLDOWN_MS       3000   // TLS teardown residue — 2000ms insufficient (DMA AES alloc failure)
@@ -619,7 +644,8 @@
 #define SDIO_TRACK_CHANGE_SETTLE_MS     0   // Disabled: Sonos lib is pure SOAP-polling (no UPnP subscriptions,
                                             // no WiFiServer, no NOTIFY events). Long idle → C6 power-save → crash.
 #define SDIO_POST_STORM_SETTLE_MS       0   // Disabled: storm gate (3000ms) + any settle = too much idle → C6 SDIO
-                                            // DMA clock-gates → pkt_rxbuff fills on wake burst. Even 1000ms settle
+                                            // DMA clock-gates → wake burst exhausts the P4's esp-hosted RX
+                                            // packet pool (internal DMA, see above). Even 1000ms settle
                                             // (total 4000ms idle) crashes. Kept at 0 for the record: this comment
                                             // is the only place that finding is written down. Nothing reads it.
 #define SDIO_TCP_CLOSE_MS             200   // TCP FIN-ACK drain after http.end() (non-TLS)
