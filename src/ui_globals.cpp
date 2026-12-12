@@ -153,6 +153,13 @@ lv_img_dsc_t art_dsc;
 uint16_t* art_buffer = nullptr;
 uint16_t* art_temp_buffer = nullptr;
 String last_art_url = "";
+// The art URL whose pixels art_buffer actually holds. Written only where pixels
+// are copied in (a decode or a cache hit), under art_mutex. last_art_url alone is
+// NOT proof of that: every give-up path (404, timeout, decode failure, Wi-Fi down)
+// sets it to the failed URL just to stop re-requesting it, with no pixels behind
+// it. Republishing on last_art_url then showed the previous track's cover, or on
+// the first track since boot, uninitialised PSRAM (#219).
+String art_buffer_url = "";
 String pending_art_url = "";
 String lyrics_last_track = "";  // Globalised so clock exit can reset it (issue #62)
 volatile bool art_ready = false;
