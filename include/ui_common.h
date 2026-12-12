@@ -179,6 +179,7 @@ extern lv_img_dsc_t art_dsc;
 extern uint16_t *art_buffer;
 extern uint16_t *art_temp_buffer;
 extern String last_art_url, pending_art_url;
+extern String art_buffer_url;   // URL whose pixels art_buffer holds; under art_mutex (ui_globals.cpp)
 extern String lyrics_last_track;
 extern volatile bool art_ready;
 extern volatile bool art_show_placeholder;

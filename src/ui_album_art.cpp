@@ -963,6 +963,7 @@ static void displayArt(const DecodeResult& dec, const char* url) {
     if (xSemaphoreTake(art_mutex, pdMS_TO_TICKS(100))) {
         memcpy(art_buffer, art_temp_buffer, ART_PX * ART_PX * 2);
         last_art_url   = url;
+        art_buffer_url = url;
         dominant_color = new_color;
         art_ready      = true;
         color_ready    = true;
@@ -1272,6 +1273,7 @@ void albumArtTask(void* param) {
                         if (xSemaphoreTake(art_mutex, pdMS_TO_TICKS(100))) {
                             memcpy(art_buffer, art_cache[i].pixels, ART_PX * ART_PX * 2);
                             last_art_url = url;
+                            art_buffer_url = url;
                             dominant_color = art_cache[i].dominant_color;
                             art_ready = true;
                             color_ready = true;

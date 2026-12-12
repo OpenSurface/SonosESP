@@ -2235,8 +2235,17 @@ static void displayCompletedArt() {
     // under art_mutex, on the paths where the track genuinely has no art - so a
     // track with no artwork cannot be dragged back into showing the previous
     // one.
+    //
+    // last_art_url alone turned out NOT to be that proof (#219): every path that
+    // gives up on a URL (a 404 after five tries, a timeout, a decode failure)
+    // sets last_art_url to it as a "don't ask again" memo, with no pixels behind
+    // it. This republished the previous track's cover or, on the first track
+    // since boot, uninitialised PSRAM - a flat pink square. art_buffer_url is set
+    // only where pixels are copied in, so requiring the two to match is the real
+    // proof. Both Strings are safe to read here: this whole function runs under
+    // art_mutex (taken at the top).
     if (!art_ready && !art_show_placeholder && art_buffer &&
-        last_art_url.length() > 0 &&
+        last_art_url.length() > 0 && art_buffer_url == last_art_url &&
         img_album       && lv_obj_is_hidden(img_album) &&
         art_placeholder && !lv_obj_is_hidden(art_placeholder)) {
         Serial.println("[ART] Holding art for this track but showing the placeholder - republishing");

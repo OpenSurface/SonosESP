@@ -282,7 +282,12 @@ void themeSet(uint8_t idx) {
     // displayCompletedArt() consumes these flags on the next UI tick and rebuilds
     // the image descriptors, so we don't duplicate that logic here.
     if (art_mutex && xSemaphoreTake(art_mutex, pdMS_TO_TICKS(50))) {
-        if (art_buffer)     art_ready     = true;
+        // Same rule as the blur below: the buffer must hold the CURRENT track's
+        // pixels, not merely exist. A track whose art failed (404, timeout) has
+        // last_art_url set with nothing behind it; republishing then showed the
+        // previous cover or, before any art had loaded, uninitialised PSRAM (#219).
+        if (art_buffer && art_buffer_url.length() > 0 && art_buffer_url == last_art_url)
+            art_ready = true;
         // Gate on validity, not on the pointer: blur_bg_buf is allocated once and
         // never freed, so a pointer check would republish the previous track's blur
         // (or uninitialised PSRAM, if no blur has ever been generated).
