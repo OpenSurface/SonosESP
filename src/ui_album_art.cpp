@@ -1053,17 +1053,24 @@ static String prepareAlbumArtURL(const String& rawUrl) {
         fetchUrl.replace("https://", "http://");
     }
 
-    // getaa's u= is a whole track URI with its own query string. The speaker sends
-    // it fully escaped (u=x-sonos-http%3a...mp4%3fsid%3d175%26flags%3d8224%26sn%3d3),
-    // but decodeHTML() in the controller unescapes %3f/%3d/%26 on the way in, so by
-    // here it reads u=...mp4?sid=175&flags=8224&sn=3. Re-escape it.
+    // getaa's u= is a whole track URI with its own query string. The speaker writes
+    // it fully escaped:
+    //   /getaa?s=1&u=x-sonos-http%3acatalog%253atrack...mp4%3fsid%3d175%26flags%3d8224%26sn%3d3
+    // SonosController::decodeHTML() then unescapes exactly five of those on the way
+    // in (%3a %2f %3f %3d %26 -> : / ? = &), leaving the %25xx inner layer alone, so
+    // by here it reads u=x-sonos-http:catalog%253atrack...mp4?sid=175&flags=8224&sn=3.
+    // Put back exactly those five and nothing else: the result is byte-for-byte the
+    // URL the speaker gave us, the same one the Sonos app asks for.
     //
-    // u is ALWAYS the last parameter the speaker writes, so it runs to the end of the
-    // URL. This used to stop at the first '&', which cut "&flags=..&sn=3" off the
-    // track URI and turned them into getaa parameters of their own. sn is the account
-    // serial: without it the speaker can't look the track up, and some services
-    // answer 404 for every single track (#219). Radio and YouTube Music don't care,
-    // which is why it went unnoticed.
+    // Two earlier versions got this wrong (Jan 2026, "Fixed URL encoding" / "v2"):
+    //  - urlEncode() of the whole value also escaped '%', turning %253a into
+    //    %25253a - one layer too many, and the speaker could not find the track;
+    //  - both stopped at the first '&'. That cut "&flags=8224&sn=3" off the track URI
+    //    and made them getaa parameters of their own. sn is the account serial: the
+    //    speaker needs it to ask the service for the cover, and without it some
+    //    services answer 404 for every track (#219). Radio and YouTube Music don't
+    //    need it, which is why this stayed hidden for a year.
+    // u is always the last parameter the speaker writes, so it runs to the end.
     if (fetchUrl.indexOf("/getaa?") != -1) {
         int uPos = fetchUrl.indexOf("?u=");
         if (uPos == -1) uPos = fetchUrl.indexOf("&u=");
@@ -1071,17 +1078,16 @@ static String prepareAlbumArtURL(const String& rawUrl) {
             int uStart = uPos + 3;
             String uValue = fetchUrl.substring(uStart);
             String uEncoded = "";
-            uEncoded.reserve(uValue.length() + 24);
+            uEncoded.reserve(uValue.length() + 32);
             for (int i = 0; i < uValue.length(); i++) {
                 char c = uValue[i];
-                if (c == '?') {
-                    uEncoded += "%3F";
-                } else if (c == '&') {
-                    uEncoded += "%26";
-                } else if (c == '=') {
-                    uEncoded += "%3D";
-                } else {
-                    uEncoded += c;
+                switch (c) {
+                    case ':': uEncoded += "%3a"; break;
+                    case '/': uEncoded += "%2f"; break;
+                    case '?': uEncoded += "%3f"; break;
+                    case '=': uEncoded += "%3d"; break;
+                    case '&': uEncoded += "%26"; break;
+                    default:  uEncoded += c;     break;
                 }
             }
             fetchUrl = fetchUrl.substring(0, uStart) + uEncoded;
