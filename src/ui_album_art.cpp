@@ -1053,26 +1053,38 @@ static String prepareAlbumArtURL(const String& rawUrl) {
         fetchUrl.replace("https://", "http://");
     }
 
-    // Sonos getaa URLs can contain unescaped '?' and '&' in the u= parameter; encode them only
+    // getaa's u= is a whole track URI with its own query string. The speaker sends
+    // it fully escaped (u=x-sonos-http%3a...mp4%3fsid%3d175%26flags%3d8224%26sn%3d3),
+    // but decodeHTML() in the controller unescapes %3f/%3d/%26 on the way in, so by
+    // here it reads u=...mp4?sid=175&flags=8224&sn=3. Re-escape it.
+    //
+    // u is ALWAYS the last parameter the speaker writes, so it runs to the end of the
+    // URL. This used to stop at the first '&', which cut "&flags=..&sn=3" off the
+    // track URI and turned them into getaa parameters of their own. sn is the account
+    // serial: without it the speaker can't look the track up, and some services
+    // answer 404 for every single track (#219). Radio and YouTube Music don't care,
+    // which is why it went unnoticed.
     if (fetchUrl.indexOf("/getaa?") != -1) {
-        int uPos = fetchUrl.indexOf("u=");
+        int uPos = fetchUrl.indexOf("?u=");
+        if (uPos == -1) uPos = fetchUrl.indexOf("&u=");
         if (uPos != -1) {
-            int uStart = uPos + 2;
-            int uEnd = fetchUrl.indexOf("&", uStart);
-            if (uEnd == -1) uEnd = fetchUrl.length();
-            String uValue = fetchUrl.substring(uStart, uEnd);
+            int uStart = uPos + 3;
+            String uValue = fetchUrl.substring(uStart);
             String uEncoded = "";
+            uEncoded.reserve(uValue.length() + 24);
             for (int i = 0; i < uValue.length(); i++) {
                 char c = uValue[i];
                 if (c == '?') {
                     uEncoded += "%3F";
                 } else if (c == '&') {
                     uEncoded += "%26";
+                } else if (c == '=') {
+                    uEncoded += "%3D";
                 } else {
                     uEncoded += c;
                 }
             }
-            fetchUrl = fetchUrl.substring(0, uStart) + uEncoded + fetchUrl.substring(uEnd);
+            fetchUrl = fetchUrl.substring(0, uStart) + uEncoded;
         }
         // Request largest available art from the Sonos proxy (embedded or folder art)
         fetchUrl += "&maxWidth=600&maxHeight=600";
