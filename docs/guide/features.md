@@ -27,7 +27,7 @@ licensed and [on GitHub](https://github.com/OpenSurface/SonosESP).
 Here is the full list, grouped so you can skim. If something you want is not
 here, check [what it does not do](#what-it-does-not-do) at the bottom.
 
-![The SonosESP player on the 4-inch panel, showing album art, the track title and playback controls](/sonosESP.gif)
+![The SonosESP player on the 4-inch panel, showing album art, the track title and playback controls](/sonosESP.webp)
 
 ## Playing music
 

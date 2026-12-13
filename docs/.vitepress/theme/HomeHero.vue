@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { withBase } from 'vitepress'
 
 /* The hero frame shows the GIF at rest and swaps to the live panel on hover.
@@ -25,12 +25,29 @@ function focusOut(e: FocusEvent) {
   if (!to || !frame.contains(to)) live.value = false
 }
 
+/* Phones get the brand, the Install pill and a menu button; the other links live
+   in a drop-down. Six links in a row used to wrap into a ragged three-line pile
+   at 390px and push Features and Guide off the top of the header. */
+const menuOpen = ref(false)
+const head = ref<HTMLElement | null>(null)
+function closeMenu() { menuOpen.value = false }
+function onDocPointer(e: PointerEvent) {
+  if (menuOpen.value && head.value && !head.value.contains(e.target as Node)) closeMenu()
+}
+function onKey(e: KeyboardEvent) { if (e.key === 'Escape') closeMenu() }
+
 const version = ref('')
 onMounted(async () => {
+  document.addEventListener('pointerdown', onDocPointer)
+  document.addEventListener('keydown', onKey)
   try {
     const r = await fetch(withBase('/manifest-4inch.json'))
     version.value = (await r.json()).version ?? ''
   } catch {}
+})
+onUnmounted(() => {
+  document.removeEventListener('pointerdown', onDocPointer)
+  document.removeEventListener('keydown', onKey)
 })
 </script>
 
@@ -39,16 +56,17 @@ onMounted(async () => {
     The design ships its own sticky header rather than reusing VitePress's nav,
     so index.md sets navbar:false. Keeping both would have stacked two bars.
   -->
-  <header class="site-head">
-    <nav class="head-inner">
+  <header ref="head" class="site-head" :class="{ open: menuOpen }">
+    <nav class="head-inner" aria-label="Main">
       <a class="brand" :href="withBase('/')">
         <!-- ESP in the firmware's gold, matching the boot wordmark. -->
         <span>Sonos<span class="gold">ESP</span></span>
       </a>
       <span class="spacer"></span>
-      <div class="head-links">
+      <div id="site-menu" class="head-links" @click="closeMenu">
         <a :href="withBase('/guide/features')">Features</a>
         <a :href="withBase('/guide/hardware')">Guide</a>
+        <a :href="withBase('/guide/faq')">FAQ</a>
         <a :href="withBase('/TROUBLESHOOTING')">Troubleshooting</a>
         <a href="https://github.com/OpenSurface/SonosESP/releases" target="_blank" rel="noopener">
           Releases <span class="ext">&#8599;</span>
@@ -71,8 +89,17 @@ onMounted(async () => {
           </svg>
           GitHub
         </a>
-        <a class="pill" :href="withBase('/guide/install')">Install it</a>
       </div>
+      <a class="pill" :href="withBase('/guide/install')">Install it</a>
+      <button type="button" class="menu-btn" aria-controls="site-menu"
+              :aria-expanded="menuOpen" :aria-label="menuOpen ? 'Close menu' : 'Open menu'"
+              @click="menuOpen = !menuOpen">
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"
+             fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+          <template v-if="menuOpen"><path d="M5 5l10 10M15 5L5 15" /></template>
+          <template v-else><path d="M3 6h14M3 10h14M3 14h14" /></template>
+        </svg>
+      </button>
     </nav>
   </header>
 
@@ -115,18 +142,26 @@ onMounted(async () => {
             <!-- Both layers are always mounted: the panel needs to be measured
                  to scale itself, and swapping on hover would make it size from
                  zero on first reveal. Opacity crossfades between them. -->
-            <img class="layer gif" :class="{ hide: live }"
-                 :src="withBase('/sonosESP.gif')"
-                 alt="SonosESP running on a GUITION ESP32-P4 touchscreen, showing album art and playback controls" />
+            <!-- The same 120-frame tour as an animated WebP is ~1.6 MB against
+                 the GIF's 5 MB, and it is the first thing every visitor
+                 downloads. The GIF stays as the fallback, and for the README. -->
+            <picture class="layer gif" :class="{ hide: live }">
+              <source :srcset="withBase('/sonosESP.webp')" type="image/webp" />
+              <img :src="withBase('/sonosESP.gif')" width="640" height="384"
+                   alt="SonosESP running on a GUITION ESP32-P4 touchscreen, showing album art and playback controls" />
+            </picture>
             <div class="layer panel" :class="{ show: live }" :aria-hidden="!live">
               <PanelDemo :active="live" />
             </div>
-            <span class="tryit" :class="{ hide: live }" aria-hidden="true">Hover to try it</span>
+            <span class="tryit" :class="{ hide: live }" aria-hidden="true">
+              <span class="hov">Hover</span><span class="tap">Tap</span> to try it
+            </span>
           </div>
         </div>
         <p class="cap">
           <template v-if="live">Live — tap the gear, the room pill, the queue icon or LRC</template>
-          <template v-else>GUITION ESP32-P4 · 7&#8243; panel</template>
+          <!-- The tour is captured from the 4" (640x384 is its 800x480 UI, scaled). -->
+          <template v-else>GUITION ESP32-P4 · 4&#8243; panel</template>
         </p>
       </div>
     </div>
@@ -168,11 +203,42 @@ onMounted(async () => {
    inherits the same muted ink as its neighbours rather than shouting. */
 .head-links a.gh { display: inline-flex; align-items: center; gap: 7px; }
 .head-links a.gh svg { display: block; opacity: .85; }
-.head-links a.pill {
-  margin-left: 8px; color: #17120f; background: var(--se-ink);
+.pill {
+  flex: none; font-size: 13.5px; text-decoration: none;
+  color: #17120f; background: var(--se-ink);
   font-weight: 600; padding: 9px 16px; border-radius: 999px;
+  transition: background .16s ease;
 }
-.head-links a.pill:hover { background: #fff; color: #17120f; }
+.pill:hover { background: #fff; color: #17120f; }
+.head-inner .head-links { margin-right: -12px; }
+
+.menu-btn {
+  display: none; flex: none; align-items: center; justify-content: center;
+  width: 40px; height: 40px; margin-right: -8px; border-radius: 10px;
+  border: 0; background: transparent; color: var(--se-ink); cursor: pointer;
+}
+.menu-btn:hover { background: rgba(242, 236, 228, .06); }
+
+/* Phones: brand · Install · menu. The links drop down as a panel under the bar,
+   full width, with targets big enough for a thumb. */
+@media (max-width: 760px) {
+  .head-inner { gap: 10px; }
+  .head-inner .head-links { margin-right: 0; }
+  .menu-btn { display: inline-flex; }
+  .head-links {
+    display: none; position: absolute; left: 0; right: 0; top: 62px;
+    flex-direction: column; align-items: stretch; gap: 2px;
+    padding: 10px clamp(12px, 4vw, 32px) 16px;
+    background: #0c0b0a;
+    border-bottom: 1px solid rgba(242, 236, 228, .08);
+    box-shadow: 0 24px 40px -20px rgba(0, 0, 0, .8);
+  }
+  .site-head.open .head-links { display: flex; }
+  .head-links a { font-size: 16px; padding: 13px 10px; }
+  /* The panel sits on its own near-opaque background; the bar's blur would be
+     doubled underneath it otherwise. */
+  .site-head.open { background: #0c0b0a; }
+}
 
 /* ---- hero ---- */
 .hero {
@@ -249,7 +315,10 @@ h1 {
 .layer {
   position: absolute; inset: 0; transition: opacity .28s ease;
 }
-.gif { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gif, .gif img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Touch screens have no hover, and the frame goes live on a tap. */
+.tap { display: none; }
+@media (hover: none) { .hov { display: none; } .tap { display: inline; } }
 .gif.hide { opacity: 0; }
 .panel { opacity: 0; pointer-events: none; }
 .panel.show { opacity: 1; pointer-events: auto; }
@@ -272,7 +341,7 @@ h1 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .btn, .head-links a, .layer, .frame, .tryit { transition: none; }
+  .btn, .head-links a, .pill, .layer, .frame, .tryit { transition: none; }
   .primary:hover { transform: none; }
 }
 </style>

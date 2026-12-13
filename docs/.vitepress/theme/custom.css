@@ -153,6 +153,13 @@ html:has(.home-page) { scroll-behavior: smooth; }
 
 /* Tables - the design has no spec for these, so they follow the card grammar. */
 .vp-doc table { display: table; width: 100%; border-collapse: collapse; margin: 22px 0; }
+/* display:table above undoes VitePress's own display:block + overflow-x:auto, so
+   on a phone a wide table (the install offsets, the 7" build list) widened the
+   whole page and it slid sideways. Below tablet width the table scrolls inside
+   its own box instead. */
+@media (max-width: 768px) {
+  .vp-doc table { display: block; width: auto; max-width: 100%; overflow-x: auto; }
+}
 .vp-doc tr { background: transparent; border-top: 1px solid rgba(242, 236, 228, .07); }
 .vp-doc th {
   font-family: var(--vp-font-family-mono); font-size: 10.5px; font-weight: 700;

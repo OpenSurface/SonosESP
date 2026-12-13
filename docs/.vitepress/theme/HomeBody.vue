@@ -15,6 +15,26 @@ const cards = [
     d: 'Switch zones with live indicators for what is playing where. Create and break speaker groups from the panel.' },
   { n: '05', t: 'Clock, weather, themes',
     d: 'Five clock faces, weather from Open-Meteo, three player themes, and auto-dimming when you walk away.' },
+  // Wide again, so it closes the grid as a full row under the three above.
+  { n: '06', wide: true, t: 'The small things',
+    d: 'A sleep timer that uses the speaker’s own, so one set from the Sonos app shows up too. Battery levels for a Move or Roam. Night hours that dim the screen or turn it off. Updates over Wi-Fi that go back to the previous version by themselves if a new one crashes.' },
+]
+
+// The four questions people ask before they buy a panel. Answers are short on
+// purpose and each one links to the full answer in the FAQ.
+const questions = [
+  { q: 'Do I need a Sonos account or a login?',
+    a: 'No. The panel talks straight to your speakers on your home network. Nothing to sign into, no cloud service in between.',
+    link: '/guide/faq#do-i-need-a-sonos-account-or-to-log-in-on-the-panel' },
+  { q: 'Can it play Spotify, Apple Music and the rest?',
+    a: 'Yes, through your Sonos Favorites and playlists. Save things in the Sonos app and they play from the panel. Searching a service’s whole catalogue is the one thing it can’t do.',
+    link: '/guide/faq#can-i-play-my-streaming-services' },
+  { q: '4-inch or 7-inch?',
+    a: 'The 4-inch for a bedside table, a desk or a shelf; the 7-inch if you want to read it from across the kitchen. Both run the same firmware with the same features.',
+    link: '/guide/faq#should-i-get-the-4-inch-or-the-7-inch' },
+  { q: 'Do I need to install anything on my computer?',
+    a: 'No. Plug the panel in with a USB-C data cable, open the install page in Chrome, Edge or Opera on a computer, and click install. Later updates arrive over Wi-Fi.',
+    link: '/guide/faq#what-do-i-need-to-install-it' },
 ]
 
 // The toggle swaps the spec row. Values match docs/guide/hardware.md.
@@ -181,6 +201,26 @@ const showcaseUrl =
     </div>
   </section>
 
+  <!-- ---- questions ---- -->
+  <section id="questions" class="sec bordered">
+    <div class="wrap">
+      <div class="com-head">
+        <div>
+          <p class="eyebrow muted">Before you buy a panel</p>
+          <h2 class="h2">Questions people ask</h2>
+        </div>
+        <a class="ulink" :href="withBase('/guide/faq')">All questions &#8594;</a>
+      </div>
+      <div class="qa-grid">
+        <a v-for="item in questions" :key="item.q" class="qa" :href="withBase(item.link)">
+          <h3>{{ item.q }}</h3>
+          <p>{{ item.a }}</p>
+          <span class="more">Full answer &#8594;</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
   <!-- ---- support ---- -->
   <section class="sec">
     <div class="wrap">
@@ -210,14 +250,23 @@ const showcaseUrl =
         <span class="fname">Sonos<span class="gold">ESP</span></span>
         <span class="mono lic">MIT licensed</span>
       </div>
-      <div class="foot-links">
+      <nav class="foot-links" aria-label="Footer">
         <a :href="withBase('/guide/install')">Install</a>
         <a :href="withBase('/guide/features')">Features</a>
+        <a :href="withBase('/guide/hardware')">Hardware</a>
+        <a :href="withBase('/guide/faq')">FAQ</a>
         <a :href="withBase('/TROUBLESHOOTING')">Troubleshooting</a>
+        <a href="https://github.com/OpenSurface/SonosESP/blob/main/PRIVACY.md" target="_blank" rel="noopener">Privacy</a>
         <a href="https://github.com/OpenSurface/SonosESP" target="_blank" rel="noopener">GitHub</a>
         <a href="https://ko-fi.com/pizzapasta" target="_blank" rel="noopener">Ko-fi</a>
-      </div>
+      </nav>
     </div>
+    <!-- index.md sets footer:false, so the VitePress footer that carries this
+         line on every other page never renders here, on the page most people see. -->
+    <p class="wrap disclaimer">
+      SonosESP is an independent project, not affiliated with or endorsed by Sonos, Inc.
+      Sonos is a trademark of Sonos, Inc.
+    </p>
   </footer>
 </template>
 
@@ -390,6 +439,35 @@ const showcaseUrl =
 .cg { margin-top: 5px; font-size: 13px; color: rgba(242, 236, 228, .55); }
 .cw { margin-top: 3px; font-family: var(--se-mono); font-size: 11.5px; color: rgba(242, 236, 228, .62); }
 
+/* ---- questions ---- */
+/* Four cards: 4 across, 2x2, or a stack. auto-fit would leave a lone card on a
+   second row at tablet widths. */
+.qa-grid {
+  display: grid; grid-template-columns: 1fr;
+  gap: 14px; margin-top: clamp(28px, 3.5vw, 44px);
+}
+@media (min-width: 640px)  { .qa-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1100px) { .qa-grid { grid-template-columns: repeat(4, 1fr); } }
+.qa {
+  display: flex; flex-direction: column; padding: clamp(22px, 2.6vw, 30px);
+  border: 1px solid rgba(242, 236, 228, .1); border-radius: 18px;
+  background: rgba(242, 236, 228, .028); text-decoration: none; color: inherit;
+  transition: border-color .16s ease, background .16s ease;
+}
+.qa:hover { border-color: rgba(242, 236, 228, .2); background: rgba(242, 236, 228, .045); }
+.qa h3 {
+  margin: 0; font-size: 1.08rem; line-height: 1.35; font-weight: 600;
+  letter-spacing: -.015em; color: var(--se-ink); border: 0; padding: 0;
+}
+.qa p {
+  margin: 10px 0 0; flex: 1; font-size: .94rem; line-height: 1.6;
+  color: rgba(242, 236, 228, .62); text-wrap: pretty;
+}
+.qa .more {
+  margin-top: 16px; font-size: 13.5px; font-weight: 500; color: var(--se-accent-text);
+}
+.qa:hover .more { color: var(--se-accent-hover); }
+
 /* ---- support ---- */
 .support {
   padding: clamp(28px, 4vw, 48px); border-radius: 20px;
@@ -422,9 +500,14 @@ const showcaseUrl =
 .foot-links { display: flex; flex-wrap: wrap; gap: 20px; }
 .foot-links a { color: rgba(242, 236, 228, .55); text-decoration: none; transition: color .16s ease; }
 .foot-links a:hover { color: var(--se-ink); }
+.foot-links { gap: 10px 20px; }
+.disclaimer {
+  /* .55, not lighter: at 12px it still has to clear 4.5:1 on the dark ground. */
+  margin-top: 22px; font-size: 12px; line-height: 1.6; color: rgba(242, 236, 228, .55);
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .card, .btn, .seg button, .com-grid img, .foot-links a { transition: none; }
+  .card, .qa, .btn, .seg button, .com-grid img, .foot-links a { transition: none; }
   .btn:hover, .com-grid a:hover img { transform: none; }
 }
 </style>
