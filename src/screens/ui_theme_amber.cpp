@@ -471,7 +471,7 @@ void buildAmberPlayer() {
 
     // The canvas shows a 40px thumbnail of the next track here. There is no
     // second decoded bitmap to point it at — the art task decodes only the
-    // current track — so it stays parked, as it is on Ambient and Immersive.
+    // current track — so it stays parked, as it is on Immersive.
     img_next_album = lv_image_create(ap_shelf_next);
     lv_obj_set_size(img_next_album, SMIN(40), SMIN(40));
     park(img_next_album);
@@ -523,7 +523,7 @@ void buildAmberPlayer() {
         // the previous line's descenders were clipped by the shelf's top edge —
         // which is the row of half-characters showing above the current lyric.
         // It is also the least useful of the three: it has already been sung.
-        // Ambient hides it for the same reason.
+        // (The removed Ambient theme hid it for the same reason.)
         //
         // The current line is PURE WHITE rather than AMB_TEXT (#F5F1EA). Against
         // #0E0D0C at 20px this is the one string on the panel worth the extra

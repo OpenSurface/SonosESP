@@ -10,7 +10,7 @@
  * ev_queue() and ev_devices() are shared by every theme. Each now asks
  * amberShowQueue() / amberShowRooms() first: those return false unless the
  * Amber player is the built theme, in which case the handlers fall through to
- * the original lv_screen_load(). Classic, Ambient and Immersive are untouched.
+ * the original lv_screen_load(). SonosESP (Classic) and Immersive are untouched.
  *
  * ── Why the overlays live on their own layer ───────────────────────────────
  * They are children of scr_main but are created AFTER panel_art/panel_right, so

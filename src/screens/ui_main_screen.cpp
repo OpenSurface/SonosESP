@@ -27,8 +27,8 @@ void createMainScreen() {
 
 // Header buttons were bare icons on a transparent hit box: nothing showed where
 // the button ended, so they read as decoration rather than controls. This is the
-// same treatment the Immersive and Ambient headers use — a soft dark disc with a
-// faint ring — lifted here so all three themes present their header the same way.
+// same treatment the Immersive header uses — a soft dark disc with a faint
+// ring — lifted here so every theme presents its header the same way.
 static void headerCircle(lv_obj_t* b) {
     lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(b, lv_color_hex(0x000000), 0);
@@ -74,17 +74,17 @@ void classicApplyRadioArtist(bool radio) {
     lv_obj_set_height(lbl_artist, SY(44));   // 2 x 22px lines of Montserrat 16
 }
 
-// ==================== CLASSIC LAYOUT — used by Classic + Ambient ============
-// Ambient shares this layout and differs only in backdrop treatment, which is
-// applied by themeApplyBackdrop() from the art colour animation.
+// ==================== CLASSIC LAYOUT — the SonosESP theme ==================
+// (Ambient also used this layout until it was removed in v2.0.0; themeMigrate()
+//  moves anyone still on it.)
 void buildClassicPlayer() {
     scr_main = lv_obj_create(NULL);
     lv_obj_set_style_bg_color(scr_main, COL_SCREEN, 0);  // dark fallback before first art loads
     lv_obj_set_scrollable(scr_main, false);
 
     // Blurred art background — fullscreen, must be first child (lowest z-order).
-    // Ambient keeps this hidden (themeUsesBlurBg() gates the upload) so the tinted
-    // screen colour shows through the transparent panels instead.
+    // themeUsesBlurBg() gates the upload, so a theme without a blurred backdrop
+    // keeps it hidden.
     img_blur_bg = lv_image_create(scr_main);
     lv_obj_set_size(img_blur_bg, SX(800), SY(480));
     lv_obj_set_pos(img_blur_bg, 0, 0);
