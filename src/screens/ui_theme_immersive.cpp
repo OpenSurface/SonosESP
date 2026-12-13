@@ -589,7 +589,7 @@ void buildImmersivePlayer() {
     lv_obj_set_size(btn_play, SMIN(64), SMIN(64));
     lv_obj_set_pos(btn_play, SX(520), SY(IM_BAR_MID(64)));
     lv_obj_set_ext_click_area(btn_play, 6);
-    lv_obj_set_style_bg_color(btn_play, g_ambient_bright, 0);
+    lv_obj_set_style_bg_color(btn_play, COL_ACCENT, 0);
     lv_obj_set_style_radius(btn_play, SMIN(32), 0);
     lv_obj_set_style_shadow_width(btn_play, 0, 0);
     pressScale(btn_play);

@@ -139,7 +139,6 @@ bool amberShowQueue(void);
 bool amberShowRooms(void);
 void amberHideOverlay(void);
 void amberRefreshQueue(void);   // no-op unless the queue drawer is open
-bool amberOverlayOpen(void);
 
 // Sleep timer sheet (issue #173), opened from the strip under play/pause.
 bool amberShowSleep(void);

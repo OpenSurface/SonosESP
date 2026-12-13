@@ -23,7 +23,6 @@
 // Firmware version
 #define FIRMWARE_VERSION "2.4.1"
 #define GITHUB_REPO "OpenSurface/SonosESP"
-#define GITHUB_API_URL "https://api.github.com/repos/" GITHUB_REPO "/releases/latest"
 
 // Album art configuration
 //
@@ -161,7 +160,7 @@ extern lv_obj_t *btn_play, *btn_prev, *btn_next, *btn_mute, *btn_shuffle, *btn_r
 extern lv_obj_t *slider_progress, *slider_vol;
 extern lv_obj_t *panel_right, *panel_art;
 extern lv_obj_t *img_next_album, *lbl_next_title, *lbl_next_artist, *lbl_next_header;
-extern lv_obj_t *lbl_wifi_icon, *lbl_device_name;
+extern lv_obj_t *lbl_device_name;
 
 // Lists and status labels
 extern lv_obj_t *list_devices, *list_queue, *lbl_status, *lbl_queue_status;
@@ -186,7 +185,6 @@ extern volatile bool art_show_placeholder;
 extern SemaphoreHandle_t art_mutex;
 extern volatile uint32_t dominant_color;   // art task writes, UI reads — aligned 32-bit, atomic on RISC-V
 extern volatile bool color_ready;
-extern int art_offset_x, art_offset_y;
 
 // Blur background — blurred art scaled to full screen (replaces ambient color animation)
 extern lv_img_dsc_t blur_bg_dsc;
@@ -198,9 +196,6 @@ extern lv_obj_t*    lbl_linein_icon;
 extern lv_obj_t*    lbl_linein_subtitle;
 extern lv_obj_t*    lbl_tv_icon;
 extern lv_obj_t*    lbl_tv_subtitle;
-extern lv_color_t   g_ambient_bright;  // Current 3× brightened dominant color for playback buttons
-extern bool is_sonos_radio_art;
-extern bool pending_is_station_logo;
 
 // SDIO crash defence — network timing globals
 extern SemaphoreHandle_t network_mutex;
@@ -237,7 +232,6 @@ extern volatile bool ui_force_refresh;
 
 // WiFi state
 extern String selectedSSID;
-extern int kb_mode;
 extern String wifiNetworks[20];
 extern int wifiNetworkCount;
 
@@ -308,17 +302,13 @@ void ev_mute(lv_event_t *e);
 void ev_devices(lv_event_t *e);
 void ev_queue(lv_event_t *e);
 void ev_settings(lv_event_t *e);
-void ev_display_settings(lv_event_t *e);
 void ev_back_main(lv_event_t *e);
-void ev_back_settings(lv_event_t *e);
-void ev_groups(lv_event_t *e);
 void ev_discover(lv_event_t *e);
 void ev_queue_item(lv_event_t *e);
 void ev_wifi_scan(lv_event_t *e);
 void ev_wifi_connect(lv_event_t *e);
 void ev_check_update(lv_event_t *e);
 void ev_install_update(lv_event_t *e);
-void ev_ota_settings(lv_event_t *e);
 
 // ============================================================================
 // Function Declarations - Utilities
@@ -350,11 +340,10 @@ void otaBackgroundCheckTick();
 void checkAutoDim();
 void requestAlbumArt(const String &url);
 bool isAlbumArtPending();   // H-4: thread-safe `pending_art_url != last_art_url` (takes art_mutex)
-void clearAlbumArtCache();  // Invalidate LRU cache on track change
+void clearAlbumArtCache();  // Empty the cover cache (playback stopped); NOT on track change (#157)
 void updateUI();
 void processUpdates();
 void triggerPendingOTA();  // Called from setup() if NVS_KEY_OTA_PENDING was saved before reboot — runs OTA at boot before background tasks start (full DMA headroom)
-String urlEncode(const char *url);
 // (cleanupBrowseData removed — browse rows now free their ItemData via LV_EVENT_DELETE)
 lv_obj_t *createSettingsSidebar(lv_obj_t *screen, int activeIdx);
 

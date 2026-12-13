@@ -165,7 +165,6 @@
 #define ART_TASK_STACK_SIZE     20000   // Album art task stack — PNG decode stacks TLS + software
                                         // decoder on same task; 12KB hit stack=0 on HTTPS PNG (BBC R4)
 #define ART_TASK_PRIORITY       0       // Album art task priority
-#define ART_DOWNLOAD_TIMEOUT_MS 8000    // Download timeout
 
 // Ceiling on how long art_download_in_progress may be held before the polling
 // task breaks it (issue #158).
@@ -310,9 +309,6 @@
 // Smaller than 16KB saves 8KB of DMA, giving OTA TLS handshake more room (~106KB peak).
 #define MAIN_APP_TASK_STACK     8192    // mainAppTask stack — internal SRAM (flash/NVS safe)
 #define MAIN_APP_TASK_PRIORITY  1       // Same priority as loopTask; Sonos (2/3) preempts as before
-
-// Timeouts
-#define SONOS_SOAP_TIMEOUT_MS   2000    // SOAP request timeout
 
 // AddURIToQueue on a music-service container is the one SOAP call that does real
 // work before answering: the speaker resolves every track with the service and

@@ -244,16 +244,6 @@ void ev_back_main(lv_event_t* e) {
     lv_screen_load(scr_main);
 }
 
-void ev_back_settings(lv_event_t* e) {
-    lv_screen_load(scr_settings);
-}
-
-void ev_groups(lv_event_t* e) {
-    sonos.updateGroupInfo();
-    refreshGroupsList();
-    lv_screen_load(scr_groups);
-}
-
 // ============================================================================
 // Speaker Discovery Event Handler
 // ============================================================================
@@ -2586,7 +2576,6 @@ static void updateAlbumArtRequest(SonosDevice* d) {
         artForgetWhatWeHave();
     } else if (hasArt && artChanged) {
         String artURL = "";
-        bool usingStationLogo = false;  // Track if we're using station logo (PNG allowed)
 
         // Determine which art to use
         if (s_albumArtURL.length() > 0) {
@@ -2604,7 +2593,6 @@ static void updateAlbumArtRequest(SonosDevice* d) {
             // If no song art but have station logo, use the logo
             if (!hasSongArt && hasStationLogo) {
                 artURL = s_stationURL;
-                usingStationLogo = true;
                 Serial.println("[ART] Radio: Using station logo (no song art)");
             }
             // If song art is just a generic Sonos radio icon, prefer the actual station logo
@@ -2615,14 +2603,10 @@ static void updateAlbumArtRequest(SonosDevice* d) {
                     artURL.indexOf("x-sonosapi-radio") > 0 ||
                     artURL.indexOf("x-sonosapi-hls") > 0) {
                     artURL = s_stationURL;
-                    usingStationLogo = true;
                     Serial.println("[ART] Radio: Using station logo (replacing generic icon)");
                 }
             }
         }
-
-        // Set the flag for album art task to know if PNG is allowed
-        pending_is_station_logo = usingStationLogo;
 
         if (artURL.length() > 0) {
             // Note: Using ESP32-P4 hardware JPEG decoder - can handle full 640x640 Spotify images!

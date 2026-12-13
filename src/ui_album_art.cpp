@@ -995,7 +995,6 @@ static String prepareAlbumArtURL(const String& rawUrl) {
     String fetchUrl = decodeHTMLEntities(rawUrl);
 
     // Sonos Radio fix: extract high-quality art from embedded mark parameter
-    is_sonos_radio_art = false;  // Reset flag
     int markIndex = fetchUrl.indexOf("mark=http");
     if (markIndex == -1) {
         markIndex = fetchUrl.indexOf("mark=https");
@@ -1007,7 +1006,6 @@ static String prepareAlbumArtURL(const String& rawUrl) {
         if (markEnd == -1) markEnd = fetchUrl.length();
 
         fetchUrl = fetchUrl.substring(markStart, markEnd);
-        is_sonos_radio_art = true;
         Serial.printf("[ART] Extracted: %s\n", fetchUrl.c_str());
     }
 
@@ -1222,10 +1220,8 @@ void albumArtTask(void* param) {
         }
 
         url[0] = '\0';  // Clear URL
-        bool isStationLogo = false;  // Track if this is a station logo (PNG allowed)
         if (xSemaphoreTake(art_mutex, pdMS_TO_TICKS(10))) {
             if (pending_art_url.length() > 0 && pending_art_url != last_art_url) {
-                isStationLogo = pending_is_station_logo;  // Capture flag while holding mutex
                 String fetchUrl = prepareAlbumArtURL(pending_art_url);
 
                 if (fetchUrl != last_art_url) {
@@ -2169,26 +2165,6 @@ void clearAlbumArtCache() {
     art_cache[0].valid = false;
     art_cache[1].valid = false;
     Serial.println("[ART] LRU cache cleared");
-}
-
-// URL encode helper for proxying HTTPS URLs through Sonos
-// Optimized: Uses fixed buffer to avoid String reallocation fragmentation
-String urlEncode(const char* url) {
-    static char encoded[1024];  // Static buffer, URLs rarely exceed 512 chars
-    int out_idx = 0;
-
-    for (int i = 0; url[i] && out_idx < sizeof(encoded) - 4; i++) {
-        char c = url[i];
-        if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~' || c == ':' || c == '/') {
-            encoded[out_idx++] = c;
-        } else {
-            // Encode as %XX (3 chars + null terminator)
-            int written = snprintf(&encoded[out_idx], 4, "%%%02X", (unsigned char)c);
-            if (written > 0) out_idx += written;
-        }
-    }
-    encoded[out_idx] = '\0';
-    return String(encoded);
 }
 
 // H-4: thread-safe replacement for the cross-task `pending_art_url != last_art_url`

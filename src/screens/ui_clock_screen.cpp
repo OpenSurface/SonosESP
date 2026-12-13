@@ -1496,8 +1496,8 @@ void exitClockScreen() {
     lyrics_shutdown_requested = false;  // Was set on clock entry; must clear on exit
     // Under art_mutex. Normally the art task has already exited by the time we get
     // here, but CLOCK_ENTERING gives up after CLOCK_ENTER_TIMEOUT_MS (3s) and
-    // enters anyway, while a download can hold the task for ART_DOWNLOAD_TIMEOUT_MS
-    // (8s) plus cooldowns. In that overlap the art task can be executing
+    // enters anyway, while a download can hold the task for its HTTP timeout
+    // (10s off the LAN, http.setTimeout in ui_album_art.cpp) plus cooldowns. In that overlap the art task can be executing
     // `last_art_url = url;` under the lock at the same moment as this assignment --
     // two String writes to one buffer, so a double free. Every other writer of
     // last_art_url takes this mutex; this one was the exception.

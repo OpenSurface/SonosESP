@@ -573,12 +573,9 @@ void setup() {
         bootScreenCheck(BOOT_CHECK_WIFI, wifi_val, wifi_ok);
     }
 
-    // Add global touch callback for screen wake
-    lv_display_add_event_cb(lv_display_get_default(), [](lv_event_t* e) {
-        if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
-            resetScreenTimeout();
-        }
-    }, LV_EVENT_PRESSED, NULL);
+    // (A display LV_EVENT_PRESSED callback for screen wake used to live here. LVGL 9
+    //  never sends PRESSED to a display, so it could not fire; touch wake is
+    //  touch_take_wake_request() in mainAppTask's loop, below.)
 
     bootScreenProgress(20);  // Callbacks ready
 

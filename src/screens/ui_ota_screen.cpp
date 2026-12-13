@@ -173,13 +173,13 @@ void createOTAScreen() {
     }
 
     // Load saved channel preference (default to Stable=0)
-    ota_channel = wifiPrefs.getInt("ota_channel", 0);
+    ota_channel = wifiPrefs.getInt(NVS_KEY_OTA_CHANNEL, 0);
     lv_dropdown_set_selected(dd_ota_channel, ota_channel);
 
     // Channel change callback
     lv_obj_add_event_cb(dd_ota_channel, [](lv_event_t* e) {
         ota_channel = lv_dropdown_get_selected(dd_ota_channel);
-        wifiPrefs.putInt("ota_channel", ota_channel);
+        wifiPrefs.putInt(NVS_KEY_OTA_CHANNEL, ota_channel);
         Serial.printf("[OTA] Channel changed to: %s\n", ota_channel == 0 ? "Stable" : "Nightly");
     }, LV_EVENT_VALUE_CHANGED, NULL);
 

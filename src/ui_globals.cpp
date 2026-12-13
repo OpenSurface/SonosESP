@@ -114,7 +114,6 @@ lv_obj_t *img_next_album = nullptr;
 lv_obj_t *lbl_next_title = nullptr;
 lv_obj_t *lbl_next_artist = nullptr;
 lv_obj_t *lbl_next_header = nullptr;
-lv_obj_t *lbl_wifi_icon = nullptr;
 lv_obj_t *lbl_device_name = nullptr;
 
 // ============================================================================
@@ -167,10 +166,6 @@ volatile bool art_show_placeholder = false;  // Signal UI to show placeholder (a
 SemaphoreHandle_t art_mutex = nullptr;
 volatile uint32_t dominant_color = 0x1a1a1a;
 volatile bool color_ready = false;
-int art_offset_x = 0;
-int art_offset_y = 0;
-bool is_sonos_radio_art = false;
-bool pending_is_station_logo = false;
 
 // Blur background
 lv_img_dsc_t blur_bg_dsc;
@@ -192,9 +187,6 @@ lv_obj_t*    lbl_linein_subtitle = nullptr;  // "LIVE AUDIO" label below icon
 lv_obj_t*    lbl_tv_icon         = nullptr;  // 80px television icon, accent colour, pulsing
 lv_obj_t*    lbl_tv_subtitle     = nullptr;  // "TV AUDIO" label below icon
 
-// Current ambient bright color (3× brightened dominant color) — shared between
-// color_anim_cb (writer) and updateUI (reader, for shuffle/repeat inactive state)
-lv_color_t g_ambient_bright = lv_color_hex(0xD4A84B);  // COL_ACCENT as default until first art
 
 // ============================================================================
 // Network Tasks — FreeRTOS Handles and Shutdown Signals
@@ -247,7 +239,6 @@ bool dragging_prog = false;
 // WiFi State
 // ============================================================================
 String selectedSSID = "";
-int kb_mode = 0;
 String wifiNetworks[20];
 int wifiNetworkCount = 0;
 

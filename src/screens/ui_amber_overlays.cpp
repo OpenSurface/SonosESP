@@ -719,10 +719,6 @@ void amberHideOverlay(void) {
     if (ov_sleep) lv_obj_set_hidden(ov_sleep, true);
 }
 
-bool amberOverlayOpen(void) {
-    return ov_scrim && !lv_obj_is_hidden(ov_scrim);
-}
-
 bool amberSleepStopTime(char* out, size_t n, int secs_left) {
     time_t now = time(nullptr);
     // Before NTP has synced, time() is 1970 plus uptime - not a clock to read.
