@@ -543,10 +543,6 @@ int SonosController::discoverDevices() {
         lv_refr_now(NULL);
     }
 
-    if (deviceCount > 0) {
-        prefs.putString("device_ip", devices[0].ip.toString());
-    }
-
     Serial.printf("[SONOS] Discovery complete: %d visible zone(s)\n", deviceCount);
     return deviceCount;
 }
@@ -773,14 +769,6 @@ bool SonosController::getRoomName(SonosDevice* dev) {
     Serial.printf("[SONOS]   Line-in: %s\n", hasLineIn ? "yes" : "no");
     if (rincon.length() > 0) Serial.printf("[SONOS]   RINCON ID: %s\n", rincon.c_str());
     return parsed;
-}
-
-String SonosController::getCachedDeviceIP() {
-    return prefs.getString("device_ip", "");
-}
-
-void SonosController::cacheDeviceIP(String ip) {
-    prefs.putString("device_ip", ip);
 }
 
 void SonosController::cacheSelectedDevice() {

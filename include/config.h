@@ -521,7 +521,6 @@
 // not what existing users wake up to.
 #define DEFAULT_THEME           2               // Amber
 #define NVS_KEY_OTA_CHANNEL     "ota_channel"
-#define NVS_KEY_CACHED_DEVICE   "cached_dev"
 #define NVS_KEY_LYRICS          "lyrics"
 #define NVS_KEY_SHELF_CLOCK     "shelf_clock"    // Amber: clock in the player shelf (#199)
 #define NVS_KEY_ANALYTICS       "stats_on"     // anonymous install counter
