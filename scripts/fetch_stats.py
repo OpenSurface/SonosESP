@@ -105,6 +105,53 @@ def api(path, params=None):
         time.sleep(RETRY_WAIT_S)
 
 
+def _vtuple(v):
+    return tuple(int(x) for x in v.split("."))
+
+
+def released_versions():
+    """Every x.y.z this repo has published, or None if GitHub can't be asked.
+
+    The counter takes a ping from anything that sends one, and forks that kept
+    our analytics report their own numbering: on 2026-12-12 the homepage listed
+    v2.10.11, v2.10.8, v2.10.4, v2.8.5 and v2.5.1 as "firmware in the wild"
+    when the newest SonosESP release was 2.4.1.
+    """
+    tags = set()
+    try:
+        for page in range(1, 6):
+            req = urllib.request.Request(
+                "https://api.github.com/repos/OpenSurface/SonosESP/releases"
+                f"?per_page=100&page={page}",
+                headers={"User-Agent": "SonosESP-stats/1.0",
+                         "Accept": "application/vnd.github+json"},
+            )
+            with urllib.request.urlopen(req, timeout=20) as r:
+                rows = json.loads(r.read().decode())
+            for row in rows:
+                m = re.match(r"^v?([0-9]+\.[0-9]+\.[0-9]+)$", row.get("tag_name", ""))
+                if m:
+                    tags.add(m.group(1))
+            if len(rows) < 100:
+                break
+    except Exception as e:  # noqa: BLE001 - the ceiling rule below still applies
+        print(f"  GitHub releases unavailable ({e}); using the version ceiling only.",
+              file=sys.stderr)
+        return None
+    return tags or None
+
+
+def version_ceiling():
+    """The newest release, from version.json in the checkout. No panel can be
+    running a SonosESP version newer than this, so anything above it is not ours."""
+    try:
+        v = json.loads((OUT.parent.parent.parent / "version.json").read_text())["version"]
+        return _vtuple(re.match(r"^[0-9]+\.[0-9]+\.[0-9]+", v).group(0))
+    except Exception as e:  # noqa: BLE001
+        print(f"  version.json unreadable ({e}); not filtering by version.", file=sys.stderr)
+        return None
+
+
 def main():
     if not KEY:
         print("GC_KEY not set", file=sys.stderr)
@@ -166,7 +213,12 @@ def main():
         return 1
 
     # Version and panel size live in the path: /boot/<version>/<4|7>in
+    # Only versions SonosESP actually released count, in the boot total too:
+    # a fork's boots are not SonosESP startups.
+    known = released_versions()
+    ceiling = version_ceiling()
     versions = {}
+    dropped = {}
     total_hits = 0
     for row in hits.get("hits", []):
         path = row.get("path", "")
@@ -174,8 +226,14 @@ def main():
         m = re.match(r"^/boot/v?([0-9]+\.[0-9]+\.[0-9]+)/(4|7)in/?$", path)
         if not m:
             continue
+        v = m.group(1)
+        if (known is not None and v not in known) or (ceiling and _vtuple(v) > ceiling):
+            dropped[v] = dropped.get(v, 0) + count
+            continue
         total_hits += count
-        versions[m.group(1)] = versions.get(m.group(1), 0) + count
+        versions[v] = versions.get(v, 0) + count
+    if dropped:
+        print(f"  not SonosESP releases, left out: {dropped}", file=sys.stderr)
 
     if total_hits == 0:
         print("No /boot/* hits in the window — refusing to publish a zero.",
