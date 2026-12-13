@@ -1035,13 +1035,12 @@ bool SonosController::playPlaylist(const char* playlistID, const char* title) {
             Serial.println("[PLAYLIST] Already in queue transport mode — skipping pre-switch");
         } else {
             static char switchArgs[256];
-            static char switchURI[128];
-            snprintf(switchURI, sizeof(switchURI), "x-rincon-queue:%s#0", dev->rinconID.c_str());
+            String switchURI = transportQueueURI();
             snprintf(switchArgs, sizeof(switchArgs),
                 "<InstanceID>0</InstanceID>"
                 "<CurrentURI>%s</CurrentURI>"
                 "<CurrentURIMetaData></CurrentURIMetaData>",
-                switchURI);
+                switchURI.c_str());
             // 3-attempt retry with increasing delays. Sonos may need up to 2 attempts
             // to release the radio transport before accepting the queue switch.
             // Delays: 200ms, 350ms, 500ms — covers slow/overloaded speakers.
@@ -1141,14 +1140,13 @@ bool SonosController::playPlaylist(const char* playlistID, const char* title) {
     if (enqueued) {
         vTaskDelay(pdMS_TO_TICKS(200));
 
-        static char queueURI[128];
         static char setArgs[256];
-        snprintf(queueURI, sizeof(queueURI), "x-rincon-queue:%s#0", dev->rinconID.c_str());
+        String queueURI = transportQueueURI();   // the coordinator's queue, which the adds above filled
         snprintf(setArgs, sizeof(setArgs),
             "<InstanceID>0</InstanceID>"
             "<CurrentURI>%s</CurrentURI>"
             "<CurrentURIMetaData></CurrentURIMetaData>",
-            queueURI);
+            queueURI.c_str());
 
         // 3-retry loop: SetAVTransportURI can return HTTP 500 when Sonos is still
         // processing the AddURIToQueue expansion internally (radio → queue transition).
@@ -1230,8 +1228,8 @@ bool SonosController::playContainer(const char* containerURI, const char* metada
         }
         bool alreadyQueue = uriNow.indexOf("rincon-queue") >= 0;
         if (!alreadyQueue) {
-            String pre = "<InstanceID>0</InstanceID><CurrentURI>x-rincon-queue:"
-                       + dev->rinconID + "#0</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>";
+            String pre = "<InstanceID>0</InstanceID><CurrentURI>" + transportQueueURI()
+                       + "</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>";
             static const int preDelays[] = {200, 350, 500};
             for (int a = 0; a < 3; a++) {
                 String r = sendSOAP(transportTarget(), "AVTransport", "SetAVTransportURI", pre.c_str());
@@ -1305,8 +1303,8 @@ bool SonosController::playContainer(const char* containerURI, const char* metada
     }
 
     vTaskDelay(pdMS_TO_TICKS(200));
-    String queueArgs = String("<InstanceID>0</InstanceID><CurrentURI>x-rincon-queue:")
-                     + dev->rinconID + "#0</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>";
+    String queueArgs = String("<InstanceID>0</InstanceID><CurrentURI>") + transportQueueURI()
+                     + "</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>";
     String setResp;
     for (int attempt = 0; attempt < 3; attempt++) {
         setResp = sendSOAP(transportTarget(), "AVTransport", "SetAVTransportURI", queueArgs.c_str());
@@ -1795,7 +1793,9 @@ bool SonosController::updateQueue(int startIndex) {
         "<SortCriteria></SortCriteria>";
 
     size_t dma_pre_q = heap_caps_get_free_size(MALLOC_CAP_DMA);
-    String resp = sendSOAP("ContentDirectory", "Browse", queueArgs.c_str());
+    // Q:0 of the coordinator: a grouped member's own Q:0 is not what the group
+    // plays (same target as getQueueLength()/the count Browse above).
+    String resp = sendSOAP(transportTarget(), "ContentDirectory", "Browse", queueArgs.c_str());
     size_t dma_post_q = heap_caps_get_free_size(MALLOC_CAP_DMA);
 
     // Stamp IMMEDIATELY after sendSOAP returns, before any XML parsing.
@@ -2954,6 +2954,23 @@ SonosDevice* SonosController::transportTarget() {
     // Same cached-topology read the volume path uses; no refresh here, because
     // this is called from the polling task on every cycle.
     return isInMultiSpeakerGroup(dev) ? groupCoordinatorFor(dev) : dev;
+}
+
+String SonosController::transportQueueURI() {
+    SonosDevice* tgt = transportTarget();
+    if (!tgt) return String();
+    // rinconID is written by discovery under deviceMutex (sonos_discovery.cpp),
+    // so read it under the same lock. On timeout fall back to the unlocked read:
+    // rinconID only changes when a speaker is first parsed, and an empty queue
+    // URI would make every caller fail outright.
+    String rincon;
+    if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+        rincon = tgt->rinconID;
+        xSemaphoreGive(deviceMutex);
+    } else {
+        rincon = tgt->rinconID;
+    }
+    return String("x-rincon-queue:") + rincon + "#0";
 }
 
 SonosDevice* SonosController::groupCoordinatorFor(SonosDevice* dev) {

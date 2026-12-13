@@ -385,6 +385,12 @@ public:
     // using the explicit-target sendSOAP() overload instead.
     SonosDevice* transportTarget();
 
+    // "x-rincon-queue:<RINCON>#0" for the queue the group actually plays: the
+    // transportTarget()'s, never a member's own. The clear/add SOAP calls already
+    // go to the coordinator, so pointing it at a member's queue played whatever
+    // stale list that member held. Empty when there is no device.
+    String transportQueueURI();
+
     // True when dev participates in a multi-speaker group (as coordinator or member),
     // i.e. when GroupRenderingControl should be used instead of RenderingControl.
     bool isInMultiSpeakerGroup(SonosDevice* dev);
