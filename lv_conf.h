@@ -108,6 +108,9 @@
 #define LV_USE_CHART 0
 #define LV_USE_CALENDAR 0
 #define LV_USE_KEYBOARD 1
+/* 9.x widgets whose default is ON; we use neither. */
+#define LV_USE_IMAGEBUTTON 0
+#define LV_USE_ARCLABEL 0
 #define LV_USE_LED 0
 
 /**********************
