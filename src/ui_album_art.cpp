@@ -1162,18 +1162,37 @@ void albumArtTask(void* param) {
     if (!art_jpgbuf)
         Serial.println("[ART] art_jpgbuf PSRAM alloc failed — downloads will be disabled");
 
-    // Initialize ESP32-P4 Hardware JPEG Decoder
-    jpeg_decode_engine_cfg_t hw_jpeg_cfg = {
-        .intr_priority = 0,
-        .timeout_ms = 1000,  // 1 second timeout
-    };
-    esp_err_t ret = jpeg_new_decoder_engine(&hw_jpeg_cfg, &hw_jpeg_decoder);
-    if (ret != ESP_OK) {
-        Serial.printf("[ART] Failed to init hardware JPEG decoder: %d\n", ret);
-        hw_jpeg_decoder = nullptr;
-    } else {
-        Serial.println("[ART] Hardware JPEG decoder initialized!");
+    // Initialize ESP32-P4 Hardware JPEG Decoder - ONCE, like the buffers above.
+    //
+    // This task is deleted and recreated on every screensaver exit and after an
+    // OTA attempt, and this used to create a new engine every time. Nothing ever
+    // called jpeg_del_decoder_engine(), so each restart orphaned the previous
+    // engine: its DMA link lists (MALLOC_CAP_DMA | INTERNAL), its ~3KB header
+    // buffer, its queue and an extra handler on the codec's shared ISR. A few KB
+    // of the internal/DMA pool lost per screensaver cycle, back only on reboot -
+    // the same pool the SDIO defence gates every download on. The engine belongs
+    // to no task, so the one created at boot serves every later art task. A
+    // failed first init is retried on the next start.
+    if (!hw_jpeg_decoder) {
+        jpeg_decode_engine_cfg_t hw_jpeg_cfg = {
+            .intr_priority = 0,
+            .timeout_ms = 1000,  // 1 second timeout
+        };
+        esp_err_t ret = jpeg_new_decoder_engine(&hw_jpeg_cfg, &hw_jpeg_decoder);
+        if (ret != ESP_OK) {
+            Serial.printf("[ART] Failed to init hardware JPEG decoder: %d\n", ret);
+            hw_jpeg_decoder = nullptr;
+        } else {
+            Serial.println("[ART] Hardware JPEG decoder initialized!");
+        }
     }
+    // One line per task start, so a leak shows up as a falling number across
+    // screensaver cycles instead of needing a debug build.
+    static uint16_t art_task_starts = 0;
+    Serial.printf("[ART] Task start #%u: internal free=%u, DMA free=%u\n",
+                  (unsigned)++art_task_starts,
+                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_DMA));
 
     static char url[512];
     static char last_failed_url[512] = "";  // Track failed URLs to prevent infinite retry
