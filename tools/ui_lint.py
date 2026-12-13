@@ -250,8 +250,6 @@ UNBOUNDED_DOT_BASELINE = {
     ('ui_settings_screens.cpp', 'lbl_title'),
     ('ui_settings_screens.cpp', 'lbl_trail'),
     ('ui_settings_screens.cpp', 'name'),
-    ('ui_sidebar.cpp', 'meta'),
-    ('ui_sidebar.cpp', 'title'),
     ('ui_theme_immersive.cpp', 'lbl_next_artist'),
     ('ui_theme_immersive.cpp', 'lbl_next_title'),
     ('ui_wifi_screen.cpp', 'lbl_pw_ssid'),
