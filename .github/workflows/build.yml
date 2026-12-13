@@ -11,18 +11,75 @@ on:
 # (avoids a duplicate build + asset race against the release workflow).
 permissions:
   contents: read
+  pull-requests: read   # the changes job lists a PR's files
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # Does this change touch anything that goes into the firmware?
+  #
+  # A website or docs change built all four variants for nothing (~3.5 min and
+  # four runners each time). This is NOT a `paths:` filter on the trigger: a
+  # filtered workflow never reports at all, so a required check would sit at
+  # "Expected - waiting" forever on a docs-only PR. Instead the workflow always
+  # runs, the build is skipped, and "Build OK" below still reports.
+  #
+  # It is an allowlist of what can NOT affect the firmware. Anything not on it -
+  # including any file added later that nobody thought about - builds. When
+  # unsure (API error, first push of a branch) it builds.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      firmware: ${{ steps.diff.outputs.firmware }}
+    steps:
+      - name: List changed files
+        id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          files=""
+          if [ "$EVENT" = "pull_request" ]; then
+            files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename') || files=""
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            files=$(gh api "repos/$REPO/compare/$BEFORE...$SHA" --jq '.files[].filename') || files=""
+          fi
+
+          firmware=false
+          if [ -z "$files" ]; then
+            echo "Could not list the changed files - building to be safe."
+            firmware=true
+          else
+            while IFS= read -r f; do
+              case "$f" in
+                docs/*|web-installer/*|*.md|LICENSE*|.gitignore|package.json|package-lock.json|\
+                .github/ISSUE_TEMPLATE/*|.github/PULL_REQUEST_TEMPLATE.md|.github/dependabot.yml|\
+                .github/workflows/deploy-pages.yml|.github/workflows/stale.yml|\
+                .github/workflows/deps-check.yml|.github/workflows/code-quality.yml)
+                  echo "  skip   $f" ;;
+                *)
+                  echo "  build  $f"
+                  firmware=true ;;
+              esac
+            done <<< "$files"
+          fi
+          echo "firmware=$firmware" >> "$GITHUB_OUTPUT"
+          echo "Firmware build needed: $firmware"
+
   build:
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
     # Build every screen variant so a break in either is caught in CI.
-    # 4" is the shipping product; 7" is code-complete but not yet hardware-validated.
     strategy:
       fail-fast: false
       matrix:
@@ -48,43 +105,10 @@ jobs:
         submodules: recursive
         fetch-depth: 1
 
-    - name: Read version from version.json
-      id: get_version
-      run: |
-        VERSION=$(jq -r '.version' version.json)
-        echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
-        echo "Current version: $VERSION"
-
-    - name: Set up Python
-      uses: actions/setup-python@v7
+    - name: Set up PlatformIO
+      uses: ./.github/actions/setup-pio
       with:
-        python-version: '3.11'
-        cache: 'pip'
-
-    - name: Cache PlatformIO
-      uses: actions/cache@v6
-      with:
-        path: |
-          ~/.platformio
-        key: ${{ runner.os }}-pio-v3-${{ hashFiles('**/platformio.ini') }}
-        restore-keys: |
-          ${{ runner.os }}-pio-v3-
-
-    - name: Set up ccache
-      # ubuntu-26.04: the action apt-installs ccache from a stale package index and
-      # failed one matrix job with exit 100. ccache only speeds the build up, and
-      # scripts/use_ccache.py skips it when the binary is missing, so it must never
-      # be the step that fails a build or a release.
-      continue-on-error: true
-      uses: hendrikmuhs/ccache-action@v1
-      with:
-        update-package-index: true
-        key: ${{ runner.os }}-ccache-${{ matrix.env }}-${{ hashFiles('**/platformio.ini') }}
-
-    - name: Install PlatformIO
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
+        ccache-key: ${{ runner.os }}-ccache-${{ matrix.env }}-${{ hashFiles('**/platformio.ini') }}
 
     - name: Build firmware (${{ matrix.screen }})
       env:
@@ -107,13 +131,6 @@ jobs:
         cp "$OUT/bootloader.bin"  "dist/bootloader-${{ matrix.screen }}.bin"
         cp "$OUT/partitions.bin"  "dist/partitions-${{ matrix.screen }}.bin"
         cp "$OUT/firmware.bin"    "dist/firmware-${{ matrix.screen }}.bin"
-        # Legacy unsuffixed names — kept ~1 month for the deployed <=v1.8.4 4" fleet
-        # whose OTA matches the "firmware.bin" substring. Remove after transition.
-        if [ "${{ matrix.screen }}" = "4inch" ]; then
-          cp "$OUT/bootloader.bin" dist/bootloader.bin
-          cp "$OUT/partitions.bin" dist/partitions.bin
-          cp "$OUT/firmware.bin"   dist/firmware.bin
-        fi
         ls -l dist/
 
     - name: Upload firmware artifacts (${{ matrix.screen }})
@@ -122,3 +139,27 @@ jobs:
         name: firmware-${{ matrix.screen }}
         path: dist/
         retention-days: 30
+
+  # The one check to require on main. It passes when every variant built, or
+  # when the change could not affect the firmware and the build was skipped;
+  # it fails on anything else. Requiring the four matrix legs directly would
+  # block every docs-only PR, because skipped legs never report.
+  build-ok:
+    name: Build OK
+    needs: [changes, build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Summarise
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          echo "changes: $CHANGES   build: $BUILD"
+          [ "$CHANGES" = "success" ] || { echo "::error::Change detection $CHANGES"; exit 1; }
+          case "$BUILD" in
+            success) echo "All variants built." ;;
+            skipped) echo "No firmware change - build skipped." ;;
+            *)       echo "::error::Firmware build $BUILD"; exit 1 ;;
+          esac

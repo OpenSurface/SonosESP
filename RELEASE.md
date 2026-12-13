@@ -553,10 +553,10 @@ SonosESP/
 ├── include/
 │   └── ui_common.h                       # Firmware version constant
 └── .github/workflows/
-    ├── auto-release.yml                  # Stable release (auto) — builds all four variants, attaches all assets
-    ├── nightly-release.yml               # Nightly release (manual) — all four variants
-    ├── build.yml                         # CI verification (push/PR) — matrix builds all four
-    └── deploy-pages.yml                  # Web installer deployment — builds all four, publishes every binary
+    ├── auto-release.yml                  # Stable release (auto) — builds all four in parallel, attaches all assets, then deploys the installer
+    ├── nightly-release.yml               # Nightly release (manual) — all four variants, in parallel
+    ├── build.yml                         # CI verification (push/PR) — matrix builds all four; skipped for docs-only changes; "Build OK" is the required check
+    └── deploy-pages.yml                  # Site + web installer — serves the LATEST RELEASE's binaries (no build); daily stats refresh
 ```
 
 ---

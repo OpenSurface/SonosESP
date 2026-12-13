@@ -8,22 +8,32 @@ on:
       - main
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false  # Don't cancel release in progress
 
+# Three stages. The four variants used to build one after another in a single
+# job (~7 min); they now build in parallel (~4 min), and nothing is published
+# until all four have built and passed the ISR check.
+#
+#   prepare  version guard, nightly/exists checks - decides whether to build
+#   build    one leg per variant, uploads its bootloader/partitions/firmware
+#   publish  assembles the assets and zips, creates the release, then asks
+#            deploy-pages to put the new binaries on the web installer
 jobs:
-  auto-release:
+  prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.get_version.outputs.VERSION }}
+      build: ${{ steps.decide.outputs.BUILD }}
 
     steps:
     - name: Checkout code
       uses: actions/checkout@v7
       with:
-        submodules: recursive
         fetch-depth: 1
 
     - name: Read version from version.json
@@ -35,16 +45,16 @@ jobs:
 
     # Version consistency, BEFORE anything is published.
     #
-    # deploy-pages.yml has had this check for a long time ("Guard 2"), but that
-    # workflow fires off the same version.json push, in parallel with this one.
-    # So the guard failed the SITE deploy after the mismatched GitHub release had
-    # already gone out - to the artefact the fleet actually installs. Backwards.
+    # deploy-pages.yml used to run this check too, but it fired off the same
+    # version.json push, in parallel with this one - so it failed the SITE
+    # deploy after the mismatched GitHub release had already gone out, to the
+    # artefact the fleet actually installs. Backwards. It is checked here.
     #
     # The failure it prevents: bump_version.py writes version.json, the manifests
     # and FIRMWARE_VERSION together, but a commit that stages only some of those
     # paths ships firmware reporting the PREVIOUS version. The OTA check then sees
     # latest != current forever: it offers an update, installs the same build, and
-    # still reports the old number. Cheap to run twice; ruinous to skip here.
+    # still reports the old number. Cheap to run; ruinous to skip.
     - name: Guard — version.json, manifests and FIRMWARE_VERSION must agree
       run: |
         python - <<'PY'
@@ -68,139 +78,139 @@ jobs:
         print("Versions agree.")
         PY
 
-    - name: Check if nightly version
-      id: check_nightly
-      run: |
-        VERSION="${{ steps.get_version.outputs.VERSION }}"
-        if echo "$VERSION" | grep -q "nightly"; then
-          echo "IS_NIGHTLY=true" >> $GITHUB_OUTPUT
-          echo "⚠️ Nightly version detected ($VERSION)"
-          echo "Stable auto-release workflow will not run for nightly versions"
-          echo "Use the nightly-release.yml workflow for nightly builds"
-        else
-          echo "IS_NIGHTLY=false" >> $GITHUB_OUTPUT
-          echo "✓ Stable version detected - proceeding with release"
-        fi
-
-    - name: Check if release already exists
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
-      id: check_release
-      run: |
-        if gh release view "v${{ steps.get_version.outputs.VERSION }}" > /dev/null 2>&1; then
-          echo "EXISTS=true" >> $GITHUB_OUTPUT
-          echo "Release v${{ steps.get_version.outputs.VERSION }} already exists"
-        else
-          echo "EXISTS=false" >> $GITHUB_OUTPUT
-          echo "Release v${{ steps.get_version.outputs.VERSION }} does not exist"
-        fi
+    - name: Decide whether to release
+      id: decide
       env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-    - name: Set up Python
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true' && steps.check_release.outputs.EXISTS == 'false'
-      uses: actions/setup-python@v7
-      with:
-        python-version: '3.11'
-        cache: 'pip'
-
-    - name: Cache PlatformIO
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true' && steps.check_release.outputs.EXISTS == 'false'
-      uses: actions/cache@v6
-      with:
-        path: |
-          ~/.platformio
-        key: ${{ runner.os }}-pio-v3-${{ hashFiles('**/platformio.ini') }}
-        restore-keys: |
-          ${{ runner.os }}-pio-v3-
-
-    - name: Set up ccache
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true' && steps.check_release.outputs.EXISTS == 'false'
-      # ubuntu-26.04: the action apt-installs ccache from a stale package index and
-      # failed one matrix job with exit 100. ccache only speeds the build up, and
-      # scripts/use_ccache.py skips it when the binary is missing, so it must never
-      # be the step that fails a build or a release.
-      continue-on-error: true
-      uses: hendrikmuhs/ccache-action@v1
-      with:
-        update-package-index: true
-        key: ${{ runner.os }}-ccache-${{ hashFiles('**/platformio.ini') }}
-
-    - name: Install PlatformIO
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true' && steps.check_release.outputs.EXISTS == 'false'
+        GH_TOKEN: ${{ github.token }}
+        VERSION: ${{ steps.get_version.outputs.VERSION }}
       run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
+        if echo "$VERSION" | grep -q "nightly"; then
+          echo "Nightly version ($VERSION) - the stable release workflow does not publish it."
+          echo "Use nightly-release.yml for nightly builds."
+          echo "BUILD=false" >> $GITHUB_OUTPUT
+        elif gh release view "v$VERSION" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+          echo "Release v$VERSION already exists - nothing to do."
+          echo "BUILD=false" >> $GITHUB_OUTPUT
+        else
+          echo "Release v$VERSION does not exist - building."
+          echo "BUILD=true" >> $GITHUB_OUTPUT
+        fi
 
-    - name: Clean build directory
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true' && steps.check_release.outputs.EXISTS == 'false'
-      run: |
-        rm -rf .pio
-        echo "Build directory cleaned"
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      # A release needs all four. If one breaks, stop the others rather than
+      # spend runners on a release that will not be published.
+      fail-fast: true
+      matrix:
+        env: [ esp32_4inch, esp32_4inch_r3, esp32_7inch, esp32_7inch_r3 ]
 
-    - name: Build firmware (every screen and silicon variant)
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true' && steps.check_release.outputs.EXISTS == 'false'
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v7
+      with:
+        submodules: recursive
+        fetch-depth: 1
+
+    - name: Set up PlatformIO
+      uses: ./.github/actions/setup-pio
+      with:
+        # Same key as build.yml's leg for this env, so it starts from the cache
+        # main's last CI build left behind.
+        ccache-key: ${{ runner.os }}-ccache-${{ matrix.env }}-${{ hashFiles('**/platformio.ini') }}
+
+    - name: Build firmware (${{ matrix.env }})
       env:
         USE_CCACHE: "1"
-      run: pio run -e esp32_4inch -e esp32_4inch_r3 -e esp32_7inch -e esp32_7inch_r3
+      run: pio run -e ${{ matrix.env }}
 
-    - name: Check scan-out ISR placement (every variant)
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true' && steps.check_release.outputs.EXISTS == 'false'
+    - name: Check scan-out ISR placement (${{ matrix.env }})
       # Same gate as build.yml, on the binaries that actually ship. A flash
       # function or string on the display's cache-safe interrupt path builds
       # cleanly and crashes only when an underrun meets a flash write, so it has
       # to stop the job here, before anything is uploaded.
-      run: |
-        for env in esp32_4inch esp32_4inch_r3 esp32_7inch esp32_7inch_r3; do
-          python tools/check_isr_placement.py -e "$env" || exit 1
-        done
+      run: python tools/check_isr_placement.py -e ${{ matrix.env }}
 
-    - name: Assemble release assets (per-screen)
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true' && steps.check_release.outputs.EXISTS == 'false'
+    - name: Stage this variant's binaries
       run: |
-        VER="${{ steps.get_version.outputs.VERSION }}"
-        ROOT="$PWD"
-        mkdir -p dist
-        # boot_app0.bin (0xe000) resets otadata. The install guide has always
-        # told manual flashers to take it from the release, and no release ever
-        # carried it - nor did the zips, so a zip flashed over a panel that had
-        # taken an OTA kept booting the old OTA slot. Same file deploy-pages.yml
-        # serves to the web installer.
+        OUT=".pio/build/${{ matrix.env }}"
+        mkdir -p stage
+        cp "$OUT/bootloader.bin" "$OUT/partitions.bin" "$OUT/firmware.bin" stage/
+        # boot_app0.bin (0xe000) resets otadata. It lives in the framework
+        # package, which only the build legs have installed, so it travels
+        # with the binaries to the publish job.
         BOOT_APP0="$(find ~/.platformio/packages -name boot_app0.bin -print -quit)"
         [ -n "$BOOT_APP0" ] || { echo "::error::boot_app0.bin not found under ~/.platformio/packages"; exit 1; }
-        cp "$BOOT_APP0" dist/boot_app0.bin
-        # bootloader + partitions are board-level (identical across SCREEN_SIZE) -> share one copy
-        cp .pio/build/esp32_4inch/bootloader.bin dist/bootloader.bin
-        cp .pio/build/esp32_4inch/partitions.bin dist/partitions.bin
-        for s in 4inch 7inch; do
-          OUT=".pio/build/esp32_${s}"
-          cp "$OUT/firmware.bin" "dist/firmware-${s}.bin"
-          cp "$BOOT_APP0" "$OUT/boot_app0.bin"
-          (cd "$OUT" && zip -r "$ROOT/dist/sonos-controller-firmware-${s}-v${VER}.zip" bootloader.bin partitions.bin boot_app0.bin firmware.bin)
-        done
+        cp "$BOOT_APP0" stage/boot_app0.bin
+        ls -l stage/
 
-        # ESP32-P4 rev 3.x (#203), both screens. NOT in the loop above, because
-        # that loop leans on the shared pre-rev3 bootloader.bin, and rev3's
-        # bootloader is a DIFFERENT binary (the framework's prebuilt one for
-        # chip_variant esp32p4, not esp32p4_es). Pairing the pre-rev3 bootloader with a rev3
-        # app is an untested combination. The two rev3 builds share one
-        # bootloader-r3.bin, as the two pre-rev3 builds share bootloader.bin.
-        cp .pio/build/esp32_4inch_r3/bootloader.bin dist/bootloader-r3.bin
-        for s in 4inch 7inch; do
-          OUT=".pio/build/esp32_${s}_r3"
-          cp "$OUT/firmware.bin" "dist/firmware-${s}-r3.bin"
-          cp "$BOOT_APP0" "$OUT/boot_app0.bin"
-          (cd "$OUT" && zip -r "$ROOT/dist/sonos-controller-firmware-${s}-r3-v${VER}.zip" bootloader.bin partitions.bin boot_app0.bin firmware.bin)
-        done
+    - name: Upload this variant's binaries
+      uses: actions/upload-artifact@v7
+      with:
+        name: release-${{ matrix.env }}
+        path: stage/
+        retention-days: 3
+        if-no-files-found: error
 
-        # The shared assets above are only correct while these really are
+  publish:
+    needs: [ prepare, build ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # create the release
+      actions: write    # dispatch deploy-pages
+    env:
+      VER: ${{ needs.prepare.outputs.version }}
+
+    steps:
+    - name: Download every variant
+      uses: actions/download-artifact@v7
+      with:
+        pattern: release-*
+        path: builds   # -> builds/release-esp32_4inch/ and so on
+
+    - name: Assemble release assets (per-screen)
+      run: |
+        ROOT="$PWD"
+        B="builds/release-esp32"
+        mkdir -p dist
+
+        # The shared assets below are only correct while these really are
         # identical. That was checked once by hand; it is now checked on every
         # release, so a board-level change cannot ship one panel the other
         # panel's bootloader or partition table.
         same() { cmp -s "$1" "$2" || { echo "::error::$1 and $2 differ - a shared release asset would be wrong for one of them"; exit 1; }; }
-        same .pio/build/esp32_4inch/bootloader.bin    .pio/build/esp32_7inch/bootloader.bin
-        same .pio/build/esp32_4inch_r3/bootloader.bin .pio/build/esp32_7inch_r3/bootloader.bin
-        for e in esp32_7inch esp32_4inch_r3 esp32_7inch_r3; do
-          same .pio/build/esp32_4inch/partitions.bin ".pio/build/$e/partitions.bin"
+        same "${B}_4inch/bootloader.bin"    "${B}_7inch/bootloader.bin"
+        same "${B}_4inch_r3/bootloader.bin" "${B}_7inch_r3/bootloader.bin"
+        for e in 7inch 4inch_r3 7inch_r3; do
+          same "${B}_4inch/partitions.bin" "${B}_${e}/partitions.bin"
+          same "${B}_4inch/boot_app0.bin"  "${B}_${e}/boot_app0.bin"
+        done
+
+        # boot_app0.bin (0xe000) resets otadata. The install guide has always
+        # told manual flashers to take it from the release, and no release ever
+        # carried it - nor did the zips, so a zip flashed over a panel that had
+        # taken an OTA kept booting the old OTA slot. deploy-pages.yml serves
+        # this same file to the web installer.
+        cp "${B}_4inch/boot_app0.bin"  dist/boot_app0.bin
+        # bootloader + partitions are board-level (identical across SCREEN_SIZE) -> one copy
+        cp "${B}_4inch/bootloader.bin" dist/bootloader.bin
+        cp "${B}_4inch/partitions.bin" dist/partitions.bin
+
+        # ESP32-P4 rev 3.x (#203): both screens share bootloader-r3.bin. rev3's
+        # bootloader is a DIFFERENT binary (the framework's prebuilt one for
+        # chip_variant esp32p4, not esp32p4_es); pairing the pre-rev3 bootloader
+        # with a rev3 app is an untested combination.
+        cp "${B}_4inch_r3/bootloader.bin" dist/bootloader-r3.bin
+
+        for e in 4inch 7inch 4inch_r3 7inch_r3; do
+          v="${e/_/-}"
+          cp "${B}_${e}/firmware.bin" "dist/firmware-${v}.bin"
+          # Each zip carries its own variant's bootloader, so r3 gets the r3 one.
+          (cd "${B}_${e}" && zip -r "$ROOT/dist/sonos-controller-firmware-${v}-v${VER}.zip" bootloader.bin partitions.bin boot_app0.bin firmware.bin)
         done
         ls -l dist/
 
@@ -209,31 +219,20 @@ jobs:
         # The merged images were built with `esptool merge-bin` at
         #   0x0 bootloader / 0x8000 partitions / 0x10000 firmware
         # which is wrong twice over. The P4 ROM reads the bootloader at 0x2000, not
-        # 0x0, and boot_app0.bin at 0xe000 was omitted entirely — the same omission
-        # fixed for the web installer in "fix(installer): write boot_app0.bin so a
-        # reflash actually takes effect", and which deploy-pages.yml now has an
-        # explicit CI guard against. The merged assets bypassed that guard.
-        #
-        # Nothing consumed them: the web installer flashes the multi-part manifest
-        # (bootloader/partitions/boot_app0/firmware-Ninch), and every merged asset
-        # had 0 downloads on every release. Removing them also takes esptool out of
-        # the release path entirely.
-        #
-        # The legacy unsuffixed firmware.bin existed for the <=v1.8.4 fleet, whose
-        # OTA matched on the "firmware.bin" substring. It also shows 0 downloads on
-        # every release checked (v1.13.0 through v1.15.0) while the per-screen
-        # assets in those same releases show real traffic, so that fleet is gone.
+        # 0x0, and boot_app0.bin at 0xe000 was omitted entirely. Nothing consumed
+        # them: the web installer flashes the multi-part manifest, and every
+        # merged asset had 0 downloads on every release. The legacy unsuffixed
+        # firmware.bin (for the <=v1.8.4 fleet) also showed 0 downloads.
         #
         # If a single-file flash image is ever wanted again, do NOT reintroduce
         # esptool: PlatformIO already emits .pio/build/<env>/firmware.factory.bin
         # with the correct 0x2000/0x8000/0xe000/0x10000 layout on every build.
 
     - name: Create GitHub Release
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true' && steps.check_release.outputs.EXISTS == 'false'
       uses: softprops/action-gh-release@v3
       with:
-        tag_name: v${{ steps.get_version.outputs.VERSION }}
-        name: v${{ steps.get_version.outputs.VERSION }}
+        tag_name: v${{ env.VER }}
+        name: v${{ env.VER }}
         files: |
           dist/firmware-4inch.bin
           dist/firmware-4inch-r3.bin
@@ -243,12 +242,20 @@ jobs:
           dist/bootloader-r3.bin
           dist/partitions.bin
           dist/boot_app0.bin
-          dist/sonos-controller-firmware-4inch-v${{ steps.get_version.outputs.VERSION }}.zip
-          dist/sonos-controller-firmware-4inch-r3-v${{ steps.get_version.outputs.VERSION }}.zip
-          dist/sonos-controller-firmware-7inch-v${{ steps.get_version.outputs.VERSION }}.zip
-          dist/sonos-controller-firmware-7inch-r3-v${{ steps.get_version.outputs.VERSION }}.zip
+          dist/sonos-controller-firmware-4inch-v${{ env.VER }}.zip
+          dist/sonos-controller-firmware-4inch-r3-v${{ env.VER }}.zip
+          dist/sonos-controller-firmware-7inch-v${{ env.VER }}.zip
+          dist/sonos-controller-firmware-7inch-r3-v${{ env.VER }}.zip
         draft: false
         prerelease: false
         generate_release_notes: true
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    # The web installer serves the latest release's binaries (deploy-pages
+    # downloads them). A release made with GITHUB_TOKEN does not trigger other
+    # workflows - GitHub's recursion guard - so ask for the deploy explicitly.
+    - name: Put the new release on the web installer
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: gh workflow run deploy-pages.yml --ref main -R "$GITHUB_REPOSITORY"

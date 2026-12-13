@@ -9,16 +9,61 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: nightly-release
   cancel-in-progress: false  # Don't cancel release in progress
 
+# Same shape as auto-release.yml: check, build the four variants in parallel
+# (was one after another, ~7.5 min), then publish once all four are good.
 jobs:
-  nightly-release:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.decide.outputs.BUILD }}
+
+    steps:
+    - name: Validate version tag format
+      env:
+        TAG: ${{ inputs.version_tag }}
+      run: |
+        if ! echo "$TAG" | grep -qiE '^[0-9]+\.[0-9]+\.[0-9]+-nightly\.[a-f0-9]{7}$'; then
+          echo "Error: Version tag must match format: X.Y.Z-nightly.COMMITHASH"
+          echo "Example: 1.2.0-nightly.abc1234 or 1.2.0-nightly.ABC1234"
+          echo "Provided: $TAG"
+          exit 1
+        fi
+        echo "Version tag validated: $TAG"
+
+    - name: Check if release already exists
+      id: decide
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ inputs.version_tag }}
+      run: |
+        if gh release view "v$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+          echo "Release v$TAG already exists - nothing to do."
+          echo "BUILD=false" >> $GITHUB_OUTPUT
+        else
+          echo "Release v$TAG does not exist - building."
+          echo "BUILD=true" >> $GITHUB_OUTPUT
+        fi
+
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: true
+      # Every variant, not just default_envs (the pre-rev3 4"). OTA picks its
+      # asset by name on the Nightly channel exactly as on Stable, so a nightly
+      # that only carried firmware.bin offered nothing to a rev3 or 7" panel:
+      # "No firmware asset for this build" on every check.
+      matrix:
+        env: [ esp32_4inch, esp32_4inch_r3, esp32_7inch, esp32_7inch_r3 ]
 
     steps:
     - name: Checkout code
@@ -27,81 +72,20 @@ jobs:
         submodules: recursive
         fetch-depth: 1
 
-    - name: Validate version tag format
-      run: |
-        if ! echo "${{ inputs.version_tag }}" | grep -qiE '^[0-9]+\.[0-9]+\.[0-9]+-nightly\.[a-f0-9]{7}$'; then
-          echo "Error: Version tag must match format: X.Y.Z-nightly.COMMITHASH"
-          echo "Example: 1.2.0-nightly.abc1234 or 1.2.0-nightly.ABC1234"
-          echo "Provided: ${{ inputs.version_tag }}"
-          exit 1
-        fi
-        echo "Version tag validated: ${{ inputs.version_tag }}"
-
-    - name: Check if release already exists
-      id: check_release
-      run: |
-        if gh release view "v${{ inputs.version_tag }}" > /dev/null 2>&1; then
-          echo "EXISTS=true" >> $GITHUB_OUTPUT
-          echo "Release v${{ inputs.version_tag }} already exists"
-        else
-          echo "EXISTS=false" >> $GITHUB_OUTPUT
-          echo "Release v${{ inputs.version_tag }} does not exist"
-        fi
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-    - name: Set up Python
-      if: steps.check_release.outputs.EXISTS == 'false'
-      uses: actions/setup-python@v7
+    - name: Set up PlatformIO
+      uses: ./.github/actions/setup-pio
       with:
-        python-version: '3.11'
-        cache: 'pip'
-
-    - name: Cache PlatformIO
-      if: steps.check_release.outputs.EXISTS == 'false'
-      uses: actions/cache@v6
-      with:
-        path: |
-          ~/.platformio
-        key: ${{ runner.os }}-pio-v3-${{ hashFiles('**/platformio.ini') }}
-        restore-keys: |
-          ${{ runner.os }}-pio-v3-
-
-    - name: Set up ccache
-      if: steps.check_release.outputs.EXISTS == 'false'
-      # ubuntu-26.04: the action apt-installs ccache from a stale package index and
-      # failed one matrix job with exit 100. ccache only speeds the build up, and
-      # scripts/use_ccache.py skips it when the binary is missing, so it must never
-      # be the step that fails a build or a release.
-      continue-on-error: true
-      uses: hendrikmuhs/ccache-action@v1
-      with:
-        update-package-index: true
-        key: ${{ runner.os }}-ccache-${{ hashFiles('**/platformio.ini') }}
-
-    - name: Install PlatformIO
-      if: steps.check_release.outputs.EXISTS == 'false'
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-
-    - name: Clean build directory
-      if: steps.check_release.outputs.EXISTS == 'false'
-      run: |
-        rm -rf .pio
-        echo "Build directory cleaned"
+        ccache-key: ${{ runner.os }}-ccache-${{ matrix.env }}-${{ hashFiles('**/platformio.ini') }}
 
     # The Nightly channel offers an update whenever the release tag differs
     # from the running FIRMWARE_VERSION (src/ui_handlers.cpp: any difference is
     # a new build). scripts/create_nightly.py happily makes a tag from a STABLE
     # version.json, and the build then reported that stable version: v2.3.2-
     # nightly.5a1626c shipped firmware that said 2.3.1, so a panel installed it,
-    # rebooted still on "2.3.1" and was offered it again on every check. Now
-    # every variant can find its asset, that loop would reach all of them, so the
+    # rebooted still on "2.3.1" and was offered it again on every check. So the
     # tag is stamped in here: the binary always reports exactly what it was
     # published as, whichever way the nightly was started.
     - name: Stamp the nightly tag into FIRMWARE_VERSION
-      if: steps.check_release.outputs.EXISTS == 'false'
       env:
         TAG: ${{ inputs.version_tag }}
       run: |
@@ -113,71 +97,88 @@ jobs:
         fi
         echo "FIRMWARE_VERSION=$got"
 
-    - name: Build firmware
-      if: steps.check_release.outputs.EXISTS == 'false'
+    - name: Build firmware (${{ matrix.env }})
       env:
         USE_CCACHE: "1"
-      # Every variant, not just default_envs (the pre-rev3 4"). OTA picks its
-      # asset by name on the Nightly channel exactly as on Stable, so a nightly
-      # that only carried firmware.bin offered nothing to a rev3 or 7" panel:
-      # "No firmware asset for this build" on every check.
-      run: pio run -e esp32_4inch -e esp32_4inch_r3 -e esp32_7inch -e esp32_7inch_r3
+      run: pio run -e ${{ matrix.env }}
 
-    - name: Check scan-out ISR placement (every variant)
-      if: steps.check_release.outputs.EXISTS == 'false'
+    - name: Check scan-out ISR placement (${{ matrix.env }})
       # Same gate as build.yml, on the binaries that actually ship. A flash
       # function or string on the display's cache-safe interrupt path builds
       # cleanly and crashes only when an underrun meets a flash write, so it has
       # to stop the job here, before anything is uploaded.
+      run: python tools/check_isr_placement.py -e ${{ matrix.env }}
+
+    - name: Stage this variant's binaries
       run: |
-        for env in esp32_4inch esp32_4inch_r3 esp32_7inch esp32_7inch_r3; do
-          python tools/check_isr_placement.py -e "$env" || exit 1
-        done
+        OUT=".pio/build/${{ matrix.env }}"
+        mkdir -p stage
+        cp "$OUT/bootloader.bin" "$OUT/partitions.bin" "$OUT/firmware.bin" stage/
+        BOOT_APP0="$(find ~/.platformio/packages -name boot_app0.bin -print -quit)"
+        [ -n "$BOOT_APP0" ] || { echo "::error::boot_app0.bin not found under ~/.platformio/packages"; exit 1; }
+        cp "$BOOT_APP0" stage/boot_app0.bin
+        ls -l stage/
+
+    - name: Upload this variant's binaries
+      uses: actions/upload-artifact@v7
+      with:
+        name: nightly-${{ matrix.env }}
+        path: stage/
+        retention-days: 3
+        if-no-files-found: error
+
+  publish:
+    needs: [ prepare, build ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.version_tag }}
+
+    steps:
+    - name: Download every variant
+      uses: actions/download-artifact@v7
+      with:
+        pattern: nightly-*
+        path: builds   # -> builds/nightly-esp32_4inch/ and so on
 
     # firmware-merged.bin was dropped in v1.15.1 for the same reason as in
     # auto-release.yml: esptool merge-bin was placing the bootloader at 0x0 when
     # the P4 ROM reads it at 0x2000, and omitting boot_app0.bin at 0xe000, so the
-    # image would not boot. Nothing downloaded it. firmware.bin below is kept for
-    # pre-rev3 4" units still running a firmware that only knew that name.
-
+    # image would not boot. Nothing downloaded it.
     - name: Create release ZIP
-      if: steps.check_release.outputs.EXISTS == 'false'
-      env:
-        TAG: ${{ inputs.version_tag }}
       run: |
         ROOT="$PWD"
+        B="builds/nightly-esp32"
         mkdir -p dist
         # Shared assets are only right while they really are identical - the
-        # same check auto-release.yml and deploy-pages.yml run.
+        # same check auto-release.yml runs.
         same() { cmp -s "$1" "$2" || { echo "::error::$1 and $2 differ - a shared release asset would be wrong for one of them"; exit 1; }; }
-        same .pio/build/esp32_4inch/bootloader.bin    .pio/build/esp32_7inch/bootloader.bin
-        same .pio/build/esp32_4inch_r3/bootloader.bin .pio/build/esp32_7inch_r3/bootloader.bin
-        for e in esp32_7inch esp32_4inch_r3 esp32_7inch_r3; do
-          same .pio/build/esp32_4inch/partitions.bin ".pio/build/$e/partitions.bin"
+        same "${B}_4inch/bootloader.bin"    "${B}_7inch/bootloader.bin"
+        same "${B}_4inch_r3/bootloader.bin" "${B}_7inch_r3/bootloader.bin"
+        for e in 7inch 4inch_r3 7inch_r3; do
+          same "${B}_4inch/partitions.bin" "${B}_${e}/partitions.bin"
+          same "${B}_4inch/boot_app0.bin"  "${B}_${e}/boot_app0.bin"
         done
-        BOOT_APP0="$(find ~/.platformio/packages -name boot_app0.bin -print -quit)"
-        [ -n "$BOOT_APP0" ] || { echo "::error::boot_app0.bin not found under ~/.platformio/packages"; exit 1; }
 
         # Named per variant, the names src/ui_handlers.cpp looks for, and a
         # complete zip for each (its own bootloader, so r3 gets the r3 one).
         for e in 4inch 4inch_r3 7inch 7inch_r3; do
           v="${e/_/-}"
-          OUT=".pio/build/esp32_${e}"
-          cp "$OUT/firmware.bin" "dist/firmware-${v}.bin"
-          cp "$BOOT_APP0" "$OUT/boot_app0.bin"
-          (cd "$OUT" && zip -r "$ROOT/dist/sonos-controller-nightly-${v}-v${TAG}.zip" bootloader.bin partitions.bin boot_app0.bin firmware.bin)
+          cp "${B}_${e}/firmware.bin" "dist/firmware-${v}.bin"
+          (cd "${B}_${e}" && zip -r "$ROOT/dist/sonos-controller-nightly-${v}-v${TAG}.zip" bootloader.bin partitions.bin boot_app0.bin firmware.bin)
         done
         # firmware.bin stays: it is what pre-rev3 4" units on older nightlies
         # fall back to (kAllowLegacy), and it is the same 4" image.
-        cp .pio/build/esp32_4inch/firmware.bin      dist/firmware.bin
-        cp .pio/build/esp32_4inch/bootloader.bin    dist/bootloader.bin
-        cp .pio/build/esp32_4inch_r3/bootloader.bin dist/bootloader-r3.bin
-        cp .pio/build/esp32_4inch/partitions.bin    dist/partitions.bin
-        cp "$BOOT_APP0"                             dist/boot_app0.bin
+        cp "${B}_4inch/firmware.bin"      dist/firmware.bin
+        cp "${B}_4inch/bootloader.bin"    dist/bootloader.bin
+        cp "${B}_4inch_r3/bootloader.bin" dist/bootloader-r3.bin
+        cp "${B}_4inch/partitions.bin"    dist/partitions.bin
+        cp "${B}_4inch/boot_app0.bin"     dist/boot_app0.bin
         ls -l dist
 
     - name: Create GitHub Nightly Release
-      if: steps.check_release.outputs.EXISTS == 'false'
       uses: softprops/action-gh-release@v3
       with:
         tag_name: v${{ inputs.version_tag }}
