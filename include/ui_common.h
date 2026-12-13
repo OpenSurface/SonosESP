@@ -402,7 +402,7 @@ void updateRadioModeUI();
 // Line-in mode UI adaptation
 void setLineInMode(bool enable);
 void lineInModeForget(void);
-void updateLineInUI();
+void updateLineInUI(const String& track);   // track: updateUI's locked copy of currentTrack
 
 // TV audio mode UI adaptation
 void setTvAudioMode(bool enable);

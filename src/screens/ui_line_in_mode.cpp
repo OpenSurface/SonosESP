@@ -120,7 +120,13 @@ void setLineInMode(bool enable) {
     }
 }
 
-void updateLineInUI() {
+// `track` is updateUI()'s copy of currentTrack, taken under deviceMutex. This
+// used to read dev->currentTrack directly: the polling task reassigns that String
+// under the lock, and switching from a track to Line-In sets isLineIn and the new
+// title in the same locked block, so the copy here could catch the String mid-
+// reallocation - the unlocked-read crash class fixed elsewhere in v2.1.1. Radio
+// mode got the same fix; this screen was missed.
+void updateLineInUI(const String& track) {
     SonosDevice* dev = sonos.getCurrentDevice();
     if (!dev) return;
 
@@ -132,7 +138,7 @@ void updateLineInUI() {
     setLineInMode(true);
 
     // Subtitle: use track title if Sonos provides a device name, otherwise "Analog Input"
-    String sourceName = dev->currentTrack.length() > 0 ? dev->currentTrack : "Analog Input";
+    String sourceName = track.length() > 0 ? track : String("Analog Input");
 
     static String last_source;
     if (sourceName != last_source) {

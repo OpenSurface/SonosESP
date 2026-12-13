@@ -2938,7 +2938,7 @@ void updateUI() {
     // setLineInMode/setTvAudioMode(false) restores UI when transitioning back to music/radio.
     if (d->isLineIn) {
         setTvAudioMode(false);
-        updateLineInUI();
+        updateLineInUI(s_track);
         return;
     }
     if (d->isTvAudio) {
