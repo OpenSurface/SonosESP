@@ -2480,10 +2480,12 @@ static void updateAlbumArtRequest(SonosDevice* d) {
                                     // before the new art task iteration starts.
                 xSemaphoreGive(art_mutex);
             }
-            // Clear LRU cache: prevents cached art from the OLD track flashing for
-            // the NEW track if the art task picks up the new URL within the same
-            // updateUI frame (cache hit would bypass the placeholder entirely).
-            clearAlbumArtCache();
+            // The LRU cache is NOT cleared here any more. It used to be, against
+            // the OLD track's cover reappearing for the new one - but a cache hit
+            // needs this track's own URL or, for the album match, a key the art
+            // task only builds while the speaker still reports this exact cover
+            // URL (see the album key in albumArtTask). Clearing it on every
+            // change meant the #157 one-download-per-album cache never hit.
             // Show placeholder immediately (main thread = LVGL-safe)
             if (img_album)       lv_obj_set_hidden(img_album, true);
             if (art_placeholder) lv_obj_set_hidden(art_placeholder, false);

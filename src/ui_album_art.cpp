@@ -1195,6 +1195,7 @@ void albumArtTask(void* param) {
                   (unsigned)heap_caps_get_free_size(MALLOC_CAP_DMA));
 
     static char url[512];
+    static char raw_url[512];   // url before prepareAlbumArtURL(); see the album key
     static char last_failed_url[512] = "";  // Track failed URLs to prevent infinite retry
     static int consecutive_failures = 0;
 
@@ -1230,6 +1231,10 @@ void albumArtTask(void* param) {
                 if (fetchUrl != last_art_url) {
                     strncpy(url, fetchUrl.c_str(), sizeof(url) - 1);
                     url[sizeof(url) - 1] = '\0';
+                    // The URL as requested, before prepareAlbumArtURL() rewrote it:
+                    // the album-key check below compares it with the speaker's own.
+                    strncpy(raw_url, pending_art_url.c_str(), sizeof(raw_url) - 1);
+                    raw_url[sizeof(raw_url) - 1] = '\0';
                     // Only reset failure tracking for genuinely new URLs.
                     // If this URL previously failed, keep the counter so it reaches
                     // ART_DECODE_MAX_FAILURES and shows the placeholder instead of
@@ -1279,11 +1284,24 @@ void albumArtTask(void* param) {
             //
             // A failed take is not an error - it just means this request falls
             // back to URL-only matching, exactly as before.
+            //
+            // The key is only trusted while the speaker still reports THIS cover
+            // URL (raw_url: as requested, before prepareAlbumArtURL). The poller
+            // writes albumArtURL, album and artist together in one locked block,
+            // so a matching URL proves the album and artist belong to this
+            // request. Where the UI rewrote the URL first (a station logo, an
+            // Apple Music size swap) it won't match and the request falls back to
+            // URL-only matching, as before. Without the check, a skip landing between the URL
+            // being queued and this line would file track A's cover under track
+            // B's album, and B would then show A's cover from the cache. That race
+            // is why every track change used to empty the cache - which also meant
+            // the album match below never hit at all (#157).
             art_album_key[0] = '\0';
             if (SemaphoreHandle_t dm = sonos.getDeviceMutex()) {
                 if (xSemaphoreTake(dm, pdMS_TO_TICKS(20))) {
                     SonosDevice* d = sonos.getCurrentDevice();
-                    if (d && d->currentAlbum.length() && d->currentArtist.length()) {
+                    if (d && d->albumArtURL.equals(raw_url) &&
+                        d->currentAlbum.length() && d->currentArtist.length()) {
                         snprintf(art_album_key, sizeof(art_album_key), "%s\x1f%s",
                                  d->currentAlbum.c_str(), d->currentArtist.c_str());
                     }
