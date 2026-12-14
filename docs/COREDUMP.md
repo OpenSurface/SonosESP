@@ -52,9 +52,9 @@ it says `a DIFFERENT firmware, not this version`, the crash happened before the
 last update or reflash, and may be an old one: the dump stays until the next
 panic overwrites it.
 
-You can also see crashes without a computer: **Settings → General → Device →
+You can also see crashes without a computer: **Settings → System →
 Recent restarts** lists the last 8 restarts and marks the unexpected ones
-(crashes, freezes, power dips and the like) in gold.
+(crashes, freezes, power dips and the like) in amber.
 
 `mcause` is the RISC-V trap cause. The ones worth recognising:
 
