@@ -3,7 +3,7 @@ title: "Hardware: the two GUITION ESP32-P4 screens to buy"
 description: "The two GUITION ESP32-P4 touchscreens that run SonosESP, how to tell 7-inch board versions apart by the sticker, and the cable and Wi-Fi you need to start."
 ---
 
-# Hardware: what to buy
+# Hardware
 
 SonosESP runs on exactly two touchscreens, both made by GUITION. You buy the
 screen, plug it into a computer once to install the firmware, and from then on
@@ -43,7 +43,7 @@ similar. The screen, touch and Wi-Fi chips on these two boards are what the
 firmware is built for.
 :::
 
-## Which size should I get?
+## Choosing a size
 
 Either. Both get the same features and the same updates, from the same
 firmware.
@@ -145,7 +145,7 @@ For ideas, here are two community builds, shared by @johnhenrick3-cpu:
 
 Built one yourself? [Share a photo](https://github.com/OpenSurface/SonosESP/issues/new?template=showcase.yml).
 
-## The technical details
+## Technical details
 
 For the curious, here is what is on each board:
 

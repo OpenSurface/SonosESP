@@ -18,7 +18,7 @@ const SIDEBAR = [
   {
     text: 'Getting started',
     items: [
-      { text: 'Everything it does', link: '/guide/features' },
+      { text: 'Features', link: '/guide/features' },
       { text: 'Install', link: '/guide/install' },
       { text: 'First-time setup', link: '/guide/setup' },
       { text: 'Hardware', link: '/guide/hardware' },
@@ -198,6 +198,10 @@ export default defineConfig({
     // The browser chrome takes the site's near-black ground (AURA's).
     ['meta', { name: 'theme-color', content: '#0b0b0c' }],
     ['meta', { name: 'color-scheme', content: 'dark light' }],
+    // The ground colour before any stylesheet arrives, so a slow load never
+    // shows a white frame. VitePress's own inline script has already put
+    // .dark on <html> by the time this is read.
+    ['style', {}, 'html{background:#faf8f4}html.dark{background:#0b0b0c;color-scheme:dark}'],
     // Icons. head entries are written as given, so each href carries the
     // /SonosESP/ base itself. The SVG is what current browsers use; the .ico
     // (16, 32, 48) and the 32 px PNG are for the ones that do not.
@@ -259,7 +263,7 @@ export default defineConfig({
     // and the first button of the phone menu (theme/Layout.vue).
     nav: [
       { text: 'Features', link: '/guide/features' },
-      { text: 'Guide', link: '/guide/hardware' },
+      { text: 'Hardware', link: '/guide/hardware' },
       { text: 'FAQ', link: '/guide/faq' },
       { text: 'Troubleshooting', link: '/TROUBLESHOOTING' },
       { text: 'Releases', link: 'https://github.com/OpenSurface/SonosESP/releases' },

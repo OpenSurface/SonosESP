@@ -35,7 +35,7 @@ Two things to know about the 7-inch. GUITION have shipped it with two different
 LCDs, so the first boot may ask you to confirm the screen looks right. And the
 build for the newest 7-inch boards (the V3 sticker) has not yet been run on one
 of those boards. See
-[Which size should I get?](/guide/hardware#which-size-should-i-get)
+[Choosing a size](/guide/hardware#choosing-a-size)
 
 ### Does the Ethernet port on the 7-inch work?
 

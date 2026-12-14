@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue'
 import { withBase } from 'vitepress'
 
 /* One capture, or a stack of them that cross-fades, in the panel's bezel.
@@ -14,7 +15,7 @@ import { withBase } from 'vitepress'
 
 export type Shot = { src: string; alt: string }
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   shots: Shot[]
   index?: number
   slab?: boolean
@@ -27,10 +28,20 @@ withDefaults(defineProps<{
      that crosses the glass each time the screen changes. */
   motion?: boolean
 }>(), { index: 0, slab: false, crop: 'full', eager: false, spill: true, motion: false })
+
+/* The capture in view is an ordinary opaque image: it needs no script and no
+   animation to be seen. When the index changes, the new capture slides in
+   from the right OVER the one it replaces, as a screen change does on the
+   panel. Both stay opaque, so the screen never shows two captures blended,
+   and never black: if the animation does not run, the old capture is simply
+   still there. */
+const was = ref(props.index)
+const swapped = ref(false)
+watch(() => props.index, (_now, before) => { was.value = before; swapped.value = true })
 </script>
 
 <template>
-  <div class="af" :class="{ slab, motion, drawer: crop === 'drawer' }">
+  <div class="af" :class="{ slab, motion, swapped, drawer: crop === 'drawer' }">
     <div v-if="spill" class="af-spill" aria-hidden="true">
       <img v-for="(s, i) in shots" :key="s.src" :class="{ on: i === index }"
            :src="withBase(s.src)" alt="" width="800" height="480"
@@ -39,12 +50,13 @@ withDefaults(defineProps<{
     <div class="af-body">
       <span v-if="slab" class="af-cam" aria-hidden="true"></span>
       <div class="af-screen">
-        <img v-for="(s, i) in shots" :key="s.src" :class="{ on: i === index }"
+        <img v-for="(s, i) in shots" :key="s.src" :class="{ on: i === index, was: i === was && i !== index }"
              :src="withBase(s.src)" :alt="i === index ? s.alt : ''"
              :aria-hidden="i === index ? undefined : 'true'"
              width="800" height="480"
              :loading="eager || i === index ? 'eager' : 'lazy'"
-             :fetchpriority="eager && i === 0 ? 'high' : undefined" decoding="async" />
+             :fetchpriority="eager && i === 0 ? 'high' : undefined"
+             :decoding="i === index ? 'sync' : 'async'" />
         <span class="af-glass" aria-hidden="true"></span>
         <span v-if="motion" :key="index" class="af-sweep" aria-hidden="true"></span>
       </div>
@@ -92,17 +104,19 @@ withDefaults(defineProps<{
   pointer-events: none;
 }
 .af-screen {
-  position: relative; aspect-ratio: 5 / 3; overflow: hidden; background: #000;
+  position: relative; aspect-ratio: 5 / 3; overflow: hidden; background: #0b0b0c;
   border-radius: clamp(8px, 2.2%, 16px);
   box-shadow: 0 0 0 1px #000;
 }
-.af-screen img {
-  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
-  opacity: 0; z-index: 1; transition: opacity .01s linear .8s;
-}
-/* The incoming screen fades in OVER the outgoing one, which only drops away
-   once it is covered: no dip through black between captures. */
-.af-screen img.on { opacity: 1; z-index: 2; transition: opacity .8s ease; }
+.af-screen img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; visibility: hidden; }
+.af-screen img.was { visibility: visible; z-index: 1; }
+.af-screen img.on { visibility: visible; z-index: 2; }
+/* Only after a change: the first capture is simply there. `translate` and
+   `scale` are used on their own so the slide and the hero's zoom add up. */
+.af.swapped .af-screen img.on { animation: af-in .55s cubic-bezier(.2, .7, .2, 1) both; box-shadow: -18px 0 40px rgba(0, 0, 0, .55); }
+.af.swapped .af-screen img.was { animation: af-out .55s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes af-in { from { translate: 100% 0; } to { translate: 0 0; } }
+@keyframes af-out { from { translate: 0 0; } to { translate: -22% 0; } }
 .af-glass {
   position: absolute; inset: 0; z-index: 3; pointer-events: none;
   background: linear-gradient(114deg, rgba(255, 255, 255, .06) 0%, rgba(255, 255, 255, .015) 30%, transparent 31%);
@@ -118,7 +132,8 @@ withDefaults(defineProps<{
 @keyframes af-sweep { to { transform: translate3d(110%, 0, 0); } }
 /* Shorter than the hero's dwell, so a screen is back at 1:1 before it leaves. */
 .af.motion .af-screen img.on { animation: af-zoom 4.6s cubic-bezier(.2, .6, .2, 1) both; }
-@keyframes af-zoom { from { transform: scale(1.055); } to { transform: none; } }
+.af.motion.swapped .af-screen img.on { animation: af-in .55s cubic-bezier(.2, .7, .2, 1) both, af-zoom 4.6s cubic-bezier(.2, .6, .2, 1) both; }
+@keyframes af-zoom { from { scale: 1.03; } to { scale: 1; } }
 
 /* ── drawer crop ── */
 .af.drawer .af-screen { aspect-ratio: 3 / 4; }
@@ -182,8 +197,8 @@ withDefaults(defineProps<{
   .af-spill img { filter: blur(34px) saturate(2) brightness(1.15); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .af-spill img, .af-screen img, .af-screen img.on { transition: none; }
-  .af.motion .af-screen img.on { animation: none; }
+  .af-spill img { transition: none; }
+  .af .af-screen img.on, .af.motion.swapped .af-screen img.on, .af.swapped .af-screen img.was { animation: none; }
   .af-sweep { display: none; }
   .af.slab .af-glass { transform: none; }
 }

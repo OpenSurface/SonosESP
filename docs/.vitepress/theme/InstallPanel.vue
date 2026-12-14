@@ -165,18 +165,14 @@ function pickRevision(id: string) {
 <template>
   <div class="ip">
     <div class="ip-head">
-      <div>
-        <p class="ip-kicker">Browser installer</p>
-        <p class="ip-title">Flash it over USB</p>
-      </div>
-      <span class="ip-env">Web Serial · Chrome · Edge · Opera</span>
+      <p class="ip-title">Install over USB</p>
     </div>
 
     <!-- ── before you start ──────────────────────────────────────────────
          Up front, not buried. The cable is the single most common reason a
          panel never appears in the browser's port list, and a charge-only
          USB-C cable looks identical to a data one. -->
-    <p class="ip-step"><span class="ip-num">00</span> Before you start</p>
+    <p class="ip-step">Before you start</p>
     <ul class="ip-pre">
       <li>
         <strong>A desktop Chrome, Edge or Opera.</strong>
@@ -195,7 +191,7 @@ function pickRevision(id: string) {
     </ul>
 
     <!-- ── step 1 : the panel ───────────────────────────────────────────── -->
-    <p class="ip-step"><span class="ip-num">01</span> Pick your panel</p>
+    <p class="ip-step"><span class="ip-num">1</span> Pick your panel</p>
     <div class="ip-boards" role="radiogroup" aria-label="Panel size">
       <button
         v-for="(m, id) in MODELS"
@@ -217,7 +213,7 @@ function pickRevision(id: string) {
     <!-- ── step 2 : the revision, only when there is a choice ──────────── -->
     <template v-if="needsRevision">
       <p class="ip-step">
-        <span class="ip-num">02</span> Pick your hardware revision
+        <span class="ip-num">2</span> Pick your hardware revision
       </p>
       <div class="ip-revs" role="radiogroup" aria-label="Hardware revision">
         <button
@@ -290,7 +286,7 @@ function pickRevision(id: string) {
 
     <!-- ── step 3 : connect ─────────────────────────────────────────────── -->
     <p class="ip-step">
-      <span class="ip-num">{{ needsRevision ? '03' : '02' }}</span>
+      <span class="ip-num">{{ needsRevision ? '3' : '2' }}</span>
       Plug the panel in over USB-C
     </p>
 
@@ -384,24 +380,16 @@ function pickRevision(id: string) {
   align-items: flex-start; justify-content: space-between;
   padding-bottom: 18px; border-bottom: 1px solid rgba(242, 236, 228, .08);
 }
-.ip-kicker {
-  margin: 0 0 6px; font-family: var(--vp-font-family-mono);
-  font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase;
-  color: var(--se-gold);
-}
 .ip-title { margin: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -.02em; }
-.ip-env {
-  font-family: var(--vp-font-family-mono); font-size: 11px; letter-spacing: .06em;
-  color: var(--vp-c-text-3); padding-top: 4px;
-}
 
 .ip-step {
   display: flex; align-items: center; gap: 10px;
   margin: 22px 0 12px; font-size: .95rem; font-weight: 600;
 }
 .ip-num {
-  font-family: var(--vp-font-family-mono); font-size: 11px; letter-spacing: .16em;
-  color: var(--se-gold);
+  flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  font-size: 12px; font-weight: 700; line-height: 1; color: var(--se-gold);
+  border: 1px solid color-mix(in srgb, var(--se-gold) 42%, transparent);
 }
 
 .ip-boards { display: flex; gap: 10px; flex-wrap: wrap; }

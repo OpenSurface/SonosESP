@@ -153,7 +153,7 @@ html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .site-esp { color: var(--au-accent); }
 
 /* The capsule button, as on the panel: a hairline pill, or filled with the
-   accent. Used by the footer, the 404 page and the support links. */
+   accent. Used by the 404 page. */
 .au-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   height: 44px; padding: 0 20px; border-radius: 999px; white-space: nowrap;
@@ -164,7 +164,6 @@ html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .au-btn:hover { border-color: var(--au-ink3); background: var(--au-fill2); transform: translateY(-1px); }
 .au-btn.acc { border-color: transparent; background: var(--au-accent-fill); color: var(--au-on-accent); }
 .au-btn.acc:hover { background: var(--au-accent-fill-hi); }
-.au-btn .cup { color: var(--au-accent); flex: none; }
 
 /* ══ Guide pages ══════════════════════════════════════════════════════════ */
 
@@ -225,17 +224,6 @@ html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 }
 .VPDocAsideOutline .outline-link:hover, .VPDocAsideOutline .outline-link.active { color: var(--au-ink) !important; }
 .VPDocAsideOutline .outline-marker { background: var(--au-accent) !important; width: 2px !important; border-radius: 2px; }
-
-/* ── the section label over the title ── */
-.doc-section {
-  display: flex; align-items: center; gap: 9px; margin: 0 0 16px;
-  font-size: 11px; line-height: 1; font-weight: 600; letter-spacing: .16em; text-transform: uppercase;
-  color: var(--au-ink3);
-}
-.doc-section::before {
-  content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--au-accent);
-  box-shadow: 0 0 12px var(--au-accent-glow);
-}
 
 /* ── body type ── */
 .vp-doc { font-size: 16px; }
@@ -558,13 +546,8 @@ html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .site-ft-brand { max-width: 380px; }
 .site-ft-logo { display: inline-flex; align-items: center; gap: 11px; font-size: 19px; font-weight: 700; letter-spacing: -.01em; color: var(--au-ink); }
 .site-ft-logo img { border-radius: 9px; }
+.site-ft-logo .site-esp { color: var(--au-ink3); font-weight: 600; }
 .site-ft-brand p { margin: 12px 0 0; font-size: 14px; line-height: 1.6; color: var(--au-ink3); }
-/* Support: one sentence and one button, in a card of its own. */
-.site-ft-support {
-  display: flex; align-items: center; gap: 20px; max-width: 560px; padding: 16px 16px 16px 22px;
-  border: 1px solid var(--au-line); border-radius: 22px; background: var(--au-fill);
-}
-.site-ft-support p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--au-ink2); }
 .site-ft-links {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 24px;
   margin-top: 44px; padding-top: 36px; border-top: 1px solid var(--au-line);
@@ -584,7 +567,6 @@ html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .site-ft-base a:hover { color: var(--au-ink); }
 @media (max-width: 720px) {
   .site-ft-in { padding: 44px 20px 32px; }
-  .site-ft-support { flex-direction: column; align-items: stretch; padding: 20px; gap: 16px; max-width: none; width: 100%; }
   .site-ft-links { grid-template-columns: 1fr 1fr; }
 }
 

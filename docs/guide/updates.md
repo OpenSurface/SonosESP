@@ -32,7 +32,7 @@ starts.
 The panel knows its own screen size and chip revision, so it always downloads
 the build that matches. You never have to pick a file.
 
-## Stable or Nightly?
+## Stable and Nightly
 
 **Channel**, in **Settings → System**, has two choices:
 
@@ -79,7 +79,7 @@ new one isn't switched on until it has been fully downloaded and checked. If
 it doesn't start, reinstall with the [web installer](#the-web-installer-as-a-fallback).
 :::
 
-## The first minute: a safety net
+## Rollback
 
 A new version starts out **on trial**. If it crashes or freezes within its
 first 60 seconds, the panel automatically goes back to the version it had

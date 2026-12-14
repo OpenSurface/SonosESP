@@ -99,7 +99,7 @@ The panel's clock starts on **UTC**, so set your own: **Settings → Clock →
 Time zone**. While you're there, turn off **24-hour time** if you prefer a
 12-hour clock.
 
-## Make it yours (optional)
+## Optional settings
 
 A few things worth knowing about, all in Settings:
 

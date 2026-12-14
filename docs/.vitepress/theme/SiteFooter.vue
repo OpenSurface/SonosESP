@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { withBase } from 'vitepress'
 import { useLayout } from 'vitepress/theme'
-import CupIcon from './CupIcon.vue'
+import KofiButton from './KofiButton.vue'
 
 /* On guide pages the sidebar is fixed down the left edge, so the footer
    starts where the content does. */
@@ -19,12 +19,7 @@ const { hasSidebar } = useLayout()
           </a>
           <p>A touchscreen controller for Sonos, on the ESP32-P4. Free and open source.</p>
         </div>
-        <div class="site-ft-support">
-          <p>SonosESP is free. If you use it, you can support its development on Ko-fi.</p>
-          <a class="au-btn" href="https://ko-fi.com/pizzapasta" target="_blank" rel="noopener">
-            <CupIcon /><span>Buy me a coffee</span>
-          </a>
-        </div>
+        <KofiButton />
       </div>
       <nav class="site-ft-links" aria-label="Footer">
         <div>
@@ -52,7 +47,6 @@ const { hasSidebar } = useLayout()
           <a href="https://github.com/OpenSurface/SonosESP" target="_blank" rel="noopener">GitHub</a>
           <a href="https://github.com/OpenSurface/SonosESP/releases" target="_blank" rel="noopener">Releases</a>
           <a href="https://github.com/OpenSurface/SonosESP/issues" target="_blank" rel="noopener">Issues</a>
-          <a href="https://ko-fi.com/pizzapasta" target="_blank" rel="noopener">Ko-fi</a>
         </div>
       </nav>
       <div class="site-ft-base">

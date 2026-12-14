@@ -5,18 +5,10 @@ description: "Flash the SonosESP Sonos controller firmware onto a GUITION ESP32-
 
 # Install
 
-You install SonosESP straight from this page. Plug the screen into your
-computer, pick your board, click install, and about a minute later it restarts
-running SonosESP. Nothing needs installing on your computer.
-
-**Before you start, you need:**
-
-- One of the [two supported GUITION screens](/guide/hardware).
-- A **USB-C cable that carries data**. Charge-only cables look the same and won't
-  work.
-- **Chrome, Edge or Opera on a desktop or laptop.** These browsers can talk to
-  USB devices (a feature called Web Serial). Firefox, Safari and phone browsers
-  can't.
+SonosESP installs from this page onto one of the
+[two supported GUITION screens](/guide/hardware). Connect the screen to a
+computer, choose the board and press install. It takes about a minute, and
+nothing is installed on the computer.
 
 <ClientOnly>
   <InstallPanel />

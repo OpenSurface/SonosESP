@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { withBase } from 'vitepress'
 import AuraFrame from './AuraFrame.vue'
-import CupIcon from './CupIcon.vue'
+import KofiButton from './KofiButton.vue'
 
 /* ── The colours ────────────────────────────────────────────────────────────
    On the panel, the accent comes from the album cover. On this page it comes
@@ -47,7 +47,7 @@ const heroShots = [
     alt: 'The Amber clock face: stacked hour and minutes in white and gold, weather details and a mini player' },
 ]
 const heroIdx = ref(0)
-const HERO_MS = 5200
+const HERO_MS = 6000
 let heroTimer: ReturnType<typeof setInterval> | undefined
 let heroVisible = true
 let reduced = false
@@ -75,28 +75,17 @@ const recIdx = ref(0)
 /* ── Clock faces ─────────────────────────────────────────────────────────── */
 const faces = [
   { src: '/aura/clock-duo-photo.webp', pal: PAL.sand, name: 'Duo',
-    note: 'Cover and time side by side. Shown with the photo background.',
     alt: 'The Duo clock face over a photo background: the album cover, the time, the forecast and transport buttons' },
   { src: '/aura/clock-aura.webp', pal: PAL.orange, name: 'Aura',
-    note: 'Large digits, hourly forecast, mini player.',
     alt: 'The Aura clock face: large digits, an hourly forecast and a mini player' },
   { src: '/aura/clock-dial.webp', pal: PAL.mono, name: 'Dial',
-    note: 'Analogue dial, date, weather, current track.',
     alt: 'The Dial clock face: an analogue clock, the date and weather, and the current track with transport buttons' },
   { src: '/aura/clock-quiet.webp', pal: PAL.mono, name: 'Quiet',
-    note: 'The time and one line for the track.',
     alt: 'The Quiet clock face: the time in large digits and one line naming the current track' },
   { src: '/aura/clock-amber.webp', pal: PAL.gold, name: 'Amber',
-    note: 'Stacked digits, weather details, mini player.',
     alt: 'The Amber clock face: stacked hour and minutes, weather details, a mini player and an hourly forecast' },
 ]
 const faceIdx = ref(0)
-/* The strip under the hero: the clock captures, twice over, so that sliding it
-   by half its width lands exactly where it started. */
-const stripSet = ['/aura/clock-aura.webp', '/aura/clock-duo-photo.webp', '/aura/clock-dial.webp',
-  '/aura/clock-amber.webp', '/aura/clock-quiet.webp', '/aura/clock-duo.webp']
-const strip = [...stripSet, ...stripSet]
-
 /* The two pickers above step by themselves while their section owns the page,
    until the visitor picks one. */
 const AUTO_MS = 3800
@@ -107,8 +96,9 @@ function pickRec(i: number) { recIdx.value = i; recAuto.value = false }
 function pickFace(i: number) { faceIdx.value = i; faceAuto.value = false }
 
 /* ── Settings ────────────────────────────────────────────────────────────────
-   Six sections on the panel, five pictured. The Network page is left out on
-   purpose: a capture of it shows the owner's Wi-Fi name and address. */
+   Six sections on the panel, five listed and pictured. The Network page is
+   left out on purpose: a capture of it shows the owner's Wi-Fi name and
+   address. */
 const pages = [
   { name: 'Appearance', src: '/aura/settings-appearance.webp', pal: PAL.mono,
     note: 'Theme (Aura, Immersive or Amber), home screen, colour.',
@@ -122,14 +112,11 @@ const pages = [
   { name: 'Speakers', src: '/aura/settings-speakers.webp', pal: PAL.mono,
     note: 'The room this panel controls, its volume, its group.',
     alt: 'Settings, Speakers: the Living Room speaker with its volume, and a button to find other speakers' },
-  { name: 'Network', src: '', pal: PAL.mono, note: 'Wi-Fi.', alt: '' },
   { name: 'System', src: '/aura/settings-system.webp', pal: PAL.mono,
     note: 'Version, updates, Stable or Nightly channel, restart.',
     alt: 'Settings, System: the installed version with a Check now button, the update channel, restart and recent restarts' },
 ]
-const pictured = pages.filter((p) => p.src)
 const pageIdx = ref(0)
-const pageShot = computed(() => pictured.indexOf(pages[pageIdx.value]))
 
 /* ── Which section owns the page colour ──────────────────────────────────── */
 const sectionPal: Record<string, () => Pal> = {
@@ -200,23 +187,14 @@ function onHeroLeave() { tx = 0; ty = 0; kick() }
 
 let io: IntersectionObserver | null = null
 let heroIo: IntersectionObserver | null = null
-let rvIo: IntersectionObserver | null = null
-let stopNav: (() => void) | undefined
 const root = ref<HTMLElement | null>(null)
 const heroEl = ref<HTMLElement | null>(null)
-const reveal = ref(false)
 
 onMounted(async () => {
   reduced = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   cssScroll = !!window.CSS?.supports?.('animation-timeline: scroll()')
   window.addEventListener('scroll', onScroll, { passive: true })
   onScroll()
-  // The site bar sits outside this component, so it is handed the accent
-  // through a property on <html> (nav.css reads --nav-acc).
-  stopNav = watch(() => rootVars.value['--acc'], (acc) => {
-    document.documentElement.style.setProperty('--nav-acc', acc)
-  }, { immediate: true })
-
   if (!reduced && heroEl.value && window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) {
     heroEl.value.addEventListener('pointermove', onHeroMove, { passive: true })
     heroEl.value.addEventListener('pointerleave', onHeroLeave, { passive: true })
@@ -232,18 +210,6 @@ onMounted(async () => {
     // The hero only cycles while it can be seen.
     heroIo = new IntersectionObserver(([e]) => { heroVisible = e.isIntersecting; restartHero() })
     if (heroEl.value) heroIo.observe(heroEl.value)
-    // Blocks below the hero come in as they enter the viewport. The hidden
-    // state only exists once this observer does, so without it nothing hides.
-    if (!reduced) {
-      rvIo = new IntersectionObserver((entries) => {
-        // Anything already above the viewport counts too (a jump to an anchor).
-        for (const e of entries) {
-          if (e.isIntersecting || e.boundingClientRect.top < 0) { e.target.classList.add('in'); rvIo!.unobserve(e.target) }
-        }
-      }, { rootMargin: '0px 0px -8% 0px' })
-      root.value.querySelectorAll<HTMLElement>('[data-rv]').forEach((el) => rvIo!.observe(el))
-      reveal.value = true
-    }
     await nextTick()
     ioReady = true
     onResize()
@@ -262,11 +228,9 @@ onUnmounted(() => {
   clearInterval(heroTimer)
   clearInterval(autoTimer)
   if (raf) cancelAnimationFrame(raf)
-  io?.disconnect(); heroIo?.disconnect(); rvIo?.disconnect()
+  io?.disconnect(); heroIo?.disconnect()
   heroEl.value?.removeEventListener('pointermove', onHeroMove)
   heroEl.value?.removeEventListener('pointerleave', onHeroLeave)
-  stopNav?.()
-  document.documentElement.style.removeProperty('--nav-acc')
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('resize', onResize)
 })
@@ -275,7 +239,7 @@ const one = (src: string, alt: string) => [{ src, alt }]
 </script>
 
 <template>
-  <div ref="root" class="hp" :class="{ live, rv: reveal }" :style="rootVars">
+  <div ref="root" class="hp" :class="{ live }" :style="rootVars">
     <div class="hp-wash" aria-hidden="true"></div>
 
     <main>
@@ -315,27 +279,14 @@ const one = (src: string, alt: string) => [{ src, alt }]
             <div class="st-scroll"><div class="st-in"><div class="st-float">
               <AuraFrame slab motion eager :shots="heroShots" :index="heroIdx" />
             </div></div></div>
-            <figcaption class="readout">
-              <span class="what">{{ heroShots[heroIdx].name }}</span>
-              <span class="dots" role="group" aria-label="Screen shown">
-                <button v-for="(s, i) in heroShots" :key="s.src" type="button"
-                        :aria-pressed="i === heroIdx" :aria-label="s.name"
-                        @click="pickHero(i)"></button>
-              </span>
-            </figcaption>
+            <div class="dots" role="group" aria-label="Screen shown">
+              <button v-for="(s, i) in heroShots" :key="s.src" type="button"
+                      :aria-pressed="i === heroIdx" :aria-label="s.name"
+                      @click="pickHero(i)"></button>
+            </div>
           </figure>
         </div>
       </section>
-
-      <!-- The clock faces, drifting. Decoration: the faces are named and
-           described in their own section below. -->
-      <div class="strip" aria-hidden="true">
-        <div class="strip-track">
-          <span v-for="(s, i) in strip" :key="i" class="strip-it">
-            <img :src="withBase(s)" alt="" width="800" height="480" loading="lazy" decoding="async" />
-          </span>
-        </div>
-      </div>
 
       <!-- ══ Cover colour ══════════════════════════════════════════════════ -->
       <section id="colour" class="sec" data-sec="colour" :style="secVars('colour')">
@@ -382,11 +333,6 @@ const one = (src: string, alt: string) => [{ src, alt }]
               Cover, track, progress, transport and volume on one screen.
               It plays whatever the speaker is playing.
             </p>
-            <dl class="spec">
-              <div><dt>Top</dt><dd>Room, library, settings.</dd></div>
-              <div><dt>Middle</dt><dd>Title, artist, album, progress bar, previous, play or pause, next, volume.</dd></div>
-              <div><dt>Bottom</dt><dd>Time, weather, queue, shuffle, repeat, lyrics, sleep timer.</dd></div>
-            </dl>
           </div>
         </div>
       </section>
@@ -446,10 +392,6 @@ const one = (src: string, alt: string) => [{ src, alt }]
               Lists what the speaker has. Items saved in the Sonos app play
               from here. No sign-in on the panel.
             </p>
-            <ul class="chips">
-              <li>Favorites</li><li>Sonos Playlists</li><li>Internet Radio</li>
-              <li>Music Library</li><li>Music Shares</li><li>Line-In</li>
-            </ul>
             <a class="more" :href="withBase('/guide/sources')">Music sources <span aria-hidden="true">&#8594;</span></a>
           </div>
         </div>
@@ -475,10 +417,9 @@ const one = (src: string, alt: string) => [{ src, alt }]
                     :aria-pressed="i === faceIdx" :style="{ '--sw': f.pal.acc }"
                     @click="pickFace(i)">
               <span class="face-img">
-                <img :src="withBase(f.src)" alt="" width="800" height="480" loading="lazy" decoding="async" />
+                <img :src="withBase(f.src)" alt="" width="800" height="480" />
               </span>
               <b>{{ f.name }}</b>
-              <span>{{ f.note }}</span>
             </button>
           </div>
         </div>
@@ -489,21 +430,17 @@ const one = (src: string, alt: string) => [{ src, alt }]
         <div class="wrap split wide-right">
           <div class="txt" data-rv>
             <h2>Settings</h2>
-            <p class="lede">Six sections, all set on the panel.</p>
+            <p class="lede">Six sections: the five below, and Network for Wi-Fi.</p>
             <ol class="pages">
               <li v-for="(p, i) in pages" :key="p.name">
-                <button v-if="p.src" type="button" class="page" :aria-pressed="i === pageIdx" @click="pageIdx = i">
+                <button type="button" class="page" :aria-pressed="i === pageIdx" @click="pageIdx = i">
                   <span class="n" aria-hidden="true"></span>
                   <span><b>{{ p.name }}</b><span class="d">{{ p.note }}</span></span>
                 </button>
-                <div v-else class="page off">
-                  <span class="n" aria-hidden="true"></span>
-                  <span><b>{{ p.name }}</b><span class="d">{{ p.note }}</span></span>
-                </div>
               </li>
             </ol>
           </div>
-          <AuraFrame :shots="pictured" :index="pageShot" data-rv="frame" />
+          <AuraFrame :shots="pages" :index="pageIdx" data-rv="frame" />
         </div>
       </section>
 
@@ -566,25 +503,24 @@ const one = (src: string, alt: string) => [{ src, alt }]
                 <li><span class="n">3</span><span>Join Wi-Fi on the panel. It finds the speakers on the network.</span></li>
               </ol>
               <a class="btn acc block" :href="withBase('/guide/install')">Install</a>
-              <p class="fine">No soldering. No software to install on the computer.</p>
             </div>
           </div>
 
           <div class="homes" data-rv>
             <figure>
-              <img :src="withBase('/community/kitchen-7in.jpg')" width="1100" height="825" loading="lazy" decoding="async"
+              <img :src="withBase('/community/kitchen-7in.jpg')" width="1100" height="825" loading="lazy"
                    alt="A 7-inch panel running SonosESP beside a Sonos speaker on a kitchen table" />
             </figure>
             <figure>
-              <img :src="withBase('/community/bedside.jpg')" width="1100" height="1613" loading="lazy" decoding="async"
+              <img :src="withBase('/community/bedside.jpg')" width="1100" height="1613" loading="lazy"
                    alt="A 4-inch panel showing the clock on a bedside table, next to a lamp speaker" />
             </figure>
             <figure>
-              <img :src="withBase('/community/brennan-b3.jpg')" width="1100" height="566" loading="lazy" decoding="async"
+              <img :src="withBase('/community/brennan-b3.jpg')" width="1100" height="566" loading="lazy"
                    alt="A 4-inch panel on a stand on top of a hi-fi unit, showing a track playing" />
             </figure>
             <figure>
-              <img :src="withBase('/community/brennan-b2.jpg')" width="1100" height="442" loading="lazy" decoding="async"
+              <img :src="withBase('/community/brennan-b2.jpg')" width="1100" height="442" loading="lazy"
                    alt="A 4-inch panel beside a hi-fi unit, showing a track playing" />
             </figure>
           </div>
@@ -607,14 +543,11 @@ const one = (src: string, alt: string) => [{ src, alt }]
       <section id="support" class="sec support" data-sec="support" :style="secVars('support')">
         <div class="wrap">
           <div class="sup" data-rv>
-            <span class="sup-ic" aria-hidden="true"><CupIcon /></span>
             <div class="sup-t">
               <h2>Support</h2>
               <p>SonosESP is free. If you use it, you can support its development on Ko-fi.</p>
             </div>
-            <a class="btn acc" href="https://ko-fi.com/pizzapasta" target="_blank" rel="noopener">
-              <CupIcon /><span>Buy me a coffee</span>
-            </a>
+            <KofiButton size="lg" />
           </div>
         </div>
       </section>
@@ -658,7 +591,8 @@ const one = (src: string, alt: string) => [{ src, alt }]
 a { color: inherit; }
 
 /* ── shared type ── */
-.sec { position: relative; padding: clamp(72px, 9vw, 128px) 0; }
+/* One spacing step: two sections meet with 72 px (phone) to 112 px between them. */
+.sec { position: relative; padding: clamp(36px, 4.4vw, 56px) 0; }
 h1, h2 { margin: 0; font-weight: 700; color: var(--ink); text-wrap: balance; }
 h2 { font-size: clamp(2.1rem, 4.2vw, 3.4rem); line-height: 1.04; letter-spacing: -.04em; }
 .word {
@@ -670,8 +604,8 @@ h2 { font-size: clamp(2.1rem, 4.2vw, 3.4rem); line-height: 1.04; letter-spacing:
 .fine { margin: 22px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--ink3); }
 .fine a, .ticks a, .lede a { color: var(--acc); font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--acc) 40%, transparent); text-underline-offset: 3px; }
 .center { text-align: center; }
-.fine.center { margin-top: 40px; }
-.sh { max-width: 760px; margin-bottom: clamp(40px, 5.5vw, 72px); }
+.fine.center { margin-top: 28px; }
+.sh { max-width: 760px; margin-bottom: clamp(28px, 3.6vw, 44px); }
 .sh.center { margin-left: auto; margin-right: auto; }
 .sh.center .lede { margin-left: auto; margin-right: auto; }
 
@@ -697,11 +631,7 @@ h2 { font-size: clamp(2.1rem, 4.2vw, 3.4rem); line-height: 1.04; letter-spacing:
 }
 
 /* ── hero ── */
-.hero {
-  padding: calc(64px + clamp(28px, 4vw, 56px)) 0 clamp(72px, 9vw, 120px);
-  min-height: min(100vh, 930px); display: flex; align-items: center;
-}
-.hero > .wrap { width: 100%; }
+.hero { padding: calc(64px + clamp(28px, 4vw, 56px)) 0 clamp(36px, 4.4vw, 56px); }
 .hero-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px; align-items: center; }
 .copy {
   grid-column: 1 / span 5; position: relative; z-index: 2;
@@ -726,16 +656,16 @@ h1 { font-size: clamp(3.4rem, 6.6vw, 5.5rem); line-height: .95; letter-spacing: 
 .facts dd { margin: 5px 0 0; font-size: 14.5px; font-weight: 600; color: var(--ink); white-space: nowrap; }
 
 /* The entrance: the copy comes up line by line, the device rises and settles
-   into its tilt, the light opens behind it. */
+   into its tilt, the light opens behind it. It moves and never hides: nothing
+   here starts at opacity 0, so a page whose animations do not run still shows
+   everything. */
 .copy > * { animation: rise .95s var(--out) both; }
 .copy > :nth-child(1) { animation-delay: .08s; }
 .copy > :nth-child(2) { animation-delay: .18s; }
 .copy > :nth-child(3) { animation-delay: .28s; }
 .copy > :nth-child(4) { animation-delay: .38s; }
 .copy > :nth-child(5) { animation-delay: .5s; }
-.readout { animation: fade-in 1s ease 1.1s both; }
-@keyframes rise { from { opacity: 0; transform: translate3d(0, 26px, 0); } to { opacity: 1; transform: none; } }
-@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise { from { transform: translate3d(0, 30px, 0); } to { transform: none; } }
 
 /* The aurora. Each blob is a soft radial gradient, so there is no blur filter
    to pay for, and only its transform animates. Their colours are the page's
@@ -743,12 +673,14 @@ h1 { font-size: clamp(3.4rem, 6.6vw, 5.5rem); line-height: .95; letter-spacing: 
 .aurora {
   position: absolute; inset: 0 0 -22% 0; z-index: -1; overflow: hidden; pointer-events: none;
   -webkit-mask-image: linear-gradient(#000 58%, transparent); mask-image: linear-gradient(#000 58%, transparent);
-  animation: bloom 2.4s var(--out) both;
 }
-@keyframes bloom { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: none; } }
+/* The light opens from the middle. `scale` on its own, so it adds to the
+   pointer and scroll offsets in the transform below. */
+@keyframes bloom { from { scale: .72; } to { scale: 1; } }
 .au-in {
   position: absolute; inset: 0;
   transform: translate3d(calc(var(--mx, 0) * -34px), calc(var(--my, 0) * -22px + var(--p, 0) * 80px), 0);
+  animation: bloom 2.4s var(--out) both;
 }
 .bl { position: absolute; border-radius: 50%; will-change: transform; }
 .b1 {
@@ -798,18 +730,13 @@ h1 { font-size: clamp(3.4rem, 6.6vw, 5.5rem); line-height: .95; letter-spacing: 
 }
 .st-in { animation: dev-in 1.7s var(--out) .12s both; }
 @keyframes dev-in {
-  from { opacity: 0; transform: translate3d(0, 110px, 0) scale(.88); --e: 1; }
-  to { opacity: 1; transform: none; --e: 0; }
+  from { transform: translate3d(0, 110px, 0) scale(.88); --e: 1; }
+  to { transform: none; --e: 0; }
 }
 .st-float { animation: float 7.5s ease-in-out 1.9s infinite alternate; }
 @keyframes float { from { transform: translate3d(0, 0, 0) rotate(0deg); } to { transform: translate3d(0, -14px, 0) rotate(-.5deg); } }
 
-.readout {
-  display: flex; gap: 16px; align-items: center; justify-content: space-between;
-  margin: 48px 0 0 56px;
-  font-size: 12.5px; font-weight: 500; color: var(--ink2);
-}
-.dots { display: inline-flex; gap: 6px; }
+.dots { display: flex; justify-content: center; gap: 6px; margin: 40px 0 0 12px; }
 .dots button {
   width: 34px; height: 20px; padding: 0; border: 0; background: transparent; cursor: pointer; position: relative;
 }
@@ -819,7 +746,7 @@ h1 { font-size: clamp(3.4rem, 6.6vw, 5.5rem); line-height: .95; letter-spacing: 
 .dots button::before { background: var(--line2); }
 .dots button::after { background: var(--acc); transform: scaleX(0); transform-origin: 0 50%; }
 .dots button[aria-pressed='true']::after { transform: none; }
-.hp.live .dots button[aria-pressed='true']::after { animation: fill 5.2s linear both; }
+.hp.live .dots button[aria-pressed='true']::after { animation: fill 6s linear both; }
 @keyframes fill { from { transform: scaleX(0); } to { transform: none; } }
 
 /* The hero's scroll link. --p is a registered number (custom.css), so where
@@ -829,24 +756,29 @@ h1 { font-size: clamp(3.4rem, 6.6vw, 5.5rem); line-height: .95; letter-spacing: 
   @keyframes hero-p { from { --p: 0; } to { --p: 1; } }
 }
 
-/* ── reveals ── */
-.hp.rv [data-rv] { opacity: 0; transform: translate3d(0, 30px, 0); }
-.hp.rv [data-rv='frame'] { transform: perspective(1400px) translate3d(0, 46px, 0) rotateX(9deg) scale(.95); transform-origin: 50% 100%; }
-.hp.rv [data-rv].in {
-  opacity: 1; transform: none;
-  transition: opacity .9s ease, transform 1.1s var(--out);
-  transition-delay: calc(var(--i, 0) * 110ms);
+/* ── reveals ──
+   Everything is visible by default. Where the browser has scroll-driven
+   animations, a block rises into place as it enters the viewport: the
+   animation is tied to the block's own position, not to a script or a timer,
+   so anything inside the viewport is always fully shown. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hp [data-rv] {
+      animation: rv-in linear both; animation-timeline: view(); animation-range: entry 0% entry 50%;
+    }
+    .hp [data-rv='frame'] { animation-name: rv-frame; animation-range: entry 0% entry 60%; transform-origin: 50% 100%; }
+  }
+}
+@keyframes rv-in { from { opacity: 0; transform: translate3d(0, 30px, 0); } to { opacity: 1; transform: none; } }
+@keyframes rv-frame {
+  from { opacity: 0; transform: perspective(1400px) translate3d(0, 46px, 0) rotateX(9deg) scale(.95); }
+  to { opacity: 1; transform: perspective(1400px) translate3d(0, 0, 0) rotateX(0deg) scale(1); }
 }
 
 /* ── splits ── */
 .split { display: grid; gap: clamp(36px, 6vw, 88px); align-items: center; }
 .split.wide-left { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 .split.wide-right { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
-
-.spec { margin: 30px 0 0; display: grid; border-top: 1px solid var(--line); }
-.spec div { display: grid; grid-template-columns: 92px 1fr; gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--line); }
-.spec dt { font-size: 10.5px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--ink3); padding-top: 4px; }
-.spec dd { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink2); }
 
 /* ── records ── */
 .records { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -872,20 +804,19 @@ h1 { font-size: clamp(3.4rem, 6.6vw, 5.5rem); line-height: .95; letter-spacing: 
 
 /* ── clock faces ── */
 .faces-stage { max-width: 900px; margin: 0 auto; }
-.faces { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-top: clamp(48px, 6vw, 76px); }
+.faces { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; max-width: 900px; margin: clamp(24px, 3vw, 36px) auto 0; }
 .face {
   position: relative; overflow: hidden;
-  display: flex; flex-direction: column; text-align: left; padding: 8px 8px 16px; border-radius: 20px; cursor: pointer;
+  display: flex; flex-direction: column; text-align: left; padding: 7px 7px 12px; border-radius: 18px; cursor: pointer;
   font: inherit; color: var(--ink); border: 1px solid transparent; background: transparent;
   transition: background .25s ease, border-color .25s ease, transform .25s ease;
 }
 .face:hover { background: rgba(246, 243, 238, .04); transform: translateY(-3px); }
 .face[aria-pressed='true'] { background: rgba(246, 243, 238, .07); border-color: color-mix(in srgb, var(--sw) 45%, transparent); }
-.face-img { display: block; border-radius: 13px; overflow: hidden; aspect-ratio: 5 / 3; background: #000; box-shadow: 0 0 0 1px var(--line); }
+.face-img { display: block; border-radius: 12px; overflow: hidden; aspect-ratio: 5 / 3; background: #0b0b0c; box-shadow: 0 0 0 1px var(--line); }
 .face-img img { display: block; width: 100%; height: 100%; }
-.face b { display: flex; align-items: center; gap: 8px; margin: 14px 6px 0; font-size: 15px; font-weight: 600; }
+.face b { display: flex; align-items: center; gap: 8px; margin: 11px 5px 0; font-size: 14.5px; font-weight: 600; }
 .face b::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--sw); }
-.face > span:last-child { margin: 4px 6px 0; font-size: 13px; line-height: 1.45; color: var(--ink3); }
 
 /* ── drawers ── */
 .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(20px, 3.4vw, 44px); max-width: 1040px; }
@@ -896,10 +827,6 @@ h1 { font-size: clamp(3.4rem, 6.6vw, 5.5rem); line-height: .95; letter-spacing: 
 .trio figcaption span { font-size: 14.5px; line-height: 1.5; color: var(--ink3); }
 #rooms .wrap { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: clamp(32px, 5vw, 72px); align-items: center; }
 #rooms .sh { margin-bottom: 0; }
-
-/* ── chips ── */
-.chips { list-style: none; margin: 28px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.chips li { padding: 8px 15px; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--ink); background: rgba(246, 243, 238, .06); border: 1px solid var(--line); }
 
 /* ── settings ── */
 .pages { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 4px; }
@@ -914,8 +841,6 @@ button.page:hover { background: rgba(246, 243, 238, .04); }
 .page[aria-pressed='true'] .n { background: var(--acc); box-shadow: 0 0 12px var(--acc); }
 .page b { display: block; font-size: 15.5px; font-weight: 600; }
 .page .d { display: block; font-size: 13.5px; line-height: 1.5; color: var(--ink3); margin-top: 2px; }
-.page.off { cursor: default; }
-.page.off b { color: var(--ink2); }
 
 /* ── need / install ── */
 .need { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(28px, 4vw, 56px); align-items: start; }
@@ -935,14 +860,14 @@ button.page:hover { background: rgba(246, 243, 238, .04); }
 }
 .steps-h { margin: 0 0 10px; }
 .steps { list-style: none; margin: 0 0 24px; padding: 0; }
+.steps li:last-child { border-bottom: 0; }
 .steps li { display: grid; grid-template-columns: 30px 1fr; gap: 12px; align-items: start; padding: 15px 0; border-bottom: 1px solid var(--line); font-size: 15px; line-height: 1.55; color: var(--ink2); }
 .steps .n {
   width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
   font-size: 12.5px; font-weight: 700; color: var(--acc); border: 1px solid color-mix(in srgb, var(--acc) 40%, transparent);
 }
-.steps-card .fine { margin-top: 14px; text-align: center; }
 
-.homes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: clamp(56px, 7vw, 96px); }
+.homes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: clamp(40px, 5vw, 64px); }
 .homes figure { margin: 0; border-radius: 18px; overflow: hidden; aspect-ratio: 4 / 3; box-shadow: 0 0 0 1px var(--line); background: #111; }
 .homes img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .8s var(--out); }
 .homes figure:hover img { transform: scale(1.04); }
@@ -953,51 +878,21 @@ button.page:hover { background: rgba(246, 243, 238, .04); }
 .stats .fine { margin-top: 0; }
 
 /* ── support ── */
-/* The card keeps the orange whatever the page is following: it is short, so
-   the stats above it usually still own the page colour. */
-.support { padding-top: 0; }
-.hp .support { --acc: #FFAE73; }
+/* One sentence and Ko-fi's own button. */
 .sup {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 24px 28px;
-  max-width: 980px; margin: 0 auto; padding: 30px 34px; border-radius: 28px;
-  border: 1px solid color-mix(in srgb, var(--acc) 28%, var(--line));
-  background:
-    radial-gradient(90% 140% at 0% 0%, color-mix(in oklab, var(--acc) 13%, transparent), transparent 60%),
-    rgba(246, 243, 238, .03);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 20px 32px;
+  max-width: 900px; margin: 0 auto; padding: 28px 32px; border-radius: 24px;
+  border: 1px solid var(--line); background: rgba(246, 243, 238, .03);
 }
-.sup-ic {
-  width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; color: var(--on-acc);
-  background: var(--acc); box-shadow: 0 0 44px -8px var(--acc);
-}
-.sup-ic :deep(.cup) { width: 30px; height: 30px; }
-.sup h2 { font-size: clamp(1.5rem, 2.6vw, 1.9rem); letter-spacing: -.03em; line-height: 1.1; }
-.sup p { margin: 8px 0 0; font-size: 1.02rem; line-height: 1.55; color: var(--ink2); max-width: 32em; }
-.sup .btn :deep(.cup) { width: 20px; height: 20px; }
-
-/* ── the drifting strip ── */
-.strip {
-  position: relative; overflow: hidden; padding: 6px 0 clamp(20px, 3vw, 40px);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
-}
-.strip-track { display: flex; width: max-content; animation: strip 70s linear infinite; will-change: transform; }
-.strip:hover .strip-track { animation-play-state: paused; }
-@keyframes strip { to { transform: translate3d(-50%, 0, 0); } }
-.strip-it {
-  flex: none; width: clamp(190px, 21vw, 300px); margin-right: clamp(14px, 1.8vw, 26px); padding: 5px;
-  border-radius: 16px; background: linear-gradient(160deg, #2a2a2d, #0d0d0e 40%, #060606);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 24px 44px -26px rgba(0, 0, 0, .9);
-}
-.strip-it:nth-child(even) { transform: translateY(14px); }
-.strip-it img { display: block; width: 100%; height: auto; border-radius: 11px; }
+.sup h2 { font-size: clamp(1.4rem, 2.4vw, 1.75rem); letter-spacing: -.03em; line-height: 1.1; }
+.sup p { margin: 8px 0 0; font-size: 1rem; line-height: 1.55; color: var(--ink2); max-width: 32em; }
 
 /* ── tablet ── */
 @media (max-width: 1080px) {
-  .hero { min-height: 0; }
   .copy, .stage { grid-column: 1 / -1; }
   .stage { max-width: 760px; margin: 28px auto 0; width: 100%; }
   .stage :deep(.af) { margin: 0; }
-  .readout { margin-left: 0; }
+  .dots { margin-left: 0; }
   .split.wide-left, .split.wide-right { grid-template-columns: 1fr; }
   .split.wide-right > .txt { order: 2; }
   #rooms .wrap { grid-template-columns: 1fr; }
@@ -1019,7 +914,7 @@ button.page:hover { background: rgba(246, 243, 238, .04); }
   .facts div { padding: 0 0 0 12px; }
   .facts dt { letter-spacing: .12em; font-size: 10px; }
   .facts dd { font-size: 13.5px; }
-  .readout { margin-top: 30px; }
+  .dots { margin-top: 28px; }
   /* The three drawers become one row to swipe. */
   .trio {
     display: flex; gap: 16px; max-width: none; margin: 0 -20px; padding: 0 20px 8px;
@@ -1031,16 +926,15 @@ button.page:hover { background: rgba(246, 243, 238, .04); }
   .boards { grid-template-columns: 1fr; }
   .also { grid-template-columns: 1fr; }
   .homes { grid-template-columns: 1fr 1fr; }
-  .spec div { grid-template-columns: 80px 1fr; }
   .steps-card { padding: 22px; }
   .rec { padding: 14px; gap: 12px; }
-  .sup { grid-template-columns: 1fr; padding: 26px 22px; justify-items: start; }
-  .sup .btn { width: 100%; }
+  .sup { grid-template-columns: 1fr; padding: 24px 20px; }
+  .sup .kofi { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hp { transition: none; }
   .btn, .more span, .rec, .face, .page, .homes img { transition: none; }
-  .copy > *, .readout, .aurora, .bl, .pulse, .st-in, .st-float, .strip-track,
+  .copy > *, .au-in, .bl, .pulse, .st-in, .st-float,
   .dots button::after, .rec::after, .face::after { animation: none !important; }
   .hero { animation: none; --p: 0; }
   .pulse { display: none; }
