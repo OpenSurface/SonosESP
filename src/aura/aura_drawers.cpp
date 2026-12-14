@@ -624,21 +624,37 @@ static void roomsFill(void) {
         }
     };
 
-    // The group this panel controls, then every other group in list order.
+    // The group this panel controls, then a "Group with ..." section holding
+    // every other group in list order. The section is there even when it is
+    // empty, with a line saying why: grouping is this panel's job, and a
+    // one-room system must not look as if the option was taken away.
     if (selCoord >= 0) groupRows(block(true), selCoord, true);
-    bool headed = false;
+    if (selCoord >= 0) {
+        char lead[48], head[72];
+        deviceName(sonos.getDevice(selCoord), lead, sizeof(lead), &degraded, DR_LOCK_MS);
+        snprintf(head, sizeof(head), "Group with %s", lead);
+        // Full width with its own inset: the drawer's list centres children.
+        lv_obj_t* h = auraLabel(list, &font_text_14, AU_TEXT3, head, 0);
+        lv_obj_set_width(h, SX(W));
+        lv_obj_set_height(h, lv_font_get_line_height(&font_text_14));   // one line, ellipsised
+        lv_label_set_long_mode(h, LV_LABEL_LONG_DOT);
+        lv_obj_set_style_pad_left(h, SX(12), LV_PART_MAIN);
+        lv_obj_set_style_margin_top(h, SY(14), LV_PART_MAIN);
+        lv_obj_set_style_margin_bottom(h, SY(2), LV_PART_MAIN);
+    }
+    int others = 0;
     for (int c = 0; c < cnt; c++) {
         if (coordOf[c] != c || c == selCoord) continue;
-        if (!headed && selCoord >= 0) {
-            // Full width with its own inset: the drawer's list centres children.
-            lv_obj_t* h = auraLabel(list, &font_text_14, AU_TEXT3, "Other rooms", 0);
-            lv_obj_set_width(h, SX(W));
-            lv_obj_set_style_pad_left(h, SX(12), LV_PART_MAIN);
-            lv_obj_set_style_margin_top(h, SY(14), LV_PART_MAIN);
-            lv_obj_set_style_margin_bottom(h, SY(2), LV_PART_MAIN);
-            headed = true;
-        }
+        others++;
         groupRows(block(false), c, false);
+    }
+    if (selCoord >= 0 && others == 0 && cnt > 0) {
+        lv_obj_t* l = auraLabel(list, &font_text_14, AU_TEXT2,
+                                "No other rooms found yet. Every room your Sonos system has shows here, "
+                                "with + to play it together with this one.", 0);
+        lv_obj_set_width(l, SX(W));   // inset like its heading, on both hosts
+        lv_obj_set_style_pad_hor(l, SX(12), LV_PART_MAIN);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
     }
 
     if (cnt == 0) {

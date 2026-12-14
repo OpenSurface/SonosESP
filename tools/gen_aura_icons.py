@@ -106,9 +106,14 @@ def glyph(sheet, cell, i, px):
 
 def emit_font(name, px, icons, sheet, cell):
     bitmap, dsc, lines = [], [], []
+    # The label box is px + base_line tall and LVGL draws the px cell at its top,
+    # so a centred label left every icon base_line/2 HIGH in its disc (measured on
+    # the panel: 2.5 px at 24). Drop each glyph by half the base line so the icon
+    # sits on the centre of the box it is aligned by.
+    drop = (BASE_LINE[px] + 1) // 2
     for i, (iid, _) in enumerate(icons):
         data, bw, bh, ox, oy = glyph(sheet, cell, i, px)
-        dsc.append((len(bitmap), px * 16, bw, bh, ox, px - oy - bh if bh else 0))
+        dsc.append((len(bitmap), px * 16, bw, bh, ox, px - oy - bh - drop if bh else 0))
         lines.append('    /* U+%04X "%s" */' % (CP_BASE + i, iid))
         for k in range(0, len(data), 16):
             lines.append("    " + ", ".join("0x%02x" % b for b in data[k:k + 16]) + ",")

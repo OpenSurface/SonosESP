@@ -150,14 +150,21 @@ void auraPalApply(const AuraPal* p) {
     if (!s_inited) auraInit();
     aura_pal = *p;
     writeStyles(p);
-    // Per style, not NULL: NULL refreshes EVERY object on every screen (all of
-    // Settings, the clock faces, other themes' trees) on each fade step. Per
-    // style, LVGL still walks the tree but only refreshes the objects that use it.
-    lv_style_t* all[] = { &aura_st_bg, &aura_st_surface, &aura_st_raised, &aura_st_line_fill,
-                          &aura_st_accent, &aura_st_fill_text2, &aura_st_text, &aura_st_text2,
-                          &aura_st_text3, &aura_st_text_accent, &aura_st_text_on_accent,
-                          &aura_st_text_line, &aura_st_border, &aura_st_pressed };
-    for (lv_style_t* st : all) lv_obj_report_style_change(st);
+    // Only COLOURS change here: every style keeps the same set of properties,
+    // so nothing about any object's size, layout or text moves. LVGL reads a
+    // style's values at draw time (LV_OBJ_STYLE_CACHE caches only WHICH
+    // properties are set, not their values), so a repaint is all it takes.
+    //
+    // This used lv_obj_report_style_change() on all 14 styles, which walks every
+    // object on EVERY screen - all of Settings, the Library, the clock faces -
+    // and refreshes each one that uses the style with LV_STYLE_PROP_ANY: layout
+    // marked dirty, every label re-measuring and re-wrapping its text. Per fade
+    // step, ~25 times in 360 ms, right as the new cover fades in: the slow,
+    // stuttering track change. A screen that is not showing repaints in full
+    // when it loads, with whatever the styles hold by then.
+    lv_obj_invalidate(lv_screen_active());
+    lv_obj_invalidate(lv_layer_top());
+    lv_obj_invalidate(lv_layer_sys());
 }
 
 // ── cross-fade ──────────────────────────────────────────────────────────────
