@@ -58,7 +58,18 @@ bool auraPlayerBuilt(void);          // the current scr_main is an Aura player
 // Called whenever the art task publishes a cover colour (displayCompletedArt)
 // and when the player shows no artwork (rgb = AURA_HEX_NEUTRAL). Starts the
 // palette cross-fade for every theme that uses Aura screens.
+// (Implemented in aura_palette.cpp.)
 void auraOnCoverColour(uint32_t rgb);
+
+// ── Persisted Aura preferences (aura_palette.cpp; NVS via wifiPrefs) ────────
+// Settings > Appearance writes these through the setters, which persist and
+// apply. LVGL thread only (NVS is not legal from PSRAM-stack tasks).
+extern bool aura_colour_from_cover;   // NVS "au_cover", default true. false = neutral slate always
+extern bool aura_player_clock;        // NVS "au_pclock", default true: the caption under the cover
+                                      // shows time, date and weather instead of "Next"
+void auraPrefsLoad(void);             // once in setup(), before any Aura screen is built
+void auraSetColourFromCover(bool on);
+void auraSetPlayerClock(bool on);     // also calls auraPlayerSync()
 
 // ── Drawers (aura_drawers.cpp) ──────────────────────────────────────────────
 // Built when opened, over whatever screen is active, and deleted when closed or

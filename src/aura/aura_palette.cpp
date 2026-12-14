@@ -7,6 +7,8 @@
  * were reviewed, not an approximation of them.
  */
 #include "aura.h"
+#include "aura_ui.h"
+#include <Preferences.h>
 #include <math.h>
 #include <string.h>
 
@@ -208,4 +210,35 @@ void auraPalAnimateTo(uint32_t dom) {
     lv_anim_set_completed_cb(&s_anim, fadeDone);
     s_anim_running = true;
     lv_anim_start(&s_anim);
+}
+
+// ── cover hook + preferences ────────────────────────────────────────────────
+extern Preferences wifiPrefs;
+bool aura_colour_from_cover = true;
+bool aura_player_clock = true;
+
+void auraPrefsLoad(void) {
+    aura_colour_from_cover = wifiPrefs.getBool("au_cover", true);
+    aura_player_clock      = wifiPrefs.getBool("au_pclock", true);
+}
+
+static uint32_t s_last_cover = AURA_HEX_NEUTRAL;
+
+void auraOnCoverColour(uint32_t rgb) {
+    s_last_cover = rgb & 0xFFFFFF;
+    auraPalAnimateTo(aura_colour_from_cover ? s_last_cover : AURA_HEX_NEUTRAL);
+}
+
+void auraSetColourFromCover(bool on) {
+    if (on == aura_colour_from_cover) return;
+    aura_colour_from_cover = on;
+    wifiPrefs.putBool("au_cover", on);
+    auraPalAnimateTo(on ? s_last_cover : AURA_HEX_NEUTRAL);
+}
+
+void auraSetPlayerClock(bool on) {
+    if (on == aura_player_clock) return;
+    aura_player_clock = on;
+    wifiPrefs.putBool("au_pclock", on);
+    auraPlayerSync();
 }
