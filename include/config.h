@@ -556,20 +556,17 @@
 
 // Clock face style (independent of CLOCK_MODE_*, which controls WHEN it appears)
 // Face indices. These are persisted in NVS, so the order is fixed — see the
-// CLOCK_FACE_SCHEMA migration in clock_face.cpp, which rewrote the pre-1.11
-// numbering when the Classic face was removed.
-#define CLOCK_STYLE_STANDBY    0  // Oversized overlapping two-tone digits
-#define CLOCK_STYLE_ORBIT      1  // Nocturne: sun-path arc + temperature curve
-#define CLOCK_STYLE_MONOLITH   2  // Nocturne: stacked HH/MM, details grid, forecast rail
-#define CLOCK_STYLE_HORIZON    3  // Nocturne: centred clock, ambient glow, forecast chips
-#define CLOCK_STYLE_AMBER     4  // Amber: warm flat clock, weather column, paused track
-// StandBy is the default face: existing users have no clk_style key in NVS, so
-// they pick up this default on upgrade and get the new clock without touching
-// settings. Anyone who explicitly selects Classic has the key written and keeps it.
-// Same rule as DEFAULT_THEME: the fallback for a device that has never chosen a
-// face. Amber matches the default player, so a new install is one design system
-// from the boot screen through to the screensaver.
-#define CLOCK_DEFAULT_STYLE    CLOCK_STYLE_AMBER
+// CLOCK_FACE_SCHEMA migration in clock_face.cpp, which maps every older
+// numbering (pre-1.11 Classic, then StandBy/Orbit/Monolith/Horizon) onto these.
+#define CLOCK_STYLE_AURA       0  // Aura: big digits, forecast and the player bar
+#define CLOCK_STYLE_DUO        1  // Aura: the cover beside the clock, full play controls
+#define CLOCK_STYLE_DIAL       2  // Aura: hands, with the track around the rim
+#define CLOCK_STYLE_QUIET      3  // Aura: just the time
+#define CLOCK_STYLE_AMBER      4  // Amber: warm flat clock, weather column, paused track
+// The fallback for a device that has never chosen a face, the clamp target for
+// an index a downgrade left behind, and where the migration sends removed
+// faces. Duo keeps the clock and the player on one screen.
+#define CLOCK_DEFAULT_STYLE    CLOCK_STYLE_DUO
 
 #define CLOCK_DEFAULT_MODE       0    // Disabled by default
 #define CLOCK_DEFAULT_TIMEOUT    5    // 5 minutes inactivity before clock
