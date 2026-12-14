@@ -23,11 +23,14 @@ withDefaults(defineProps<{
   crop?: 'full' | 'drawer'
   eager?: boolean
   spill?: boolean
-}>(), { index: 0, slab: false, crop: 'full', eager: false, spill: true })
+  /* The hero's extras: a slow zoom on the screen in view and a reflection
+     that crosses the glass each time the screen changes. */
+  motion?: boolean
+}>(), { index: 0, slab: false, crop: 'full', eager: false, spill: true, motion: false })
 </script>
 
 <template>
-  <div class="af" :class="{ slab, drawer: crop === 'drawer' }">
+  <div class="af" :class="{ slab, motion, drawer: crop === 'drawer' }">
     <div v-if="spill" class="af-spill" aria-hidden="true">
       <img v-for="(s, i) in shots" :key="s.src" :class="{ on: i === index }"
            :src="withBase(s.src)" alt="" width="800" height="480"
@@ -43,6 +46,7 @@ withDefaults(defineProps<{
              :loading="eager || i === index ? 'eager' : 'lazy'"
              :fetchpriority="eager && i === 0 ? 'high' : undefined" decoding="async" />
         <span class="af-glass" aria-hidden="true"></span>
+        <span v-if="motion" :key="index" class="af-sweep" aria-hidden="true"></span>
       </div>
     </div>
   </div>
@@ -104,6 +108,18 @@ withDefaults(defineProps<{
   background: linear-gradient(114deg, rgba(255, 255, 255, .06) 0%, rgba(255, 255, 255, .015) 30%, transparent 31%);
 }
 
+.af-sweep {
+  position: absolute; inset: -30% -10%; z-index: 4; pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .05) 44%,
+    rgba(255, 255, 255, .2) 50%, rgba(255, 255, 255, .05) 56%, transparent 62%);
+  transform: translate3d(-110%, 0, 0);
+  animation: af-sweep 1.5s cubic-bezier(.3, .55, .25, 1) .12s both;
+}
+@keyframes af-sweep { to { transform: translate3d(110%, 0, 0); } }
+/* Shorter than the hero's dwell, so a screen is back at 1:1 before it leaves. */
+.af.motion .af-screen img.on { animation: af-zoom 4.6s cubic-bezier(.2, .6, .2, 1) both; }
+@keyframes af-zoom { from { transform: scale(1.055); } to { transform: none; } }
+
 /* ── drawer crop ── */
 .af.drawer .af-screen { aspect-ratio: 3 / 4; }
 .af.drawer .af-screen img { object-fit: cover; object-position: 100% 0; }
@@ -112,7 +128,11 @@ withDefaults(defineProps<{
 .af.drawer .af-glass { display: none; }
 
 /* ── the hero slab ── */
-.af.slab { perspective: 2200px; }
+.af.slab { perspective: 2200px; --by: -16deg; --bx: 7deg; --bz: 1.1deg; }
+.af.slab .af-glass {
+  inset: 0 -12%;
+  transform: translate3d(calc(var(--mx, 0) * 7%), 0, 0);
+}
 .af.slab .af-body {
   padding: 3%; padding-left: 3.6%; border-radius: clamp(16px, 2.6vw, 30px);
   background: linear-gradient(155deg, #232326 0%, #0e0e0f 46%, #060606 100%);
@@ -124,8 +144,16 @@ withDefaults(defineProps<{
     13px 15px 0 -4px #020202,
     44px 64px 90px -24px rgba(0, 0, 0, .9),
     0 0 130px -10px color-mix(in srgb, var(--tone) 34%, transparent);
-  transform: rotateY(-16deg) rotateX(7deg) rotateZ(1.1deg);
+  /* The rest pose is --by/--bx/--bz. The page may add to it: --mx/--my follow
+     the pointer (-1..1), --e is the entrance (1 to 0) and --p the scroll past
+     the hero (0 to 1), which lays the slab flat. */
+  --k: calc(1 - var(--p, 0));
+  transform:
+    rotateY(calc((var(--by) + var(--mx, 0) * 7deg + var(--e, 0) * 12deg) * var(--k)))
+    rotateX(calc((var(--bx) - var(--my, 0) * 5deg + var(--e, 0) * 14deg) * var(--k)))
+    rotateZ(calc(var(--bz) * var(--k)));
   transform-origin: 40% 50%;
+  will-change: transform;
 }
 .af.slab .af-screen { border-radius: clamp(4px, .6vw, 8px); }
 .af.slab .af-spill { inset: -4% -2% -8% 4%; transform: rotate(1deg); }
@@ -136,7 +164,7 @@ withDefaults(defineProps<{
   box-shadow: 0 0 0 1px rgba(255, 255, 255, .05); transform: translateX(-50%);
 }
 @media (max-width: 1080px) {
-  .af.slab .af-body { transform: rotateY(-11deg) rotateX(6deg) rotateZ(.8deg); }
+  .af.slab { --by: -11deg; --bx: 6deg; --bz: .8deg; }
 }
 @media (max-width: 720px) {
   /* Phones: flat and centred. A tilt this narrow only costs pixels. */
@@ -155,5 +183,8 @@ withDefaults(defineProps<{
 }
 @media (prefers-reduced-motion: reduce) {
   .af-spill img, .af-screen img, .af-screen img.on { transition: none; }
+  .af.motion .af-screen img.on { animation: none; }
+  .af-sweep { display: none; }
+  .af.slab .af-glass { transform: none; }
 }
 </style>

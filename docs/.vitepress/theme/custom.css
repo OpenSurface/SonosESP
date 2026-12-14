@@ -358,3 +358,8 @@ html:has(.home-page) { scroll-behavior: smooth; scroll-padding-top: 76px; }
    eases every glow, button and highlighted word on the page together. */
 @property --acc  { syntax: '<color>'; inherits: true; initial-value: #EEE6DE; }
 @property --tone { syntax: '<color>'; inherits: true; initial-value: #4F6BB5; }
+@property --tone2 { syntax: '<color>'; inherits: true; initial-value: #2B3FA0; }
+/* The hero's motion inputs, registered as numbers so CSS can animate them:
+   --p is the scroll past the hero (0 to 1), --e its entrance (1 to 0). */
+@property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --e { syntax: '<number>'; inherits: true; initial-value: 0; }
