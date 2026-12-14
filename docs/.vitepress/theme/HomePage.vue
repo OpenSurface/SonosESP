@@ -2,6 +2,7 @@
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { withBase } from 'vitepress'
 import AuraFrame from './AuraFrame.vue'
+import CupIcon from './CupIcon.vue'
 
 /* ── The colours ────────────────────────────────────────────────────────────
    On the panel, the accent comes from the album cover. On this page it comes
@@ -90,6 +91,11 @@ const faces = [
     alt: 'The Amber clock face: stacked hour and minutes, weather details, a mini player and an hourly forecast' },
 ]
 const faceIdx = ref(0)
+/* The strip under the hero: the clock captures, twice over, so that sliding it
+   by half its width lands exactly where it started. */
+const stripSet = ['/aura/clock-aura.webp', '/aura/clock-duo-photo.webp', '/aura/clock-dial.webp',
+  '/aura/clock-amber.webp', '/aura/clock-quiet.webp', '/aura/clock-duo.webp']
+const strip = [...stripSet, ...stripSet]
 
 /* The two pickers above step by themselves while their section owns the page,
    until the visitor picks one. */
@@ -138,6 +144,7 @@ const sectionPal: Record<string, () => Pal> = {
   updates:  () => PAL.orange,
   install:  () => PAL.gold,
   stats:    () => PAL.ok,
+  support:  () => PAL.orange,
 }
 const active = ref('hero')
 const rootVars = computed(() => {
@@ -319,6 +326,16 @@ const one = (src: string, alt: string) => [{ src, alt }]
           </figure>
         </div>
       </section>
+
+      <!-- The clock faces, drifting. Decoration: the faces are named and
+           described in their own section below. -->
+      <div class="strip" aria-hidden="true">
+        <div class="strip-track">
+          <span v-for="(s, i) in strip" :key="i" class="strip-it">
+            <img :src="withBase(s)" alt="" width="800" height="480" loading="lazy" decoding="async" />
+          </span>
+        </div>
+      </div>
 
       <!-- ══ Cover colour ══════════════════════════════════════════════════ -->
       <section id="colour" class="sec" data-sec="colour" :style="secVars('colour')">
@@ -583,6 +600,22 @@ const one = (src: string, alt: string) => [{ src, alt }]
             Counted anonymously at startup. It can be turned off on the panel.
             <a href="https://github.com/OpenSurface/SonosESP/blob/main/PRIVACY.md" target="_blank" rel="noopener">What is sent</a>
           </p>
+        </div>
+      </section>
+
+      <!-- ══ Support ═══════════════════════════════════════════════════════ -->
+      <section id="support" class="sec support" data-sec="support" :style="secVars('support')">
+        <div class="wrap">
+          <div class="sup" data-rv>
+            <span class="sup-ic" aria-hidden="true"><CupIcon /></span>
+            <div class="sup-t">
+              <h2>Support</h2>
+              <p>SonosESP is free. If you use it, you can support its development on Ko-fi.</p>
+            </div>
+            <a class="btn acc" href="https://ko-fi.com/pizzapasta" target="_blank" rel="noopener">
+              <CupIcon /><span>Buy me a coffee</span>
+            </a>
+          </div>
         </div>
       </section>
     </main>
@@ -919,6 +952,45 @@ button.page:hover { background: rgba(246, 243, 238, .04); }
 .stats { padding-top: 0; }
 .stats .fine { margin-top: 0; }
 
+/* ── support ── */
+/* The card keeps the orange whatever the page is following: it is short, so
+   the stats above it usually still own the page colour. */
+.support { padding-top: 0; }
+.hp .support { --acc: #FFAE73; }
+.sup {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 24px 28px;
+  max-width: 980px; margin: 0 auto; padding: 30px 34px; border-radius: 28px;
+  border: 1px solid color-mix(in srgb, var(--acc) 28%, var(--line));
+  background:
+    radial-gradient(90% 140% at 0% 0%, color-mix(in oklab, var(--acc) 13%, transparent), transparent 60%),
+    rgba(246, 243, 238, .03);
+}
+.sup-ic {
+  width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; color: var(--on-acc);
+  background: var(--acc); box-shadow: 0 0 44px -8px var(--acc);
+}
+.sup-ic :deep(.cup) { width: 30px; height: 30px; }
+.sup h2 { font-size: clamp(1.5rem, 2.6vw, 1.9rem); letter-spacing: -.03em; line-height: 1.1; }
+.sup p { margin: 8px 0 0; font-size: 1.02rem; line-height: 1.55; color: var(--ink2); max-width: 32em; }
+.sup .btn :deep(.cup) { width: 20px; height: 20px; }
+
+/* ── the drifting strip ── */
+.strip {
+  position: relative; overflow: hidden; padding: 6px 0 clamp(20px, 3vw, 40px);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+}
+.strip-track { display: flex; width: max-content; animation: strip 70s linear infinite; will-change: transform; }
+.strip:hover .strip-track { animation-play-state: paused; }
+@keyframes strip { to { transform: translate3d(-50%, 0, 0); } }
+.strip-it {
+  flex: none; width: clamp(190px, 21vw, 300px); margin-right: clamp(14px, 1.8vw, 26px); padding: 5px;
+  border-radius: 16px; background: linear-gradient(160deg, #2a2a2d, #0d0d0e 40%, #060606);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 24px 44px -26px rgba(0, 0, 0, .9);
+}
+.strip-it:nth-child(even) { transform: translateY(14px); }
+.strip-it img { display: block; width: 100%; height: auto; border-radius: 11px; }
+
 /* ── tablet ── */
 @media (max-width: 1080px) {
   .hero { min-height: 0; }
@@ -962,11 +1034,13 @@ button.page:hover { background: rgba(246, 243, 238, .04); }
   .spec div { grid-template-columns: 80px 1fr; }
   .steps-card { padding: 22px; }
   .rec { padding: 14px; gap: 12px; }
+  .sup { grid-template-columns: 1fr; padding: 26px 22px; justify-items: start; }
+  .sup .btn { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hp { transition: none; }
   .btn, .more span, .rec, .face, .page, .homes img { transition: none; }
-  .copy > *, .readout, .aurora, .bl, .pulse, .st-in, .st-float,
+  .copy > *, .readout, .aurora, .bl, .pulse, .st-in, .st-float, .strip-track,
   .dots button::after, .rec::after, .face::after { animation: none !important; }
   .hero { animation: none; --p: 0; }
   .pulse { display: none; }
