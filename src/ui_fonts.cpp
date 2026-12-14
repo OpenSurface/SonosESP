@@ -26,6 +26,18 @@ lv_font_t font_batt_16;   // battery glyphs (issue #165), sized as font_icon_16
 lv_font_t font_icon_wx_32;
 lv_font_t font_icon_wx_64;
 
+// Aura icon faces (tools/gen_aura_icons.py). They chain through MDI to text,
+// like font_icon_*: shared code (updateUI, the OTA and Wi-Fi handlers) writes
+// MDI glyphs into labels Aura owns, and those must not render as tofu.
+LV_FONT_DECLARE(lv_font_aura_16);
+LV_FONT_DECLARE(lv_font_aura_24);
+LV_FONT_DECLARE(lv_font_aura_32);
+LV_FONT_DECLARE(lv_font_aura_40);
+lv_font_t font_aura_16;
+lv_font_t font_aura_24;
+lv_font_t font_aura_32;
+lv_font_t font_aura_40;
+
 // Intermediate links in the icon fallback chain — see the note on uiFontsInit().
 LV_FONT_DECLARE(lv_font_mdi_16);
 LV_FONT_DECLARE(lv_font_mdi_24);
@@ -100,6 +112,10 @@ void uiFontsInit(void) {
     WIRE(font_icon_32, lv_font_amber_40, mdi_fb_32);   // 32 -> 40
     WIRE(font_icon_40, lv_font_amber_40, mdi_fb_40);   // 40 -> 50, held at 40
     WIRE(font_batt_16, lv_font_amber_batt_24, mdi_fb_16);   // 16 -> 20, snapped to 24, as font_icon_16
+    WIRE(font_aura_16, lv_font_aura_24, mdi_fb_16);   // same snapping as font_icon_*
+    WIRE(font_aura_24, lv_font_aura_32, mdi_fb_24);
+    WIRE(font_aura_32, lv_font_aura_40, mdi_fb_32);
+    WIRE(font_aura_40, lv_font_aura_40, mdi_fb_40);
     // 32 -> 40, but there is no 40px weather face, and snapping UP to 64 does
     // not fit: the forecast rail stacks hour + icon + temperature in a fixed
     // cell, and 18 + 64 + 18 + 12 = 112px needs more room than the 102px that
@@ -137,6 +153,10 @@ void uiFontsInit(void) {
     WIRE(font_icon_32, lv_font_amber_32, mdi_fb_32);
     WIRE(font_icon_40, lv_font_amber_40, mdi_fb_40);
     WIRE(font_batt_16, lv_font_amber_batt_16, mdi_fb_16);
+    WIRE(font_aura_16, lv_font_aura_16, mdi_fb_16);
+    WIRE(font_aura_24, lv_font_aura_24, mdi_fb_24);
+    WIRE(font_aura_32, lv_font_aura_32, mdi_fb_32);
+    WIRE(font_aura_40, lv_font_aura_40, mdi_fb_40);
     font_icon_wx_32 = lv_font_amber_wx_32;
     font_icon_wx_64 = lv_font_amber_wx_64;
 #endif
