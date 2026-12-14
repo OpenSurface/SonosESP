@@ -1,8 +1,8 @@
 /**
- * Aura settings - the frame the five section files share (private).
+ * Aura settings - the frame the six section files share (private).
  *
  * Geometry is the design's (_settings.py / _settings2.py), in 800x480 design px:
- *   rail      x 0..216     back + "Settings", five sections, mini transport at y 416
+ *   rail      x 0..216     back + "Settings", six sections, mini transport at y 416
  *   content   x 232..784   title at y 22, the card list from y 68 to the bottom edge
  * Cards are the surface role, radius 16; rows are divided by a hairline inset 20.
  *
@@ -41,7 +41,7 @@ lv_obj_t* asScreen(AuraSection active, const char* title, bool back_chevron,
                    lv_event_cb_t back_cb);
 // The scrolling card list for a screen built by asScreen (x 232, y 68).
 lv_obj_t* asList(lv_obj_t* scr);
-// The five section screens, as built by the section files.
+// The six section screens, as built by the section files.
 void      asRegisterSection(AuraSection s, lv_obj_t* scr);
 lv_obj_t* asSectionScreen(AuraSection s);
 // Loads a screen without animation (each screen owns its rail; see ui_sidebar).
@@ -127,6 +127,7 @@ lv_obj_t* asTextEntryScreen(void);
 void asBuildAppearance(void);
 void asBuildScreen(void);
 void asBuildClock(void);
+void asBuildSpeakers(void);
 void asBuildNetwork(void);
 void asBuildSystem(void);
 

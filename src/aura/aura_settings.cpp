@@ -84,9 +84,10 @@ static uint8_t     s_rail_count = 0;
 static lv_timer_t* s_rail_timer = nullptr;
 static lv_obj_t*   s_sections[AURA_SET_COUNT];
 
-static const char* const NAV_NAME[AURA_SET_COUNT] = { "Appearance", "Screen", "Clock", "Network", "System" };
-static const char* const NAV_ICON[AURA_SET_COUNT] = { AU_IC_PALETTE, AU_IC_SUN, AU_IC_CLOCK, AU_IC_WIFI,
-                                                      AU_IC_SLIDERS };
+static const char* const NAV_NAME[AURA_SET_COUNT] = { "Appearance", "Screen", "Clock", "Speakers", "Network",
+                                                      "System" };
+static const char* const NAV_ICON[AURA_SET_COUNT] = { AU_IC_PALETTE, AU_IC_SUN, AU_IC_CLOCK, AU_IC_GROUP,
+                                                      AU_IC_WIFI, AU_IC_SLIDERS };
 
 static void railWrite(AsRail& r) {
     // Snapshot under deviceMutex, LVGL only after it is released. Before
@@ -183,7 +184,8 @@ static void buildRail(lv_obj_t* scr, AuraSection active) {
 
     for (int i = 0; i < AURA_SET_COUNT; i++) {
         const bool on = (i == (int)active);
-        lv_obj_t* item = auraTap(scr, 12, 88 + i * 56, 192, 52, on ? AU_FILL_RAISED : AU_FILL_NONE, 16,
+        // Six sections at 52 px end at y 396, clear of the mini transport at 416.
+        lv_obj_t* item = auraTap(scr, 12, 84 + i * 52, 192, 48, on ? AU_FILL_RAISED : AU_FILL_NONE, 14,
                                  railNav, (void*)(intptr_t)i);
         lv_obj_t* ic = auraIcon(item, &font_aura_24, on ? AU_ACCENT : AU_TEXT2, NAV_ICON[i]);
         lv_obj_align(ic, LV_ALIGN_LEFT_MID, SX(16), 0);
@@ -850,6 +852,7 @@ void createAuraSettings(void) {
     asBuildAppearance();
     asBuildScreen();
     asBuildClock();
+    asBuildSpeakers();
     asBuildNetwork();
     // The legacy entry points keep landing somewhere sensible: ev_settings
     // loads scr_general (falling back to scr_settings).
@@ -857,9 +860,8 @@ void createAuraSettings(void) {
     scr_settings = scr_general;
     scr_display  = asSectionScreen(AURA_SET_SCREEN);
     scr_clock_settings = asSectionScreen(AURA_SET_CLOCK);
-    // ev_devices loads scr_devices. Speaker search now lives in Network; take
-    // the slot only when nothing else (a legacy Speakers screen) holds it.
-    if (!scr_devices) scr_devices = asSectionScreen(AURA_SET_NETWORK);
+    // ev_devices loads scr_devices: the rooms and groups, as it always did.
+    if (!scr_devices) scr_devices = asSectionScreen(AURA_SET_SPEAKERS);
 }
 
 void auraOpenSettings(AuraSection s) {

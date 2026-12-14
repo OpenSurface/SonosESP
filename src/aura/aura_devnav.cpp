@@ -4,7 +4,8 @@
  * build sets -DAURA_DEV_NAV=1 (e.g. PLATFORMIO_BUILD_FLAGS="-DAURA_DEV_NAV=1"):
  * the project does not ship a remote-navigation surface (tools/capture_tour.py).
  *
- *   nav player | rooms | queue | sleep | library | update | set <0-4> | clock
+ *   nav player | rooms | queue | sleep | library | update | set <0-5> | clock
+ *       | boot | theme N | lyrics (a made-up song over the cover, now) | scan (find speakers)
  *
  * Runs on the LVGL thread (screenshotPoll), so screen loads are legal here.
  */
@@ -47,6 +48,8 @@ bool auraDevNavCommand(const char* cmd) {
         if (s >= 0 && s < AURA_SET_COUNT) { toPlayer(); auraOpenSettings((AuraSection)s); }
     }
     else if (!strcmp(a, "clock"))   { toPlayer(); aura_dev_force_clock = true; }
+    else if (!strcmp(a, "lyrics"))  { extern void lyricsDevInject(void); toPlayer(); lyricsDevInject(); }
+    else if (!strcmp(a, "scan"))    { toPlayer(); sonos.discoverDevices(); sonos.refreshGroupTopology(true); }
     else if (!strcmp(a, "boot")) {
         // The start-up screen as it looks mid-boot: display and Wi-Fi known,
         // speakers still searching. `nav player` dismisses it.
@@ -60,7 +63,7 @@ bool auraDevNavCommand(const char* cmd) {
         int t = atoi(a + 6);
         if (t >= 0 && t < THEME_COUNT) { toPlayer(); themeSet((uint8_t)t); }
     }
-    else { Serial.println("[nav] player|rooms|queue|sleep|library|update|set N|clock|theme N|boot"); return true; }
+    else { Serial.println("[nav] player|rooms|queue|sleep|library|update|set N|clock|theme N|boot|lyrics|scan"); return true; }
     Serial.printf("[nav] %s\n", a);
     return true;
 }

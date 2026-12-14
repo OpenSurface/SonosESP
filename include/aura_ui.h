@@ -80,7 +80,17 @@ void auraSetHomeClock(bool on);
 // ── Drawers (aura_drawers.cpp) ──────────────────────────────────────────────
 // Built when opened, over whatever screen is active, and deleted when closed or
 // when the screen changes - so nothing in them can outlive its parent.
+// ── Lyrics reel (aura_lyrics.cpp) ───────────────────────────────────────────
+void auraLyricsBuild(lv_obj_t* cover);   // once per player, inside the cover box
+void auraLyricsAllow(bool on);           // the toggle and the mode: may lyrics show at all
+
 bool auraShowRooms(void);
+// The same Rooms list drawn into Settings > Speakers: attach when its screen
+// loads (draws, then reads the topology and draws again), detach when it
+// unloads, tick once a second while it shows (keeps the volume honest).
+void auraRoomsAttach(lv_obj_t* list, lv_obj_t* sub, int w);
+void auraRoomsDetach(lv_obj_t* list);
+void auraRoomsTick(void);
 bool auraShowQueue(void);
 bool auraShowSleep(void);
 void auraCloseDrawer(void);
@@ -99,6 +109,7 @@ typedef enum {
     AURA_SET_APPEARANCE = 0,
     AURA_SET_SCREEN,
     AURA_SET_CLOCK,
+    AURA_SET_SPEAKERS,
     AURA_SET_NETWORK,
     AURA_SET_SYSTEM,
     AURA_SET_COUNT

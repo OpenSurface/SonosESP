@@ -99,9 +99,6 @@
 #define AP_UTIL_W    48
 #define AP_UTIL_H    44
 #define AP_UTIL_STEP 92           // (AP_CW - 48) / 3
-#define AP_LYR_PAD   28           // lyrics: 364 px of text inside the 420 cover
-#define AP_LYR_W     364
-#define AP_LYR_GAP   18
 #define AP_PARK_X    900
 #define AP_PARK_Y    600
 
@@ -121,8 +118,6 @@
 #define NS_NET_Y     388
 #define NS_NET_H     24
 
-// Lyric scrim: the design's 88 % ground over the cover.
-#define AP_LYR_SCRIM_OPA 224
 // The Wi-Fi-lost banner: mix(warn, ground, 0.84) is the warn tone at 16 %
 // over the ground, which keeps it right for every cover.
 #define AP_WARN_FILL_OPA 41
@@ -137,9 +132,6 @@ enum ApMode : uint8_t { AP_NODEV, AP_MUSIC, AP_IDLE, AP_RADIO, AP_LINEIN, AP_TV 
 static lv_obj_t* s_scr = nullptr;
 static lv_timer_t* s_timer = nullptr;
 
-static lv_obj_t* s_lyr_slot = nullptr;      // hides the lyrics while the toggle is off
-static lv_obj_t* s_lyr_box  = nullptr;      // lyrics.cpp's container, restyled
-static lv_obj_t* s_lyr_cur  = nullptr;      // its current line
 
 static lv_obj_t* s_pill = nullptr, *s_pill_dot = nullptr;
 static lv_obj_t* s_btn_lib = nullptr, *s_btn_gear = nullptr;
@@ -182,7 +174,6 @@ static int      s_clk_key = -1;
 static int      s_wx_key = -1;
 static int      s_bat_key = -2;
 static int      s_tick = 0;
-static String   s_lyr_last;
 
 // File-local styles for colours that are NOT palette roles.
 static lv_style_t s_st_warn_fill, s_st_warn_text, s_st_bad_text, s_st_dim_dot;
@@ -372,7 +363,6 @@ static void onScreenDelete(lv_event_t* e) {
     if ((lv_obj_t*)lv_event_get_current_target(e) != s_scr) return;
     if (s_timer) { lv_timer_delete(s_timer); s_timer = nullptr; }
     s_scr = nullptr;
-    s_lyr_slot = s_lyr_box = s_lyr_cur = nullptr;
     s_pill = s_pill_dot = s_btn_lib = s_btn_gear = nullptr;
     s_banner = s_banner_ic = s_banner_txt = nullptr;
     s_live = s_live_rule = s_live_src = nullptr;
@@ -383,80 +373,6 @@ static void onScreenDelete(lv_event_t* e) {
     s_clk_time = s_clk_ampm = s_clk_date = nullptr;
     s_cap_bat_ic = s_cap_bat_txt = s_wx_ic = s_wx_temp = s_cap_icon = nullptr;
     s_empty = s_empty_sub = s_empty_scan_txt = s_empty_net = nullptr;
-}
-
-// ── Lyrics over the cover ───────────────────────────────────────────────────
-// lyrics.cpp rewrites the three lines only when the line index changes, so the
-// current line's size is re-fitted here whenever its text changes: 32 px while
-// it fits three rows, then 24, then 20. Long lines are the songwriter's, and the
-// rhyme is at the end, so the size gives way before the words do.
-static void fitLyric(void) {
-    if (!s_lyr_cur || !s_lyr_slot || lv_obj_has_flag(s_lyr_slot, LV_OBJ_FLAG_HIDDEN)) return;
-    const char* cur = lv_label_get_text(s_lyr_cur);
-    if (s_lyr_last == cur) return;
-    s_lyr_last = cur;
-    static lv_font_t* const ladder[] = { &font_text_32, &font_text_24, &font_text_20 };
-    static const int rows[] = { 3, 4, 5 };
-    const int32_t w = SMIN(AP_LYR_W);
-    for (int i = 0; i < 3; i++) {
-        lv_point_t p;
-        lv_text_get_size(&p, cur, ladder[i], 0, 0, w, LV_TEXT_FLAG_NONE);
-        if (p.y <= rows[i] * lv_font_get_line_height(ladder[i]) || i == 2) {
-            if (lv_obj_get_style_text_font(s_lyr_cur, LV_PART_MAIN) != ladder[i])
-                lv_obj_set_style_text_font(s_lyr_cur, ladder[i], LV_PART_MAIN);
-            return;
-        }
-    }
-}
-
-static void buildLyrics(lv_obj_t* parent) {
-    // A wrapper this file owns: lyrics.cpp shows and hides its container on its
-    // own schedule, and the toggle has to be able to overrule it.
-    s_lyr_slot = auraBox(parent, -1, -1, -1, -1, AU_FILL_NONE, 0);
-    lv_obj_set_size(s_lyr_slot, ART_PX, ART_PX);
-    lv_obj_set_pos(s_lyr_slot, 0, 0);
-
-    createLyricsOverlay(s_lyr_slot);   // exactly once per build: lyrics.cpp keeps one pointer
-    s_lyr_box = lv_obj_get_child(s_lyr_slot, 0);
-    if (!s_lyr_box) return;
-
-    // Flat scrim, not lyrics.cpp's gradient: the ground at 88 % over the cover.
-    lv_obj_remove_local_style_prop(s_lyr_box, LV_STYLE_BG_COLOR, LV_PART_MAIN);
-    lv_obj_remove_local_style_prop(s_lyr_box, LV_STYLE_BG_GRAD_COLOR, LV_PART_MAIN);
-    lv_obj_remove_local_style_prop(s_lyr_box, LV_STYLE_BG_GRAD_DIR, LV_PART_MAIN);
-    lv_obj_remove_local_style_prop(s_lyr_box, LV_STYLE_BG_MAIN_OPA, LV_PART_MAIN);
-    lv_obj_remove_local_style_prop(s_lyr_box, LV_STYLE_BG_GRAD_OPA, LV_PART_MAIN);
-    lv_obj_add_style(s_lyr_box, &aura_st_bg, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(s_lyr_box, AP_LYR_SCRIM_OPA, LV_PART_MAIN);
-    lv_obj_set_style_radius(s_lyr_box, SMIN(AP_ART_R), LV_PART_MAIN);
-    lv_obj_set_size(s_lyr_box, ART_PX, ART_PX);
-    lv_obj_align(s_lyr_box, LV_ALIGN_CENTER, 0, 0);
-    lv_obj_set_style_pad_all(s_lyr_box, SMIN(AP_LYR_PAD), LV_PART_MAIN);
-    lv_obj_set_style_pad_row(s_lyr_box, SMIN(AP_LYR_GAP), LV_PART_MAIN);
-    lv_obj_set_flex_align(s_lyr_box, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-
-    // prev / current / next, in lyrics.cpp's creation order. They wrap (the
-    // board sets them as paragraphs); a neighbour gets two rows at most.
-    lv_font_t* const fonts[3] = { &font_text_20, &font_text_32, &font_text_20 };
-    const AuraInk inks[3] = { AU_TEXT3, AU_TEXT, AU_TEXT2 };
-    for (int i = 0; i < 3; i++) {
-        lv_obj_t* l = lv_obj_get_child(s_lyr_box, i);
-        if (!l) continue;
-        lv_obj_remove_local_style_prop(l, LV_STYLE_TEXT_COLOR, LV_PART_MAIN);
-        auraSetInk(l, inks[i]);
-        lv_obj_set_style_text_font(l, fonts[i], LV_PART_MAIN);
-        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_LEFT, LV_PART_MAIN);
-        lv_obj_set_width(l, SMIN(AP_LYR_W));
-        lv_obj_set_height(l, LV_SIZE_CONTENT);
-        lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
-        if (i != 1) lv_obj_set_style_max_height(l, 2 * lv_font_get_line_height(fonts[i]), LV_PART_MAIN);
-    }
-    s_lyr_cur = lv_obj_get_child(s_lyr_box, 1);
-    s_lyr_last = "";
-
-    // A fresh overlay is blank until the line index next changes; forgetting
-    // the index makes the next position tick write all three lines (map 8.2).
-    current_lyric_index = -1;
 }
 
 // ── Track labels ────────────────────────────────────────────────────────────
@@ -539,7 +455,8 @@ static void buildArt(void) {
         lv_obj_set_hidden(*h.sub, true);
     }
 
-    buildLyrics(panel_art);
+    // The lyrics reel (aura_lyrics.cpp): over the cover, under the ring.
+    auraLyricsBuild(panel_art);
 
     // The hairline ring sits above the art and the scrim, so a dark cover
     // keeps its edge against the dark ground.
@@ -1168,7 +1085,7 @@ void auraPlayerSync(void) {
         if (lyrics_enabled) k = have ? AU_ACCENT : (lyrics_fetching ? AU_TEXT2 : AU_LINE);
         paintToggle(TG_LYRICS, k, lyrics_enabled, true);
     }
-    vis(s_lyr_slot, lyrics_enabled && modes_ok);
+    auraLyricsAllow(lyrics_enabled && modes_ok);
 
     // Sleep timer: minutes left in accent beside the glyph while one runs.
     const int left = sonos.sleepTimerRemaining();
@@ -1196,12 +1113,11 @@ void auraPlayerSync(void) {
     }
 }
 
-// 200 ms: the lyric fit needs to follow line changes; everything else runs at
-// 1 s through the full sync. Only while this player is the active screen, which
+// The full sync once a second (the lyrics reel keeps its own 40 ms clock in
+// aura_lyrics.cpp). Only while this player is the active screen, which
 // also keeps it quiet during setup()'s bootPump (G7: no device, no mutex yet).
 static void tickCb(lv_timer_t*) {
     if (!auraPlayerBuilt() || lv_screen_active() != s_scr) return;
-    fitLyric();
     if (++s_tick >= 5) {
         s_tick = 0;
         auraPlayerSync();
@@ -1226,7 +1142,6 @@ void buildAuraPlayer(void) {
     s_wx_key = -1;
     s_bat_key = -2;
     s_tick = 0;
-    s_lyr_last = "";
 
     s_scr = auraScreen();
     scr_main = s_scr;

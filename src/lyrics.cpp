@@ -29,6 +29,8 @@ volatile bool lyrics_abort_requested = false;  // Abort flag for rapid track cha
 // NULL and re-initialise a TCB that was still queued for deletion → scheduler corruption.
 static volatile unsigned long lyrics_task_exit_ms = 0;
 int current_lyric_index = -1;
+volatile uint32_t lyrics_gen = 0;      // see lyrics.h
+static volatile int lyrics_pos_ms = 0; // the last position updateLyricsDisplay() was given
 
 // Pending fetch parameters (use fixed buffers to avoid String allocation overhead)
 static char pending_artist[128];
@@ -423,6 +425,7 @@ static void lyricsTaskFunc(void* param) {
                 parseLRC(String(synced));
                 if (lyric_count > 0) {
                     current_lyric_index = -1;
+                    lyrics_gen++;
                     lyrics_ready = true;
                     Serial.printf("[LYRICS] Ready: %d lines\n", lyric_count);
                     strncpy(lyrics_status_msg, "Synced lyrics available", sizeof(lyrics_status_msg) - 1);
@@ -546,6 +549,7 @@ void clearLyrics() {
     lyrics_ready = false;
     lyric_count = 0;
     current_lyric_index = -1;
+    lyrics_gen++;
     setLyricsVisible(false);
     updateLyricsStatus();  // Clear status indicator
 }
@@ -664,6 +668,7 @@ static void lyricsShow() {
 
 // Position is in milliseconds — see the declaration in lyrics.h.
 void updateLyricsDisplay(int pos_ms) {
+    lyrics_pos_ms = pos_ms;
     if (!lyrics_container || !lyric_lines) return;  // Check buffer allocated
     if (!lyrics_ready || !lyrics_enabled || lyric_count == 0) {
         lyricsHide();
@@ -745,6 +750,55 @@ const char* lyricsCurrentText() {
     if (!lyric_lines || !lyrics_ready) return "";
     if (current_lyric_index < 0 || current_lyric_index >= lyric_count) return "";
     return lyric_lines[current_lyric_index].text;
+}
+
+#if AURA_DEV_NAV
+// Dev only (`nav lyrics`): a made-up song around the current position, so the
+// reel can be watched on a track that has no synced lyrics. A long break after
+// the fourth line brings the dots up.
+void lyricsDevInject(void) {
+    if (!lyric_lines) return;
+    static const char* const L[] = {
+        "Morning light across the kitchen floor",
+        "Coffee cooling where you left it",
+        "Radio low, a song I almost know",
+        "And the window full of weather",
+        "Every room remembers how we sang",
+        "Even the quiet ones",
+        "Turn it up, turn it up, the house is awake",
+        "And the walls are humming back",
+        "Hold the last note longer than you should",
+        "Let it ring",
+    };
+    const int n = (int)(sizeof(L) / sizeof(L[0]));
+    lyrics_ready = false;
+    int t = lyrics_pos_ms + 1500;
+    for (int i = 0; i < n; i++) {
+        if (i == 4) t += 9000;
+        lyric_lines[i].time_ms = t;
+        strncpy(lyric_lines[i].text, L[i], MAX_LYRIC_TEXT - 1);
+        lyric_lines[i].text[MAX_LYRIC_TEXT - 1] = '\0';
+        t += 2600 + (i % 3) * 700;
+    }
+    lyric_count = n;
+    current_lyric_index = -1;
+    lyrics_gen++;
+    lyrics_ready = true;
+}
+#endif
+
+const char* lyricsLineText(int i) {
+    if (!lyric_lines || !lyrics_ready || i < 0 || i >= lyric_count) return "";
+    return lyric_lines[i].text;
+}
+
+int lyricsLineTimeMs(int i) {
+    if (!lyric_lines || !lyrics_ready || i < 0 || i >= lyric_count) return 0;
+    return lyric_lines[i].time_ms;
+}
+
+int lyricsPositionMs() {
+    return lyrics_pos_ms;
 }
 
 void setLyricsVisible(bool show) {

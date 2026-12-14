@@ -33,6 +33,7 @@
 #include "aura.h"
 #include "aura_ui.h"
 #include "sleep_timer.h"
+#include "ui_battery.h"
 #include <string.h>
 
 // ── Geometry, 800x480 design px ─────────────────────────────────────────────
@@ -74,6 +75,17 @@ static lv_obj_t*   rm_scan_lbl   = nullptr;
 static bool        rm_dragging   = false;
 static uint32_t    rm_release_ms = 0;
 static int         rm_coord_idx  = -1;        // coordinator of the selected room's group
+// Where the Rooms list is drawn now: the drawer, or Settings > Speakers.
+typedef struct {
+    lv_obj_t* list;   // where the rows go
+    lv_obj_t* sub;    // a status line the actions write to (may be null)
+    int       w;      // the rows' width, design px
+    bool      drawer; // the Rooms drawer (true) or Settings > Speakers
+} RoomsHost;
+static RoomsHost rm_host = { nullptr, nullptr, 0, false };
+static bool      rm_dirty = false;               // a refresh was skipped under a finger
+static int8_t    rm_members[MAX_SONOS_DEVICES];  // the selected group's other rooms
+static int       rm_member_n = 0;
 
 // Queue
 enum { Q_SCROLL_KEEP = 0, Q_SCROLL_CURRENT, Q_SCROLL_TOP, Q_SCROLL_BOTTOM };
@@ -189,9 +201,12 @@ static void onRootDelete(lv_event_t* e) {
     dr_kind = DR_NONE;
     dr_root = dr_screen = dr_panel = dr_sub = dr_list = nullptr;
     dr_dirty = false;
-    rm_vol_slider = rm_vol_lbl = rm_scan_lbl = nullptr;
-    rm_dragging = false;
-    rm_coord_idx = -1;
+    if (rm_host.drawer) {
+        rm_host = { nullptr, nullptr, 0, false };
+        rm_vol_slider = rm_vol_lbl = rm_scan_lbl = nullptr;
+        rm_dragging = false;
+        rm_dirty = false;
+    }
     q_shuffle_ico = q_clear_ico = q_clear_lbl = q_page_lbl = nullptr;
     q_clear_armed_ms = 0;
     q_shuffle_shown = -1;
@@ -265,18 +280,42 @@ static lv_obj_t* bodyList(int h, int gap) {
 // ════════════════════════════════════════════════════════════════════════════
 // Rooms
 // ════════════════════════════════════════════════════════════════════════════
-// One row per room. The tick says "part of the selected room's group"; tapping
-// it adds or removes that room. Tapping a name makes that room the one this
-// panel controls.
+// Groups, the way the Sonos app shows them: each group a heading - its
+// coordinator's name - with the rooms that follow it listed underneath on a
+// tree line. The group this panel controls comes first, on its own card, with
+// its volume, an Ungroup pill and a remove control on every member; each other
+// group follows with its rooms, every heading and room carrying an add control
+// that brings it into ours (a heading brings its whole group, as Groups did).
+// Tapping a heading or a room makes it the one the player controls. Every row
+// carries its battery when the speaker has one (#165).
 //
-// Volume: only the selected room has a slider. updateVolume() polls only the
+// The same list is drawn in Settings > Speakers at that page's width; rm_host
+// says where it is drawn now, and every fill and action draws there.
+//
+// Volume: only the selected group has a slider. updateVolume() polls only the
 // selected device (the group volume while it is grouped), every other room's
 // `volume` is the placeholder 50 from discovery, and there is no per-member
 // volume at all - SetDeviceVolume on a grouped room moves the whole group. A
 // slider on any other row would show a level nobody measured and move rooms
 // nobody touched, so those rows show what they are doing instead.
-enum { RM_ACT_NONE = 0, RM_ACT_JOIN = 1, RM_ACT_LEAVE = 2 };
+enum { RM_ACT_NONE = 0, RM_ACT_JOIN, RM_ACT_LEAVE, RM_ACT_UNGROUP };
 #define RM_UD(idx, act) ((void*)(intptr_t)(((act) << 8) | ((idx) & 0xFF)))
+
+#define RM_HEAD_H    64
+#define RM_MEMBER_H  52
+#define RM_VOL_H     44
+#define RM_DISC      40     // the heading's glyph disc, at x 12
+#define RM_GUIDE_X   31     // the tree line, under the disc's centre
+#define RM_NAME_X    64
+#define RM_MEMBER_X  56
+#define RM_ACT_D     36     // the add / remove disc
+#define RM_ACT_W     48     // its column, at the row's right edge
+#define RM_UNGROUP_W 96
+
+
+static void roomsStatus(const char* t) {
+    if (rm_host.sub) setText(rm_host.sub, t);
+}
 
 static void onRoomGroup(lv_event_t* e) {
     const int ud  = (int)(intptr_t)lv_event_get_user_data(e);
@@ -284,24 +323,36 @@ static void onRoomGroup(lv_event_t* e) {
     const int act = ud >> 8;
     if (act == RM_ACT_NONE || justWoke() || sonos.isDiscovering()) return;
     if (act == RM_ACT_JOIN && rm_coord_idx < 0) return;
-    SonosDevice* d = sonos.getDevice(idx);
-    if (!d || !sonos.getCurrentDevice()) return;
+    if (!sonos.getCurrentDevice()) return;
 
-    char name[48];
-    bool degraded = false;
-    deviceName(d, name, sizeof(name), &degraded, DR_LOCK_MS);
     char msg[80];
-    snprintf(msg, sizeof(msg), act == RM_ACT_JOIN ? "Adding %s..." : "Removing %s...", name);
-    setText(dr_sub, msg);
+    if (act == RM_ACT_UNGROUP) {
+        snprintf(msg, sizeof(msg), "Ungrouping...");
+    } else {
+        SonosDevice* d = sonos.getDevice(idx);
+        if (!d) return;
+        char name[48];
+        bool degraded = false;
+        deviceName(d, name, sizeof(name), &degraded, DR_LOCK_MS);
+        snprintf(msg, sizeof(msg), act == RM_ACT_JOIN ? "Adding %s..." : "Removing %s...", name);
+    }
+    roomsStatus(msg);
     lv_refr_now(NULL);
 
     // Cascade, as Groups does: a room that leads its own group brings it along
     // rather than stranding its members behind a coordinator that has moved.
-    if (act == RM_ACT_JOIN) sonos.joinGroupCascade(idx, rm_coord_idx);
-    else                    sonos.leaveGroup(idx);
+    if (act == RM_ACT_JOIN)       sonos.joinGroupCascade(idx, rm_coord_idx);
+    else if (act == RM_ACT_LEAVE) sonos.leaveGroup(idx);
+    else {
+        // A copy: roomsFill() below rewrites rm_members.
+        int8_t m[MAX_SONOS_DEVICES];
+        const int n = rm_member_n;
+        memcpy(m, rm_members, sizeof(m));
+        for (int i = 0; i < n; i++) sonos.leaveGroup(m[i]);
+    }
     vTaskDelay(pdMS_TO_TICKS(500));
     sonos.updateGroupInfo();
-    if (dr_kind == DR_ROOMS) roomsFill();
+    if (rm_host.list) roomsFill();
 }
 
 static void onRoomSelect(lv_event_t* e) {
@@ -313,7 +364,8 @@ static void onRoomSelect(lv_event_t* e) {
     // repaints the player, the queue window following the new track number.
     sonos.selectDevice(idx);
     sonos.startTasks();
-    auraCloseDrawer();
+    if (rm_host.drawer) auraCloseDrawer();
+    else if (rm_host.list) roomsFill();   // Settings: stay, with the new room on top
 }
 
 static void onRoomVol(lv_event_t* e) {
@@ -341,209 +393,290 @@ static void onRoomVol(lv_event_t* e) {
 static void onRoomScan(lv_event_t*) {
     if (justWoke() || sonos.isDiscovering()) return;
     setText(rm_scan_lbl, "Searching...");
-    setText(dr_sub, "Searching for speakers...");
+    roomsStatus("Searching for speakers...");
     lv_refr_now(NULL);
     // Blocks for ~20 s and renders its own progress with lv_refr_now(). It
     // re-indexes devices[], so every row (each holds an index) is rebuilt.
     const int found = sonos.discoverDevices();
-    if (dr_kind != DR_ROOMS) return;
+    if (!rm_host.list) return;
     roomsFill();
-    if (found < 0)       setText(dr_sub, "Search failed - check Wi-Fi");
-    else if (found == 0) setText(dr_sub, "No speakers found");
+    if (found < 0)       roomsStatus("Search failed - check Wi-Fi");
+    else if (found == 0) roomsStatus("No speakers found");
 }
 
-// One row. `sel` = the room this panel controls; `ticked` = in its group.
-static void roomRow(int idx, bool sel, bool ticked, int members, const char* curName,
-                    bool* degraded) {
+// The add / remove disc at a row's right edge.
+static void actDisc(lv_obj_t* row, int h, int idx, int act) {
+    const int W = rm_host.w;
+    lv_obj_t* t = auraTap(row, W - RM_ACT_W - 4, (h - 44) / 2, RM_ACT_W, 44, AU_FILL_NONE, 999, onRoomGroup,
+                          RM_UD(idx, act));
+    lv_obj_t* d = auraBox(t, -1, -1, -1, -1, act == RM_ACT_JOIN ? AU_FILL_NONE : AU_FILL_SURFACE, 999);
+    lv_obj_set_size(d, SMIN(RM_ACT_D), SMIN(RM_ACT_D));
+    lv_obj_center(d);
+    if (act == RM_ACT_JOIN) {
+        lv_obj_add_style(d, &aura_st_border, LV_PART_MAIN);
+        lv_obj_set_style_border_width(d, 2, LV_PART_MAIN);
+    }
+    lv_obj_center(auraIcon(d, &font_aura_16, act == RM_ACT_JOIN ? AU_ACCENT : AU_TEXT2,
+                           act == RM_ACT_JOIN ? AU_IC_PLUS : AU_IC_MINUS));
+}
+
+// The battery, right-aligned on the name's line, `right` design px in from the
+// row's right edge (clear of whatever control sits there).
+static void rowBattery(lv_obj_t* row, int idx, lv_obj_t* name, int y, int right) {
+    lv_obj_t* bat = batteryBadgeCreate(row, idx, false, name);
+    lv_obj_align(bat, LV_ALIGN_TOP_RIGHT, -SX(right), SY(y));
+}
+
+// A group's heading. `sel` = the group this panel controls.
+static void roomHead(lv_obj_t* blk, int idx, bool sel, int members, bool playing, bool isCur,
+                     const char* track, bool* degraded) {
+    const int W = rm_host.w;
     SonosDevice* d = sonos.getDevice(idx);
     if (!d) return;
-    SonosDevice* cur = sonos.getCurrentDevice();
+    char name[48], full[64];
+    deviceName(d, name, sizeof(name), degraded, DR_LOCK_MS);
+    if (members > 0) snprintf(full, sizeof(full), "%s + %d", name, members);
+    else             strlcpy(full, name, sizeof(full));
 
-    // A room in somebody else's group says whose. groupCoordinatorFor() takes
-    // deviceMutex itself, and it is not recursive: call it before the hold.
-    SonosDevice* lead = (!sel && !ticked && !d->isGroupCoordinator) ? sonos.groupCoordinatorFor(d)
-                                                                    : nullptr;
-    char name[48], track[96] = "", leadName[48] = "";
-    const bool playing = d->isPlaying;
-    const int  ownGroup = d->isGroupCoordinator ? d->groupMemberCount : 0;
-    SemaphoreHandle_t dm = sonos.getDeviceMutex();
-    if (!*degraded && dm && xSemaphoreTake(dm, pdMS_TO_TICKS(DR_LOCK_MS)) == pdTRUE) {
-        strlcpy(name, d->roomName.c_str(), sizeof(name));
-        if (sel) strlcpy(track, d->currentTrack.c_str(), sizeof(track));
-        if (lead && lead != d) strlcpy(leadName, lead->roomName.c_str(), sizeof(leadName));
-        xSemaphoreGive(dm);
-    } else {
-        *degraded = true;
-        strlcpy(name, d->ip.toString().c_str(), sizeof(name));
-        if (lead && lead != d) strlcpy(leadName, lead->ip.toString().c_str(), sizeof(leadName));
-    }
-
-    // What it is doing. Only the selected room is polled, so only its playback
-    // line is live; the others say where they stand in the topology, which
-    // was read as the drawer opened.
     char status[128];
     bool accent = false;
     if (sel) {
         accent = playing;
         if (track[0]) snprintf(status, sizeof(status), "%s · %s", playing ? "Playing" : "Paused", track);
         else          snprintf(status, sizeof(status), "%s", playing ? "Playing" : "Not playing");
-    } else if (ticked) {
-        snprintf(status, sizeof(status), "Grouped with %s", curName);
-    } else if (leadName[0]) {
-        snprintf(status, sizeof(status), "Grouped with %s", leadName);
-    } else if (ownGroup > 1) {
-        snprintf(status, sizeof(status), "In a group of %d", ownGroup);
+    } else if (members > 0) {
+        snprintf(status, sizeof(status), "%d rooms together", members + 1);
     } else {
         snprintf(status, sizeof(status), "On its own");
     }
 
-    // The selected row carries the slider and is the design's 88 px; the
-    // others hold two lines and are shorter, so nothing sits empty.
-    const int rh = sel ? 88 : 64;
-    const int dy = sel ? 0 : 4;   // keeps name, status and tick on one centre line
-    lv_obj_t* row = auraBox(dr_list, -1, -1, DR_ROW_W, rh, sel ? AU_FILL_RAISED : AU_FILL_NONE, 16);
+    lv_obj_t* row = auraBox(blk, -1, -1, W, RM_HEAD_H, AU_FILL_NONE, 0);
+    const bool canAdd = !sel && rm_coord_idx >= 0;
+    const bool canUngroup = sel && members > 0;
+    const int  reserve = canUngroup ? RM_UNGROUP_W + 12 : RM_ACT_W + 8;
 
-    // ── Tick: in the group or not ───────────────────────────────────────────
-    int act = RM_ACT_NONE;
-    if (cur) {
-        if (sel)         act = members > 1 ? RM_ACT_LEAVE : RM_ACT_NONE;
-        else if (ticked) act = RM_ACT_LEAVE;
-        else             act = rm_coord_idx >= 0 ? RM_ACT_JOIN : RM_ACT_NONE;
-    }
-    lv_obj_t* tb = auraTap(row, 4, 6 + dy, 44, 44, AU_FILL_NONE, 999, onRoomGroup, RM_UD(idx, act));
-    lv_obj_set_size(tb, SMIN(44), SMIN(44));
-    if (act == RM_ACT_NONE) lv_obj_remove_flag(tb, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_t* tick = auraBox(tb, -1, -1, -1, -1, ticked ? AU_FILL_ACCENT : AU_FILL_NONE, 999);
-    lv_obj_set_size(tick, SMIN(28), SMIN(28));
-    lv_obj_center(tick);
-    if (ticked) {
-        lv_obj_center(auraIcon(tick, &font_aura_16, AU_ON_ACCENT, AU_IC_CHECK));
-    } else {
-        lv_obj_add_style(tick, &aura_st_border, LV_PART_MAIN);
-        lv_obj_set_style_border_width(tick, 2, LV_PART_MAIN);
-    }
-
-    // ── Name + status: a tap target on every row but the selected one ──────
+    // Not the selected heading: the name area selects that group.
     lv_obj_t* host = row;
-    int nx = 54;
-    if (!sel) {
-        host = auraTap(row, 52, 0, DR_ROW_W - 52 - 8, rh, AU_FILL_NONE, 12, onRoomSelect,
-                       (void*)(intptr_t)idx);
-        nx = 2;
+    if (!sel) host = auraTap(row, 0, 0, W - RM_ACT_W - 8, RM_HEAD_H, AU_FILL_NONE, 16, onRoomSelect,
+                             (void*)(intptr_t)idx);
+
+    lv_obj_t* disc = auraBox(host, 12, 12, RM_DISC, RM_DISC, sel ? AU_FILL_SURFACE : AU_FILL_RAISED, 999);
+    lv_obj_set_size(disc, SMIN(RM_DISC), SMIN(RM_DISC));
+    lv_obj_center(auraIcon(disc, &font_aura_24, (sel && playing) ? AU_ACCENT : AU_TEXT2,
+                           members > 0 ? AU_IC_GROUP : AU_IC_SPEAKER));
+
+    lv_obj_t* n = auraLabel(host, &font_text_16, isCur ? AU_ACCENT : AU_TEXT, full, W - RM_NAME_X - reserve);
+    lv_obj_set_pos(n, SX(RM_NAME_X), SY(12));
+    lv_obj_t* s = auraLabel(host, &font_text_14, accent ? AU_ACCENT : AU_TEXT3, status, W - RM_NAME_X - reserve);
+    lv_obj_set_pos(s, SX(RM_NAME_X), SY(34));
+    rowBattery(row, idx, n, 13, reserve + 2);
+
+    if (canAdd) actDisc(row, RM_HEAD_H, idx, RM_ACT_JOIN);
+    if (canUngroup) {
+        lv_obj_t* p = pill(row, W - RM_UNGROUP_W - 12, (RM_HEAD_H - 36) / 2, RM_UNGROUP_W, 36, nullptr,
+                           &font_text_14, "Ungroup", onRoomGroup, nullptr, nullptr);
+        lv_obj_remove_event_cb(p, onRoomGroup);
+        lv_obj_add_event_cb(p, onRoomGroup, LV_EVENT_CLICKED, RM_UD(idx, RM_ACT_UNGROUP));
+        auraSetFill(p, AU_FILL_SURFACE);   // on the raised card
     }
-    const int nw = sel ? 190 : 250;
-    lv_obj_t* n = auraLabel(host, &font_text_16, AU_TEXT, name, nw);
-    lv_obj_set_pos(n, SX(nx), SY(8 + dy));
-    lv_obj_t* s = auraLabel(host, &font_text_14, accent ? AU_ACCENT : AU_TEXT3, status, sel ? 210 : 250);
-    lv_obj_set_pos(s, SX(nx), SY(30 + dy));
-    if (!sel) return;
+}
 
-    // ── The selected room's level and slider ────────────────────────────────
-    const int vol = d->volume;
-    char v[8];
-    snprintf(v, sizeof(v), "%d", vol);
-    rm_vol_lbl = auraLabel(row, &font_text_20, AU_TEXT, v, 40);
-    lv_obj_set_style_text_align(rm_vol_lbl, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
-    lv_obj_set_pos(rm_vol_lbl, SX(DR_ROW_W - 12 - 40), SY(17));
-
-    rm_vol_slider = auraSlider(row, 16, 66, DR_ROW_W - 32, 6, 20, AU_FILL_TEXT2);
-    // On the raised row the track steps up to the line colour, as designed.
+// The selected group's volume, under its heading.
+static void roomVolume(lv_obj_t* blk, int vol) {
+    const int W = rm_host.w;
+    lv_obj_t* row = auraBox(blk, -1, -1, W, RM_VOL_H, AU_FILL_NONE, 0);
+    lv_obj_t* ic = auraIcon(row, &font_aura_16, AU_TEXT3, AU_IC_VOL);
+    lv_obj_set_pos(ic, SX(24), SY(13));
+    rm_vol_slider = auraSlider(row, 56, 18, W - 56 - 64, 6, 20, AU_FILL_TEXT2);
+    // On the raised card the track steps up to the line colour, as designed.
     lv_obj_remove_style(rm_vol_slider, &aura_st_raised, LV_PART_MAIN);
     lv_obj_add_style(rm_vol_slider, &aura_st_line_fill, LV_PART_MAIN);
     lv_slider_set_range(rm_vol_slider, 0, 100);
     lv_slider_set_value(rm_vol_slider, vol, LV_ANIM_OFF);
     lv_obj_add_event_cb(rm_vol_slider, onRoomVol, LV_EVENT_ALL, nullptr);
+    char v[8];
+    snprintf(v, sizeof(v), "%d", vol);
+    rm_vol_lbl = auraLabel(row, &font_text_16, AU_TEXT, v, 40);
+    lv_obj_set_style_text_align(rm_vol_lbl, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
+    lv_obj_set_pos(rm_vol_lbl, SX(W - 16 - 40), SY(11));
 }
 
-static void roomsSub(int cnt, bool haveCur, int members) {
+// One room under its heading, on the tree line. `last` ends the line here.
+static void roomMember(lv_obj_t* blk, int idx, bool selGroup, bool last, bool isCur, bool* degraded) {
+    const int W = rm_host.w;
+    SonosDevice* d = sonos.getDevice(idx);
+    if (!d) return;
+    char name[48];
+    deviceName(d, name, sizeof(name), degraded, DR_LOCK_MS);
+
+    lv_obj_t* row = auraBox(blk, -1, -1, W, RM_MEMBER_H, AU_FILL_NONE, 0);
+    // The tree: down from the heading's disc, and across to the name.
+    lv_obj_t* v = auraBox(row, RM_GUIDE_X, 0, 2, last ? RM_MEMBER_H / 2 : RM_MEMBER_H, AU_FILL_LINE, 0);
+    lv_obj_set_width(v, 2);
+    lv_obj_t* hz = auraBox(row, RM_GUIDE_X, RM_MEMBER_H / 2 - 1, 14, 2, AU_FILL_LINE, 0);
+    lv_obj_set_height(hz, 2);
+
+    const int act = selGroup ? RM_ACT_LEAVE : (rm_coord_idx >= 0 ? RM_ACT_JOIN : RM_ACT_NONE);
+    lv_obj_t* host = auraTap(row, RM_MEMBER_X - 6, 4, W - RM_MEMBER_X - RM_ACT_W - 2, RM_MEMBER_H - 8,
+                             AU_FILL_NONE, 12, onRoomSelect, (void*)(intptr_t)idx);
+    lv_obj_t* n = auraLabel(host, &font_text_16, isCur ? AU_ACCENT : (selGroup ? AU_TEXT : AU_TEXT2), name,
+                            W - RM_MEMBER_X - RM_ACT_W - 16);
+    lv_obj_align(n, LV_ALIGN_LEFT_MID, SX(6), 0);
+    lv_obj_t* bat = batteryBadgeCreate(row, idx, false, n);
+    lv_obj_align(bat, LV_ALIGN_RIGHT_MID, -SX(RM_ACT_W + 10), 0);
+    if (act != RM_ACT_NONE) actDisc(row, RM_MEMBER_H, idx, act);
+}
+
+static void roomsSub(int cnt, int groups, bool haveCur) {
     char sub[64];
-    if (cnt == 0)          snprintf(sub, sizeof(sub), "No speakers found");
-    else if (!haveCur)     snprintf(sub, sizeof(sub), "Choose a room to control");
-    else if (members > 1)  snprintf(sub, sizeof(sub), "%d of %d playing together", members, cnt);
-    else if (cnt == 1)     snprintf(sub, sizeof(sub), "Search to find other rooms");
-    else                   snprintf(sub, sizeof(sub), "Tick a room to group it");
-    setText(dr_sub, sub);
+    if (cnt == 0)       snprintf(sub, sizeof(sub), "No speakers found");
+    else if (!haveCur)  snprintf(sub, sizeof(sub), "Choose a room to control");
+    else if (cnt == 1)  snprintf(sub, sizeof(sub), "Search to find other rooms");
+    else                snprintf(sub, sizeof(sub), "%d rooms · %d group%s", cnt, groups, groups == 1 ? "" : "s");
+    roomsStatus(sub);
 }
 
 static void roomsFill(void) {
-    if (!dr_list) return;
-    const int32_t sy = lv_obj_get_scroll_y(dr_list);
+    lv_obj_t* list = rm_host.list;
+    if (!list) return;
+    const int32_t sy = lv_obj_get_scroll_y(list);
     // The slider goes with the clean, and a delete mid-drag never sends RELEASED.
     rm_vol_slider = rm_vol_lbl = rm_scan_lbl = nullptr;
     rm_dragging = false;
-    dr_dirty = false;
-    lv_obj_clean(dr_list);
+    rm_dirty = false;
+    lv_obj_clean(list);
 
     int cnt = sonos.getDeviceCount();
     if (cnt > MAX_SONOS_DEVICES) cnt = MAX_SONOS_DEVICES;
-    SonosDevice* cur   = sonos.getCurrentDevice();
-    SonosDevice* coord = cur ? sonos.groupCoordinatorFor(cur) : nullptr;   // locks itself
-    int curIdx = -1;
-    rm_coord_idx = -1;
+    SonosDevice* cur = sonos.getCurrentDevice();
+
+    // Who follows whom, in one hold. uuidEquals() takes no lock and allocates
+    // nothing, so it is safe in here; O(n^2) on at most 32 rooms. A busy lock
+    // leaves every room on its own for this draw (the next fill corrects it).
+    int8_t coordOf[MAX_SONOS_DEVICES];
+    int    curIdx = -1;
+    bool   playing = false;
+    int    vol = 0;
+    char   track[96] = "";
+    bool   degraded = false;
     for (int i = 0; i < cnt; i++) {
-        SonosDevice* d = sonos.getDevice(i);
-        if (d && d == cur)   curIdx = i;
-        if (d && d == coord) rm_coord_idx = i;
+        coordOf[i] = (int8_t)i;
+        if (sonos.getDevice(i) == cur) curIdx = i;
     }
-
-    // Who is in the selected room's group, in one hold. uuidEquals() takes no
-    // lock and allocates nothing, so it is safe in here.
-    bool in[MAX_SONOS_DEVICES] = { false };
-    int  members = 0;
-    bool degraded = false;
-    char curName[48] = "";
-    if (cur && curIdx >= 0) {
-        SemaphoreHandle_t dm = sonos.getDeviceMutex();
-        if (dm && coord && xSemaphoreTake(dm, pdMS_TO_TICKS(DR_LOCK_MS)) == pdTRUE) {
-            const String& leadId = coord->rinconID;
-            for (int i = 0; i < cnt; i++) {
-                SonosDevice* d = sonos.getDevice(i);
-                if (!d) continue;
-                in[i] = (d == cur) || (d == coord) ||
-                        (leadId.length() && SonosController::uuidEquals(d->groupCoordinatorUUID, leadId));
-            }
-            strlcpy(curName, cur->roomName.c_str(), sizeof(curName));
-            xSemaphoreGive(dm);
-        } else {
-            degraded = true;
-            in[curIdx] = true;
-            strlcpy(curName, cur->ip.toString().c_str(), sizeof(curName));
-        }
-        for (int i = 0; i < cnt; i++) members += in[i] ? 1 : 0;
-    }
-
-    // The selected room first, then the rest of its group, then everyone else.
-    for (int pass = 0; pass < 3; pass++) {
+    SemaphoreHandle_t dm = sonos.getDeviceMutex();
+    if (dm && xSemaphoreTake(dm, pdMS_TO_TICKS(DR_LOCK_MS)) == pdTRUE) {
         for (int i = 0; i < cnt; i++) {
-            const int cls = (i == curIdx) ? 0 : (in[i] ? 1 : 2);
-            if (cls == pass) roomRow(i, cls == 0, in[i], members, curName, &degraded);
+            SonosDevice* d = sonos.getDevice(i);
+            if (!d || d->isGroupCoordinator || !d->groupCoordinatorUUID.length()) continue;
+            for (int j = 0; j < cnt; j++) {
+                SonosDevice* c = sonos.getDevice(j);
+                if (j != i && c && SonosController::uuidEquals(c->rinconID, d->groupCoordinatorUUID)) {
+                    coordOf[i] = (int8_t)j;
+                    break;
+                }
+            }
         }
+        if (cur) {
+            playing = cur->isPlaying;
+            vol = cur->volume;
+            strlcpy(track, cur->currentTrack.c_str(), sizeof(track));
+        }
+        xSemaphoreGive(dm);
+    } else {
+        degraded = true;
+        if (cur) { playing = cur->isPlaying; vol = cur->volume; }
+    }
+    // One more step for a room whose coordinator itself follows someone
+    // (topology mid-change); anything still not under a heading stands alone.
+    for (int i = 0; i < cnt; i++) coordOf[i] = coordOf[(int)coordOf[i]];
+    for (int i = 0; i < cnt; i++)
+        if (coordOf[(int)coordOf[i]] != coordOf[i]) coordOf[i] = (int8_t)i;
+
+    const int selCoord = curIdx >= 0 ? coordOf[curIdx] : -1;
+    rm_coord_idx = selCoord;
+    rm_member_n = 0;
+    int groups = 0;
+    for (int c = 0; c < cnt; c++) if (coordOf[c] == c) groups++;
+
+    const bool drawer = rm_host.drawer;
+    const int  W = rm_host.w;
+    auto block = [&](bool sel) -> lv_obj_t* {
+        // The controlled group raised; the others plain in the drawer (which
+        // is the surface already) and on surface cards in Settings.
+        lv_obj_t* b = auraBox(list, -1, -1, W, -1, sel ? AU_FILL_RAISED : (drawer ? AU_FILL_NONE : AU_FILL_SURFACE),
+                              16);
+        lv_obj_set_height(b, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_bottom(b, SY(6), LV_PART_MAIN);
+        return b;
+    };
+    auto groupRows = [&](lv_obj_t* blk, int c, bool sel) {
+        int members = 0;
+        for (int i = 0; i < cnt; i++) if (i != c && coordOf[i] == c) members++;
+        roomHead(blk, c, sel, members, playing, c == curIdx, sel ? track : "", &degraded);
+        if (sel && cur) roomVolume(blk, vol);
+        int seen = 0;
+        for (int i = 0; i < cnt; i++) {
+            if (i == c || coordOf[i] != c) continue;
+            seen++;
+            if (sel && rm_member_n < MAX_SONOS_DEVICES) rm_members[rm_member_n++] = (int8_t)i;
+            roomMember(blk, i, sel, seen == members, i == curIdx, &degraded);
+        }
+    };
+
+    // The group this panel controls, then every other group in list order.
+    if (selCoord >= 0) groupRows(block(true), selCoord, true);
+    bool headed = false;
+    for (int c = 0; c < cnt; c++) {
+        if (coordOf[c] != c || c == selCoord) continue;
+        if (!headed && selCoord >= 0) {
+            // Full width with its own inset: the drawer's list centres children.
+            lv_obj_t* h = auraLabel(list, &font_text_14, AU_TEXT3, "Other rooms", 0);
+            lv_obj_set_width(h, SX(W));
+            lv_obj_set_style_pad_left(h, SX(12), LV_PART_MAIN);
+            lv_obj_set_style_margin_top(h, SY(14), LV_PART_MAIN);
+            lv_obj_set_style_margin_bottom(h, SY(2), LV_PART_MAIN);
+            headed = true;
+        }
+        groupRows(block(false), c, false);
     }
 
     if (cnt == 0) {
-        lv_obj_t* l = auraLabel(dr_list, &font_text_14, AU_TEXT2,
+        lv_obj_t* l = auraLabel(list, &font_text_14, AU_TEXT2,
                                 "The panel and your Sonos must be on the same network.", 0);
-        lv_obj_set_width(l, SX(DR_IW));
+        lv_obj_set_width(l, SX(W - 24));
         lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
         lv_obj_set_style_margin_top(l, SY(8), LV_PART_MAIN);
     }
 
     // A fast boot knows one room; nothing finds the others until someone asks.
-    lv_obj_t* scan = pill(dr_list, -1, -1, DR_IW, 44, AU_IC_REFRESH, &font_text_14, "Search again",
-                          onRoomScan, nullptr, &rm_scan_lbl);
-    lv_obj_set_style_margin_top(scan, SY(8), LV_PART_MAIN);
+    // With one room known (a fast boot loads only the cached speaker) it is the
+    // way to the rest, so it is the accent until it has found them.
+    lv_obj_t* scan_ic = nullptr;
+    lv_obj_t* scan = pill(list, -1, -1, drawer ? W - 24 : W, 44, AU_IC_REFRESH, &font_text_14,
+                          cnt <= 1 ? "Find my other speakers" : "Search again", onRoomScan, &scan_ic,
+                          &rm_scan_lbl);
+    lv_obj_set_style_margin_top(scan, SY(10), LV_PART_MAIN);
     lv_obj_set_style_margin_bottom(scan, SY(16), LV_PART_MAIN);
+    if (cnt <= 1) {
+        auraSetFill(scan, AU_FILL_ACCENT);
+        if (scan_ic) auraSetInk(scan_ic, AU_ON_ACCENT);
+        auraSetInk(rm_scan_lbl, AU_ON_ACCENT);
+    } else if (!drawer) {
+        auraSetFill(scan, AU_FILL_SURFACE);
+    }
 
-    roomsSub(cnt, cur != nullptr, members);
-    lv_obj_update_layout(dr_list);
-    lv_obj_scroll_to_y(dr_list, sy, LV_ANIM_OFF);
+    roomsSub(cnt, groups, cur != nullptr);
+    lv_obj_update_layout(list);
+    lv_obj_scroll_to_y(list, sy, LV_ANIM_OFF);
 }
 
 static void roomsTick(void) {
-    if (dr_dirty && !rm_dragging && !fingerOn(dr_list)) roomsFill();
-    // Keep the level honest while the drawer is open: the volume moves from
-    // the app and the buttons too. Not while it is held, and not until the
-    // poll has had time to read back what was just sent.
+    if (!rm_host.list) return;
+    if (rm_dirty && !rm_dragging && !fingerOn(rm_host.list)) roomsFill();
+    // Keep the level honest while the list is up: the volume moves from the
+    // app and the buttons too. Not while it is held, and not until the poll
+    // has had time to read back what was just sent.
     SonosDevice* d = sonos.getCurrentDevice();
     if (!d || !rm_vol_slider || rm_dragging || millis() - rm_release_ms < RM_VOL_HOLD_MS) return;
     const int v = d->volume;
@@ -552,20 +685,41 @@ static void roomsTick(void) {
     if (rm_vol_lbl) lv_label_set_text_fmt(rm_vol_lbl, "%d", v);
 }
 
-bool auraShowRooms(void) {
-    if (!openShell(DR_ROOMS, "Rooms")) return false;
-    dr_list = bodyList(480 - DR_BODY_Y, 4);
+// Draw into a host, then read the topology and draw again: group topology is
+// not polled, so a group made in the Sonos app only shows after a read.
+static void roomsOpen(lv_obj_t* list, lv_obj_t* sub, int w, bool drawer) {
+    rm_host = { list, sub, w, drawer };
     roomsFill();
-
-    // Group topology is not polled: a group made in the Sonos app only shows
-    // after a read. Draw what is cached, say so, then read and redraw.
     if (sonos.getCurrentDevice() && !sonos.isDiscovering()) {
-        setText(dr_sub, "Checking groups...");
+        roomsStatus("Checking groups...");
         lv_refr_now(NULL);
         sonos.refreshGroupTopology(true);
-        if (dr_kind == DR_ROOMS) roomsFill();
+        if (rm_host.list == list) roomsFill();
     }
+}
+
+bool auraShowRooms(void) {
+    if (!openShell(DR_ROOMS, "Rooms")) return false;
+    dr_list = bodyList(480 - DR_BODY_Y, 6);
+    roomsOpen(dr_list, dr_sub, DR_ROW_W, true);
     return true;
+}
+
+// Settings > Speakers: the same list, in that page's own column.
+void auraRoomsAttach(lv_obj_t* list, lv_obj_t* sub, int w) {
+    roomsOpen(list, sub, w, false);
+}
+
+void auraRoomsDetach(lv_obj_t* list) {
+    if (rm_host.list != list) return;
+    rm_host = { nullptr, nullptr, 0, false };
+    rm_vol_slider = rm_vol_lbl = rm_scan_lbl = nullptr;
+    rm_dragging = false;
+    if (list) lv_obj_clean(list);
+}
+
+void auraRoomsTick(void) {
+    if (rm_host.list && !rm_host.drawer) roomsTick();
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -990,15 +1144,15 @@ bool auraDrawerOpen(void) {
 }
 
 void auraDrawersNotify(uint32_t what) {
-    if (!dr_root) return;
     // Never rebuild a list under a finger: it would delete the row or slider
     // being touched mid-gesture. The tick picks the refresh up once it lifts.
-    if ((what & AURA_UPD_QUEUE) && dr_kind == DR_QUEUE) {
+    if ((what & AURA_UPD_QUEUE) && dr_root && dr_kind == DR_QUEUE) {
         if (fingerOn(dr_list)) dr_dirty = true;
         else                   queueFill();
     }
-    if ((what & AURA_UPD_GROUPS) && dr_kind == DR_ROOMS) {
-        if (rm_dragging || fingerOn(dr_list)) dr_dirty = true;
-        else                                  roomsFill();
+    // Rooms wherever it is drawn: the drawer, or Settings > Speakers.
+    if ((what & AURA_UPD_GROUPS) && rm_host.list) {
+        if (rm_dragging || fingerOn(rm_host.list)) rm_dirty = true;
+        else                                       roomsFill();
     }
 }
