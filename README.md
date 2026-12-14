@@ -6,7 +6,7 @@
 
 No soldering and no code: you plug a GUITION 4-inch or 7-inch touchscreen into your computer, install SonosESP from your browser, and it becomes a Sonos remote and now-playing display with album art, synced lyrics, multi-room control and a clock screensaver.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![PlatformIO](https://img.shields.io/badge/PlatformIO-Ready-blue.svg)](https://platformio.org/)
 [![GitHub Downloads (all releases)](https://img.shields.io/github/downloads/OpenSurface/SonosESP/total?style=flat-square&logo=github&label=Downloads)](https://github.com/OpenSurface/SonosESP/releases)
 [![GitHub Release](https://img.shields.io/github/v/release/OpenSurface/SonosESP?style=flat-square&logo=github&label=Latest%20Release)](https://github.com/OpenSurface/SonosESP/releases/latest)
@@ -375,7 +375,12 @@ If SonosESP is useful to you, you can support its development on Ko-fi.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The demo album covers used on the docs site are not covered by the MIT license; see [docs/public/demo-art/README.md](docs/public/demo-art/README.md).
+GPL-3.0-or-later, see [LICENSE](LICENSE), with two additional terms in [NOTICE](NOTICE):
+
+- **Keep the credit.** Any copy or fork you share, modified or not, must keep "Based on SonosESP by OpenSurface" with a link to this repository, on its About screen and in its README. That holds however the copy was made, AI tools included.
+- **Say it is modified.** A modified version must not be presented as the original SonosESP.
+
+Releases up to 2.4.1 were MIT licensed and stay that way; the old text is in [LICENSES/MIT.txt](LICENSES/MIT.txt). Album covers and photos in the docs and screenshots are not covered by the license; see [docs/public/aura/README.md](docs/public/aura/README.md) and [docs/public/demo-art/README.md](docs/public/demo-art/README.md).
 
 SonosESP is an independent project. It is not affiliated with or endorsed by Sonos, Inc., and "Sonos" is a trademark of Sonos, Inc., used here only to say which speakers it works with.
 

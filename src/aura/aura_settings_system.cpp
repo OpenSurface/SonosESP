@@ -547,6 +547,13 @@ static void buildAbout(void) {
              (unsigned)(ESP.getPsramSize() >> 20));
     asInfo(card, "Memory", mem);
     s_ab_running = asInfo(card, "Running for", "");
+
+    // The GPL's "Appropriate Legal Notices" (section 0), and the place the
+    // attribution in NOTICE (section 7(b)) asks a fork to keep.
+    lv_obj_t* lic = asCard(list);
+    asInfo(lic, "Made by", "SonosESP by OpenSurface");
+    asInfo(lic, "License", "GPL-3.0, no warranty");
+    asInfo(lic, "Source", "github.com/OpenSurface/SonosESP");
     lv_obj_add_event_cb(s_ab_scr, fillAbout, LV_EVENT_SCREEN_LOAD_START, nullptr);
 }
 
@@ -693,5 +700,10 @@ void auraSysDevCheck(void) {
     if (lv_screen_active() != s_scr) asLoad(s_scr);
     lv_refr_now(NULL);
     sysCheck(nullptr);
+}
+
+// `nav about` (aura_devnav.cpp): System > About, for a capture.
+void auraSysDevAbout(void) {
+    asLoad(s_ab_scr);
 }
 #endif

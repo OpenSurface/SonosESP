@@ -1,0 +1,53 @@
+SonosESP
+Copyright (C) 2026 OpenSurface and contributors
+https://github.com/OpenSurface/SonosESP
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option)
+any later version, together with the additional terms below.
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License in the
+file LICENSE for more details.
+
+
+ADDITIONAL TERMS (GNU GPL version 3, section 7)
+
+1. Attribution (section 7(b)).
+   Every copy of SonosESP that you convey, in source or object form, modified
+   or not, and every work based on it, must keep this author attribution:
+
+       Based on SonosESP by OpenSurface - https://github.com/OpenSurface/SonosESP
+
+   It must appear
+     a) in the Appropriate Legal Notices that the program displays. In
+        SonosESP these are on Settings > System > About, and a work that
+        displays such notices must keep the attribution there or in an
+        equally visible place; and
+     b) in the README, or the equivalent user documentation, that comes
+        with the copy.
+   This applies however the copy or adaptation was made, including with the
+   help of automated or AI tools.
+
+2. Origin (section 7(c)).
+   A modified version must not be presented as the original SonosESP, or as
+   made or endorsed by OpenSurface. Mark it as modified, for example with a
+   different name or a version suffix.
+
+
+EARLIER RELEASES
+SonosESP releases up to and including 2.4.1 were published under the MIT
+License, and remain available under it. Code contributed under the MIT
+License keeps that license's notice, which is in LICENSES/MIT.txt.
+
+
+THIRD-PARTY COMPONENTS
+Libraries and toolchains used to build SonosESP keep their own licenses,
+including LVGL (MIT), ArduinoJson (MIT), the Arduino core for ESP32 (LGPL
+2.1), ESP-IDF (Apache 2.0) and ESP-Hosted (Apache 2.0).
+
+Album cover art and photographs shown in the documentation and screenshots
+are not covered by this license; see docs/public/aura/README.md and
+docs/public/demo-art/README.md.

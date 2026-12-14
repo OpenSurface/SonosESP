@@ -55,7 +55,7 @@ There is no wall-mount design in the repo yet.
 
 ### What does it cost?
 
-The firmware is free and open source under the MIT license. You only pay for
+The firmware is free and open source under the GPL-3.0 license. You only pay for
 the board. If you want to say thanks, there is a
 [Ko-fi page](https://ko-fi.com/pizzapasta), but nothing is locked behind it.
 

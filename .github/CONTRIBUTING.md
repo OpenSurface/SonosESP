@@ -306,6 +306,8 @@ Be kind. The short version is in [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 ## License
 
 By contributing, you agree that your contributions will be licensed under the
-project's MIT license (see [LICENSE](../LICENSE)).
+project's license: GPL-3.0-or-later with the additional terms in
+[NOTICE](../NOTICE) (see [LICENSE](../LICENSE)). Contributions made before 2.5.0
+were under the MIT license, kept in [LICENSES/MIT.txt](../LICENSES/MIT.txt).
 
 Thanks for helping.

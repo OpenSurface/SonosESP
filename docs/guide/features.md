@@ -21,7 +21,7 @@ The short version:
 - **It keeps itself up to date** over Wi-Fi.
 
 You install it from Chrome, Edge or Opera with a USB cable, with nothing to
-install on your computer (see [Install](/guide/install)). It is free, MIT
+install on your computer (see [Install](/guide/install)). It is free, GPL-3.0
 licensed and [on GitHub](https://github.com/OpenSurface/SonosESP).
 
 Here is the full list, grouped so you can skim. If something you want is not

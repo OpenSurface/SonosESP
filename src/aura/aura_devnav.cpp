@@ -73,6 +73,7 @@ bool auraDevNavCommand(const char* cmd) {
     }
     else if (!strcmp(a, "do wifiscan")) { extern void auraNetDevScan(void); toPlayer(); auraNetDevScan(); }
     else if (!strcmp(a, "do check"))    { extern void auraSysDevCheck(void); toPlayer(); auraSysDevCheck(); }
+    else if (!strcmp(a, "about"))       { extern void auraSysDevAbout(void); toPlayer(); auraSysDevAbout(); }
     else if (!strncmp(a, "face ", 5)) {
         clock_style = atoi(a + 5);
         clockFaceClampStyle();
