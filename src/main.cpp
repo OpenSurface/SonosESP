@@ -684,7 +684,7 @@ void setup() {
         ESP.restart();
     }
 
-    createSourcesScreen();
+    createAuraLibrary();
     bootScreenProgress(83);
 
     createGroupsScreen();
