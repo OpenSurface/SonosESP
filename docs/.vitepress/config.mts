@@ -249,14 +249,15 @@ export default defineConfig({
 
   themeConfig: {
     // VPNavBarTitle renders this with v-html, so the wordmark can be markup and
-    // "ESP" can carry the firmware's gold. Doing it here rather than through a
-    // component in the nav-bar-title-before slot: that slot sits INSIDE the
-    // title's own <a>, so the two could both render and did.
+    // "ESP" can be set a step quieter than "Sonos" (nav.css). Doing it here
+    // rather than through a component in the nav-bar-title-before slot: that
+    // slot sits INSIDE the title's own <a>, so the two could both render and did.
     siteTitle: 'Sonos<span class="site-esp">ESP</span>',
-    logo: { src: '/logo.svg', alt: '', width: 28, height: 28 },
+    logo: { src: '/logo.svg', alt: '', width: 30, height: 30 },
 
+    // "Install" is not in this list: it is the capsule at the end of the bar
+    // and the first button of the phone menu (theme/Layout.vue).
     nav: [
-      { text: 'Install', link: '/guide/install' },
       { text: 'Features', link: '/guide/features' },
       { text: 'Guide', link: '/guide/hardware' },
       { text: 'FAQ', link: '/guide/faq' },

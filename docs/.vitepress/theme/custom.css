@@ -169,7 +169,9 @@ html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* ══ Guide pages ══════════════════════════════════════════════════════════ */
 
 /* A faint glow at the top of the page, the way the panel tints its ground. */
-.VPContent { position: relative; }
+/* overflow-x: the glow behind a framed capture reaches past the frame, and on
+   a narrow window that would give the page a sideways scroll. */
+.VPContent { position: relative; overflow-x: clip; }
 .dark .VPContent:not(.is-home)::before {
   content: ''; position: absolute; inset: 0 0 auto 0; height: 460px; z-index: 0;
   pointer-events: none;
@@ -542,7 +544,7 @@ html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
   background: var(--au-ground2); color: var(--au-ink2); font-family: var(--au-sans);
 }
 .site-ft a { text-decoration: none; }
-.site-ft-in { max-width: 1240px; margin: 0 auto; padding: 56px 32px 36px; }
+.site-ft-in { max-width: 1360px; margin: 0 auto; padding: 56px 32px 36px; }
 @media (min-width: 960px) {
   .site-ft.has-sidebar { padding-inline-start: var(--vp-sidebar-width); }
   .site-ft.has-sidebar .site-ft-in { max-width: 1096px; margin: 0; padding-inline: 64px 32px; }

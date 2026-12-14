@@ -2,101 +2,510 @@
    The top bar and the phone menu. Everything about them lives in this file
    and nowhere else (custom.css is the rest of the site).
 
-   VitePress paints the bar as ONE surface, .VPNavBar::before, which on guide
-   pages starts after the sidebar column. Here it spans the window, so the
-   band never stops short of an edge, and nothing else in the bar carries a
-   background of its own.
+   One full-width sheet of glass with a hairline under it. Left to right:
+   logo and wordmark | links, starting on the page's text column | search |
+   Support (Ko-fi, outline) | GitHub | light/dark | Install (the one filled
+   accent). On phones: logo | search | Support | Install | menu.
+
+   How it sits on VitePress:
+   - The glass is painted on .VPNavBar::before, VitePress's own surface, never
+     on .VPNav: a backdrop-filter there would make .VPNav the containing block
+     of the fixed phone menu and clip the menu to the bar's height.
+   - VitePress starts that surface after the sidebar column
+     (--vp-nav-col-offset). It is set to 0 here so the band spans the window.
+   - VitePress measures the children of .content-body to decide when links
+     fold into the "more" menu. It counts padding and not margins, so gaps in
+     the bar are padding on the parts, and the only margin is the `auto` one
+     that pushes the right-hand cluster to the edge.
    ═════════════════════════════════════════════════════════════════════════ */
+
+/* The accent. The home page hands its moving cover colour to <html> as
+   --nav-acc (HomePage.vue); everywhere else the bar rests on the site's
+   orange. Registered as a colour so a change cross-fades instead of jumping,
+   at the pace of the hero's own fade. */
+@property --nv-acc { syntax: '<color>'; inherits: true; initial-value: #ffae73; }
+html {
+  --nv-acc: var(--nav-acc, #ffae73);
+  transition: --nv-acc 1.1s cubic-bezier(.4, 0, .2, 1);
+}
+@media (prefers-reduced-motion: reduce) { html { transition: none; } }
 
 :root, .dark, .home-page {
   --vp-nav-height: 64px;
-  --vp-nav-logo-height: 28px;
-  --vp-nav-bg-color: var(--au-nav-bg);
-  --vp-nav-backdrop-filter: blur(20px) saturate(1.5);
-  --vp-nav-divider-color: var(--au-line);
+  --vp-nav-logo-height: 30px;
+  --vp-nav-backdrop-filter: blur(24px) saturate(1.8);
   --vp-nav-screen-bg-color: var(--au-ground);
-  --vp-local-nav-bg-color: var(--au-nav-bg);
+}
+@media (max-width: 767px) {
+  :root, .dark, .home-page { --vp-nav-height: 56px; --vp-nav-logo-height: 28px; }
 }
 
-/* One full-width surface with one hairline under it. */
-.VPNavBar.has-sidebar { --vp-nav-col-offset: 0px; }
-.VPNavBar::before { box-shadow: 0 1px 0 var(--au-line); }
-.VPNavBar .divider { display: none; }
+/* ── the bar's own tokens: light, then dark. The home page is a dark surface
+      in either palette, so its bar is too. ── */
+.VPNav, .VPLocalNav {
+  --nv-ground: #faf8f4;
+  --nv-ink:  #17140f;
+  --nv-ink2: rgba(23, 20, 15, .70);
+  --nv-ink3: rgba(23, 20, 15, .54);
+  --nv-line:  rgba(23, 20, 15, .10);
+  --nv-line2: rgba(23, 20, 15, .18);
+  --nv-fill:  rgba(23, 20, 15, .04);
+  --nv-fill2: rgba(23, 20, 15, .065);
+  --nv-fill3: rgba(23, 20, 15, .11);
+  --nv-raised: #ffffff;
+  --nv-bg: rgba(250, 248, 244, .76);
+  --nv-mark: #c2560f;        /* thin accent marks need more contrast on paper */
+  --nv-glow: .9;             /* strength of the accent line */
+  --nv-bloom: .08;           /* strength of the light under the bar */
+  --nv-on-acc: #1a120b;
+  --vp-nav-bg-color: var(--nv-bg);
+  --vp-local-nav-bg-color: var(--nv-bg);
+  --vp-nav-divider-color: var(--nv-line);
+  --vp-local-nav-divider-color: var(--nv-line);
+}
+.dark .VPNav, .dark .VPLocalNav, .home-page .VPNav {
+  --nv-ground: #0b0b0c;
+  --nv-ink:  #f6f3ee;
+  --nv-ink2: rgba(246, 243, 238, .70);
+  --nv-ink3: rgba(246, 243, 238, .50);
+  --nv-line:  rgba(246, 243, 238, .09);
+  --nv-line2: rgba(246, 243, 238, .16);
+  --nv-fill:  rgba(246, 243, 238, .045);
+  --nv-fill2: rgba(246, 243, 238, .08);
+  --nv-fill3: rgba(246, 243, 238, .13);
+  --nv-raised: #1d1d20;
+  --nv-bg: rgba(11, 11, 12, .72);
+  --nv-mark: var(--nv-acc);
+  --nv-glow: .55;
+  --nv-bloom: .16;
+}
+
+/* ══ the sheet ════════════════════════════════════════════════════════════ */
+
+.VPNav .VPNavBar.has-sidebar { --vp-nav-col-offset: 0px; }
+.VPNav .VPNavBar::before { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .035); }
 @media (min-width: 960px) {
   /* The sidebar's own strip behind the bar would double the band there. */
   .VPSidebar .curtain { display: none; }
+  /* The sidebar runs up behind the glass. Its edge line starts under the bar,
+     or it would show through as a faint stroke inside it. */
+  .VPSidebar {
+    border-image: linear-gradient(to bottom, transparent var(--vp-nav-height), var(--au-line) var(--vp-nav-height)) 1;
+  }
 }
 
-/* ── title ── */
-.VPNavBarTitle .title { font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
-.VPNavBarTitle .title .logo { margin-inline-end: 10px; border-radius: 8px; }
-
-/* ── links ── */
-.VPNavBarMenuLink.VPNavMenuLink { font-size: 14px; font-weight: 500; color: var(--au-ink2); }
-.VPNavBarMenuLink.VPNavMenuLink:hover,
-.VPNavBarMenuLink.VPNavMenuLink.active { color: var(--au-ink); }
-/* "Install" is the capsule at the end of the bar, so the menu does not say it
-   twice. It stays in the phone menu. */
-.VPNavBarMenu li:has(> .VPNavBarMenuLink[href$='/guide/install']) { display: none; }
-
-/* ── search ── */
-.VPNavBarSearchButton {
-  border-radius: 999px !important; background: var(--au-fill2) !important;
-  border: 1px solid var(--au-line) !important;
+/* The hairline, edge to edge, with the accent riding on it and a soft light
+   falling from it onto the page. */
+.VPNav .VPNavBar .divider { padding-inline-start: 0; }
+.VPNav .VPNavBar .divider::before { display: none; }
+.VPNav .VPNavBar .divider-line { position: relative; background-color: var(--nv-line); }
+.VPNav .VPNavBar .divider-line::after {
+  content: ''; position: absolute; inset: 0; opacity: var(--nv-glow); pointer-events: none;
+  background: linear-gradient(90deg, transparent 6%,
+    color-mix(in srgb, var(--nv-mark) 85%, transparent) 30%,
+    color-mix(in srgb, var(--nv-mark) 40%, transparent) 55%, transparent 82%);
 }
-/* Below tablet width the search button is only its icon. */
-@media (max-width: 767px) {
-  .VPNavBarSearchButton { background: transparent !important; border-color: transparent !important; }
+.VPNav .VPNavBar .divider::after {
+  content: ''; position: absolute; inset: 1px 0 auto 0; height: 44px; opacity: var(--nv-bloom); pointer-events: none;
+  background: radial-gradient(46% 100% at 32% 0, var(--nv-acc), transparent 72%);
 }
 
-/* ── Support and Install ── */
+/* Home, at the top of the page: thinner glass, so the hero's light shows
+   through. It thickens as soon as the page scrolls. */
+.home-page .VPNav .VPNavBar.top:not(.screen-open)::before { background-color: rgba(11, 11, 12, .42); }
+.home-page .VPNav .VPNavBar.top:not(.screen-open) .divider-line { background-color: rgba(246, 243, 238, .07); }
+/* The home page has its own light; the one under the bar stays faint there. */
+.home-page .VPNav { --nv-bloom: .09; }
+
+/* VitePress draws a short vertical rule between its clusters. Not here. */
+.VPNav .VPNavBar .content-body > *::before { display: none; }
+
+/* ══ logo and wordmark ════════════════════════════════════════════════════ */
+
+.VPNav .VPNavBarTitle .title {
+  font-size: 17px; font-weight: 700; letter-spacing: -.015em; color: var(--nv-ink);
+}
+.VPNav .VPNavBarTitle .title .logo {
+  width: 30px; height: 30px; margin-inline-end: 11px; border-radius: 7px;
+  box-shadow: 0 4px 16px -4px color-mix(in srgb, var(--nv-acc) 60%, transparent);
+}
+/* "ESP" is a step quieter than "Sonos". It is never the accent: Install is
+   the only filled colour in the bar. */
+.VPNav .VPNavBarTitle .site-esp { color: var(--nv-ink3); font-weight: 600; }
+/* The link is as wide as its words, so the keyboard ring hugs them. */
+.VPNav .VPNavBarTitle .title { width: fit-content; max-width: calc(100% + 10px); margin-inline-start: -10px; padding-inline: 10px 12px; }
+.VPNav .VPNavBarTitle .title:focus-visible { outline: 2px solid var(--nv-mark); outline-offset: -9px; border-radius: 16px; }
+
+@media (min-width: 960px) {
+  /* Pages without a sidebar (home, 404) keep the same title column, so the
+     links stand at the same place on every page. */
+  .VPNav .VPNavBar:not(.has-sidebar) .container > .title { min-width: calc(var(--vp-sidebar-width) - 32px); }
+}
+
+/* ══ links ════════════════════════════════════════════════════════════════ */
+
+.VPNav .VPNavBar .content-body > .menu { order: 1; flex: 0 1 auto; justify-content: flex-start; }
+.VPNav .VPNavBarMenu .list { justify-content: flex-start; }
+/* The first link's text starts on the page's text column. The gap is padding
+   on the first item, so VitePress counts it when it measures the links. */
+.VPNav .VPNavBarMenu .list > li:first-child { padding-inline-start: var(--nv-menu-gap, 4px); }
+@media (min-width: 768px) and (max-width: 959px) { .VPNav .VPNavBar { --nv-menu-gap: 14px; } }
+@media (min-width: 1180px) { .VPNav .VPNavBar { --nv-menu-gap: 50px; } }
+@media (min-width: 1360px) { .VPNav .VPNavBar { --nv-menu-gap: 62px; } }
+
+.VPNav .VPNavBarMenuLink.VPNavMenuLink {
+  position: relative; height: var(--vp-nav-height); padding: 0 14px;
+  font-size: 14px; font-weight: 500; letter-spacing: -.005em; color: var(--nv-ink2);
+  transition: color .18s ease;
+}
+.VPNav .VPNavBarMenuLink.VPNavMenuLink > span { position: relative; }
+/* hover: a soft pill behind the word */
+.VPNav .VPNavBarMenuLink.VPNavMenuLink::before {
+  content: ''; position: absolute; inset: 16px 2px; border-radius: 999px;
+  background: var(--nv-fill2); opacity: 0; transition: opacity .18s ease;
+}
+.VPNav .VPNavBarMenuLink.VPNavMenuLink:hover,
+.VPNav .VPNavBarMenuLink.VPNavMenuLink.active { color: var(--nv-ink); }
+.VPNav .VPNavBarMenuLink.VPNavMenuLink:hover::before { opacity: 1; }
+/* keyboard: the ring goes round the pill, not the full height of the bar */
+.VPNav .VPNavBarMenuLink.VPNavMenuLink:focus-visible { outline: none; color: var(--nv-ink); }
+.VPNav .VPNavBarMenuLink.VPNavMenuLink:focus-visible::before { opacity: 1; box-shadow: 0 0 0 2px var(--nv-mark); }
+/* current section: same weight as the others, so nothing shifts between
+   pages; a 2 px bar that sits on the hairline */
+.VPNav .VPNavBarMenuLink.VPNavMenuLink.active:not(.vp-external-link-icon)::after {
+  content: ''; position: absolute; inset: auto 14px -1px 14px; height: 2px; border-radius: 2px 2px 0 0;
+  background: var(--nv-mark);
+  box-shadow: 0 0 12px 0 color-mix(in srgb, var(--nv-acc) 70%, transparent),
+              0 -6px 18px 0 color-mix(in srgb, var(--nv-acc) 28%, transparent);
+}
+/* VitePress's own arrow on a link that leaves the site */
+.VPNav .VPNavMenuLink.vp-external-link-icon::after {
+  position: relative; margin-inline-start: 5px; padding-inline-start: 10px; opacity: .55; color: currentColor;
+}
+
+/* ── the "more" menu the links fold into when the bar runs out of room ── */
+.VPNav .VPNavBar .content-body > .extra { order: 1; margin-inline-end: 0; padding-inline-start: 6px; align-self: center; }
+.VPNav .VPNavBarExtra > .button {
+  width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 50%;
+  background: var(--nv-fill2); color: var(--nv-ink2);
+  transition: background-color .18s ease, color .18s ease, transform .12s ease;
+}
+.VPNav .VPNavBarExtra > .button .icon { font-size: 17px; }
+.VPNav .VPNavBarExtra:hover > .button,
+.VPNav .VPNavBarExtra > .button[aria-expanded='true'] { background: var(--nv-fill3); color: var(--nv-ink); }
+.VPNav .VPNavBarExtra > .button:active { transform: scale(.94); }
+.VPNav .VPNavBarExtra > .menu { top: 46px; inset-inline: auto 0; }
+.VPNav .VPFlyout .VPMenu {
+  min-width: 200px; padding: 8px; border-radius: 18px; border: 1px solid var(--nv-line2);
+  background: var(--nv-raised); box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .55);
+}
+.VPNav .VPFlyout .VPMenu .group { margin: 0; padding: 0; }
+.VPNav .VPFlyout .VPMenu .group + .group { margin-top: 8px; padding: 8px 0 0; border-top: 1px solid var(--nv-line); }
+.VPNav .VPFlyout .VPMenuLink .link {
+  display: flex; align-items: center; height: 38px; padding: 0 12px; border-radius: 10px;
+  font-size: 14px; font-weight: 500; line-height: 1; color: var(--nv-ink2);
+}
+.VPNav .VPFlyout .VPMenuLink .link:hover { color: var(--nv-ink); background: var(--nv-fill2); }
+.VPNav .VPFlyout .VPMenuLink .link.active { color: var(--nv-ink); }
+.VPNav .VPFlyout .VPMenuLink .link.active:not(.vp-external-link-icon)::after {
+  content: ''; width: 6px; height: 6px; margin-inline-start: auto; border-radius: 50%; background: var(--nv-mark);
+}
+.VPNav .VPFlyout .menu-appearance { height: 44px; padding: 0 4px 0 12px; }
+.VPNav .VPFlyout .menu-appearance .text { font-size: 14px; font-weight: 500; color: var(--nv-ink2); }
+.VPNav .VPFlyout .item.social-links { padding: 0 4px; justify-content: flex-end; }
+/* When both have folded in, GitHub sits at the end of the Appearance row. */
+.VPNav .VPFlyout .group:has(.menu-appearance):has(+ .group .social-links) .menu-appearance { padding-inline-end: 48px; }
+.VPNav .VPFlyout .group:has(.menu-appearance) + .group:has(.social-links) {
+  margin-top: -40px; padding: 0; border-top: 0; pointer-events: none;
+}
+.VPNav .VPFlyout .group:has(.menu-appearance) + .group:has(.social-links) a { pointer-events: auto; }
+.VPNav .VPFlyout .social-links-list { margin: 0; }
+
+/* ══ search ═══════════════════════════════════════════════════════════════ */
+
+.VPNav .VPNavBar .content-body > .search {
+  order: 2; gap: 0; margin-inline: auto 0; padding-inline: 12px 10px;
+}
+.VPNav .VPNavBarSearchButton {
+  display: flex; align-items: center; justify-content: center; gap: 0;
+  width: 36px; height: 36px; padding: 0; border: 0; border-radius: 999px;
+  background: var(--nv-fill2); color: var(--nv-ink2);
+  font-size: 13.5px; font-weight: 500; line-height: 1;
+  transition: background-color .18s ease, box-shadow .18s ease, color .18s ease, transform .12s ease;
+}
+.VPNav .VPNavBarSearchButton .vpi-search { flex: none; width: 16px; height: 16px; }
+.VPNav .VPNavBarSearchButton .text,
+.VPNav .VPNavBarSearchButton .keys { display: none; }
+.VPNav .VPNavBarSearchButton:hover { background: var(--nv-fill3); color: var(--nv-ink); }
+.VPNav .VPNavBarSearchButton:active { transform: scale(.97); }
+.VPNav .VPNavBarSearchButton:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nv-mark) 70%, transparent),
+              0 0 0 4px color-mix(in srgb, var(--nv-acc) 16%, transparent);
+}
+/* Wide bars: a field, with the shortcut in a capsule at its end. Under
+   1360 px the field would push a link into the "more" menu, so it stays a
+   round button there. */
+@media (min-width: 1360px) {
+  .VPNav .VPNavBarSearchButton {
+    justify-content: flex-start; gap: 9px; width: 196px; padding: 0 7px 0 13px;
+    background: var(--nv-fill); box-shadow: inset 0 0 0 1px var(--nv-line); color: var(--nv-ink3);
+  }
+  .VPNav .VPNavBarSearchButton .vpi-search { width: 15px; height: 15px; }
+  .VPNav .VPNavBarSearchButton .text { display: block; flex: 1; text-align: start; font-size: 13.5px; }
+  .VPNav .VPNavBarSearchButton .keys {
+    display: flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px;
+    border: 0; border-radius: 999px; background: var(--nv-fill2);
+  }
+  .VPNav .VPNavBarSearchButton kbd {
+    font: 600 10.5px/1 var(--au-sans); letter-spacing: .03em; color: var(--nv-ink3);
+  }
+  .VPNav .VPNavBarSearchButton:hover {
+    background: var(--nv-fill2); box-shadow: inset 0 0 0 1px var(--nv-line2); color: var(--nv-ink2);
+  }
+  .VPNav .VPNavBarSearchButton:focus-visible {
+    background: var(--nv-fill2); color: var(--nv-ink);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nv-mark) 70%, transparent),
+                0 0 0 4px color-mix(in srgb, var(--nv-acc) 16%, transparent);
+  }
+}
+
+/* ══ Support and Install ══════════════════════════════════════════════════ */
+
+.VPNav .nav-slot { display: flex; align-items: center; flex: none; }
+.VPNav .nav-slot-support { order: 3; padding-inline-end: 8px; }
+.VPNav .nav-slot-cta { order: 6; }
+
 .nav-cta, .nav-support {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none;
-  height: 36px; padding: 0 16px; border-radius: 999px;
-  font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap;
-  transition: background-color .2s ease, border-color .2s ease, color .2s ease;
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  height: 36px; border-radius: 999px; line-height: 1; white-space: nowrap; text-decoration: none;
 }
-/* --nav-acc is the home page's moving accent (HomePage.vue sets it on <html>);
-   everywhere else the capsule is the site's own accent. */
-.nav-cta {
-  margin-inline-start: 10px;
-  background: var(--nav-acc, var(--au-accent-fill)); color: var(--au-on-accent);
-  transition: background-color 1.1s cubic-bezier(.4, 0, .2, 1), filter .2s ease;
-}
-.nav-cta:hover { filter: brightness(1.08); }
-.nav-support {
-  margin-inline-start: 14px;
-  border: 1px solid var(--au-line2); color: var(--au-ink); background: transparent;
-}
-.nav-support:hover { border-color: var(--au-ink3); background: var(--au-fill2); }
-.nav-support .cup { flex: none; }
+.nav-cta:focus-visible, .nav-support:focus-visible { outline: 2px solid var(--nv-mark); outline-offset: 3px; border-radius: 999px; }
 
-/* Narrow bars: the cup alone, then (on phones) only in the menu. */
-@media (max-width: 1180px) {
+/* Support: an outline capsule, second to Install. Opens the project's Ko-fi
+   page. The cup carries the accent; the steam lifts on hover. */
+.nav-support {
+  gap: 8px; padding: 0 15px 0 12px;
+  box-shadow: inset 0 0 0 1px var(--nv-line2);
+  font-size: 13.5px; font-weight: 600; color: var(--nv-ink2);
+  transition: background-color .18s ease, color .18s ease, box-shadow .18s ease, transform .12s ease;
+}
+.nav-support .cup { flex: none; width: 17px; height: 17px; color: var(--nv-mark); overflow: visible; }
+.nav-support .steam { transition: transform .35s ease; }
+.nav-support:hover {
+  color: var(--nv-ink); background: color-mix(in srgb, var(--nv-acc) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nv-mark) 55%, transparent);
+}
+.nav-support:hover .steam { transform: translateY(-1.5px); }
+.nav-support:active { transform: scale(.97); }
+/* Narrower bars: the cup alone, in its ring. */
+@media (max-width: 1279px) {
   .VPNavBar .nav-support { width: 36px; padding: 0; }
   .VPNavBar .nav-support span { display: none; }
 }
-@media (max-width: 767px) {
-  .VPNavBar .nav-support { display: none; }
-  .VPNavBar .nav-cta { height: 32px; padding: 0 14px; font-size: 13px; margin-inline: 6px 2px; }
+
+/* Install: the one filled accent in the bar. */
+.nav-cta {
+  padding: 0 18px;
+  background: var(--nv-acc); color: var(--nv-on-acc);
+  font-size: 14px; font-weight: 600; letter-spacing: -.005em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 6px 20px -6px color-mix(in srgb, var(--nv-acc) 70%, transparent);
+  transition: filter .18s ease, transform .12s ease, box-shadow .18s ease;
+}
+.nav-cta:hover {
+  filter: brightness(1.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 8px 26px -6px color-mix(in srgb, var(--nv-acc) 90%, transparent);
+}
+.nav-cta:active { transform: scale(.97); filter: brightness(.96); }
+
+/* ══ round icon buttons: GitHub, light/dark ═══════════════════════════════ */
+
+.VPNav .VPNavBar .content-body > .social-links { order: 4; margin-inline-end: 0; padding-inline-end: 8px; }
+.VPNav .VPNavBar .content-body > .appearance { order: 5; padding-inline-end: 14px; }
+
+.VPNav .VPSocialLink, .VPNav .VPSwitchAppearance {
+  display: flex; align-items: center; justify-content: center; flex: none;
+  width: 36px; height: 36px; border: 0; border-radius: 50%;
+  background: var(--nv-fill2); color: var(--nv-ink2);
+  transition: background-color .18s ease, color .18s ease, transform .12s ease !important;
+}
+.VPNav .VPSocialLink:hover, .VPNav .VPSwitchAppearance:hover { background: var(--nv-fill3); color: var(--nv-ink); }
+.VPNav .VPSocialLink:active, .VPNav .VPSwitchAppearance:active { transform: scale(.94); }
+.VPNav .VPSocialLink:focus-visible, .VPNav .VPSwitchAppearance:focus-visible,
+.VPNav .VPNavBarHamburger:focus-visible, .VPNav .VPNavBarExtra > .button:focus-visible {
+  outline: 2px solid var(--nv-mark); outline-offset: 3px; border-radius: 50%;
+}
+.VPNav .VPSocialLink > span { width: 17px; height: 17px; }
+.VPNav .VPSocialLinks { gap: 8px; }
+
+/* The light/dark switch as one round button: VitePress's sliding knob stays
+   put and only its sun and moon swap. */
+.VPNav .VPSwitchAppearance .check {
+  position: static; display: grid; place-items: center; width: 36px; height: 36px;
+  background: none; box-shadow: none; transform: none !important;
+}
+.VPNav .VPSwitchAppearance .icon { width: 17px; height: 17px; overflow: visible; border-radius: 0; }
+.VPNav .VPSwitchAppearance .icon [class^='vpi-'] { inset: 0; width: 17px; height: 17px; color: inherit; }
+
+/* ══ small laptops and tablets (768 to 1179 px) ═══════════════════════════
+   Everything closes up so the whole bar still fits a 1024 px tablet. Below
+   that VitePress folds what does not fit into the "more" menu, last link
+   first. */
+@media (min-width: 768px) and (max-width: 1179px) {
+  .VPNav .VPNavBarMenuLink.VPNavMenuLink { padding: 0 10px; }
+  .VPNav .VPNavBarMenuLink.VPNavMenuLink.active:not(.vp-external-link-icon)::after { inset-inline: 10px; }
+  .VPNav .VPNavBarMenuLink.VPNavMenuLink::before { inset-inline: 0; }
+  .VPNav .VPNavBar .content-body > .search { padding-inline: 4px 8px; }
+  .VPNav .VPNavBar .content-body > .appearance { padding-inline-end: 10px; }
 }
 
-/* ── phone menu ── */
-.VPNavScreen { border-top: 1px solid var(--au-line); }
-.VPNavScreenMenuLink.VPNavMenuLink { font-size: 16px; font-weight: 500; color: var(--au-ink); border-bottom-color: var(--au-line); }
-.nav-screen-actions { display: grid; gap: 10px; margin-top: 28px; }
-.nav-screen-actions .nav-cta,
-.nav-screen-actions .nav-support { height: 48px; margin: 0; font-size: 15px; }
+/* ══ phones (under 768 px): logo | search | Support | Install | menu ══════ */
 
-/* ── the bar under the top bar on narrow guide pages (Menu / On this page) ── */
-.VPLocalNav { border-bottom: 1px solid var(--au-line); }
-.VPLocalNav .menu, .VPLocalNavOutlineDropdown > button { font-size: 13px; font-weight: 500; color: var(--au-ink2); }
+.VPNav .VPNavBar .content-body > .hamburger { order: 7; }
+.VPNav .VPNavBarHamburger {
+  width: 36px; height: 36px; flex: none; border-radius: 50%;
+  background: var(--nv-fill2);
+  transition: background-color .18s ease, transform .12s ease;
+}
+.VPNav .VPNavBarHamburger:hover, .VPNav .VPNavBarHamburger.active { background: var(--nv-fill3); }
+.VPNav .VPNavBarHamburger:active { transform: scale(.94); }
+/* two lines that cross into an X when the menu is open */
+.VPNav .VPNavBarHamburger .container { width: 14px; height: 14px; overflow: visible; }
+.VPNav .VPNavBarHamburger .middle { display: none; }
+.VPNav .VPNavBarHamburger .top,
+.VPNav .VPNavBarHamburger .bottom {
+  width: 14px; height: 1.6px; border-radius: 2px; background-color: var(--nv-ink2);
+  transition: top .22s ease, transform .22s ease, background-color .18s ease;
+}
+.VPNav .VPNavBarHamburger .top,
+.VPNav .VPNavBarHamburger:hover .top { top: 3.5px; transform: none; }
+.VPNav .VPNavBarHamburger .bottom,
+.VPNav .VPNavBarHamburger:hover .bottom { top: 9px; transform: none; }
+.VPNav .VPNavBarHamburger:hover .top,
+.VPNav .VPNavBarHamburger:hover .bottom { background-color: var(--nv-ink); }
+.VPNav .VPNavBarHamburger.active .top,
+.VPNav .VPNavBarHamburger.active:hover .top { top: 6.2px; transform: rotate(45deg); background-color: var(--nv-ink); }
+.VPNav .VPNavBarHamburger.active .bottom,
+.VPNav .VPNavBarHamburger.active:hover .bottom { top: 6.2px; transform: rotate(-45deg); background-color: var(--nv-ink); }
+
+@media (max-width: 767px) {
+  .VPNav .VPNavBar .wrapper { padding-inline: 16px 12px; }
+  .VPNav .VPNavBar .content-body { gap: 8px; }
+  .VPNav .VPNavBar .content-body > .search { margin: 0; padding: 0; }
+  .VPNav .nav-slot-support { padding: 0; }
+  .VPNav .VPNavBarTitle .title { font-size: 16px; }
+  .VPNav .VPNavBarTitle .title .logo { width: 28px; height: 28px; margin-inline-end: 10px; }
+  .VPNavBar .nav-cta { height: 34px; padding: 0 15px; font-size: 13.5px; }
+  .VPNav .VPNavBar .divider::after { height: 32px; background: radial-gradient(70% 100% at 40% 0, var(--nv-acc), transparent 72%); }
+}
+/* The narrowest phones: the cup leaves the bar. It is still in the menu. */
+@media (max-width: 379px) {
+  .VPNav .nav-slot-support { display: none; }
+}
+
+/* ══ the phone menu ═══════════════════════════════════════════════════════ */
+
+.VPNav .VPNavScreen {
+  padding: calc(var(--vp-nav-height) + 1px) 20px 0;
+  background: color-mix(in srgb, var(--nv-ground) 94%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6);
+}
+.VPNav .VPNavScreen::before {
+  content: ''; position: absolute; inset: var(--vp-nav-height) 0 auto 0; height: 260px; pointer-events: none;
+  background: radial-gradient(90% 100% at 30% 0, color-mix(in srgb, var(--nv-acc) 10%, transparent), transparent 70%);
+}
+.VPNav .VPNavScreen > .container {
+  position: relative; display: flex; flex-direction: column;
+  max-width: none; min-height: 100%; margin: 0; padding: 10px 0 28px;
+}
+.VPNav .VPNavScreen > .container > .menu { order: 1; }
+.VPNav .VPNavScreenMenuLink.VPNavMenuLink {
+  display: flex; align-items: center; height: 54px; padding: 0;
+  border-bottom: 1px solid var(--nv-line);
+  font-size: 17px; font-weight: 500; line-height: 1; letter-spacing: -.01em; color: var(--nv-ink2);
+}
+.VPNav .VPNavScreenMenuLink.VPNavMenuLink:hover { color: var(--nv-ink); }
+.VPNav .VPNavScreenMenuLink.VPNavMenuLink.active { color: var(--nv-ink); font-weight: 600; }
+.VPNav .VPNavScreenMenuLink.VPNavMenuLink.active:not(.vp-external-link-icon)::after {
+  content: ''; width: 6px; height: 6px; margin-inline-start: auto; border-radius: 50%;
+  background: var(--nv-mark); box-shadow: 0 0 10px var(--nv-acc);
+}
+.VPNav .VPNavScreenMenuLink.vp-external-link-icon::after { margin-inline-start: 7px; padding-inline-start: 11px; opacity: .5; }
+.VPNav .VPNavScreenMenuLink:focus-visible { outline: 2px solid var(--nv-mark); outline-offset: -2px; border-radius: 10px; }
+
+/* Install, then Ko-fi, then one plain line. */
+.screen-cta { order: 2; display: grid; gap: 10px; margin-top: 22px; }
+.screen-cta .nav-cta, .screen-cta .nav-support { height: 50px; padding: 0; font-size: 16px; }
+.screen-cta .nav-support { gap: 10px; color: var(--nv-ink); }
+.screen-cta .nav-support .cup { width: 19px; height: 19px; }
+.screen-note {
+  order: 3; margin: 12px auto 24px; max-width: 300px; text-align: center; text-wrap: balance;
+  font-size: 12.5px; font-weight: 500; line-height: 1.5; color: var(--nv-ink3);
+}
+
+/* Appearance and GitHub share one card at the foot of the menu. They are two
+   separate parts in VitePress, so GitHub is pulled up into the card's end. */
+.VPNav .VPNavScreen > .container > .appearance {
+  order: 4; margin-top: auto; height: 56px; padding: 0 56px 0 18px; border-radius: 18px;
+  background: var(--nv-fill); box-shadow: inset 0 0 0 1px var(--nv-line);
+}
+.VPNav .VPNavScreenAppearance .text { font-size: 14px; font-weight: 500; line-height: 1; color: var(--nv-ink2); }
+.VPNav .VPNavScreen > .container > .social-links {
+  order: 5; align-self: flex-end; margin: -48px 8px 8px 0; position: relative;
+}
+.VPNav .VPNavScreen .VPSocialLink { width: 40px; height: 40px; }
+/* Here the switch is a two-part capsule: moon, sun, and a knob on the one in use. */
+.VPNav .VPNavScreen .VPSwitchAppearance {
+  position: relative; display: block; width: 86px; height: 40px; border-radius: 999px; background: var(--nv-fill2);
+}
+.VPNav .VPNavScreen .VPSwitchAppearance:active { transform: none; }
+.VPNav .VPNavScreen .VPSwitchAppearance::before,
+.VPNav .VPNavScreen .VPSwitchAppearance::after {
+  content: ''; position: absolute; top: 12px; width: 16px; height: 16px; background: var(--nv-ink3);
+  -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat;
+}
+.VPNav .VPNavScreen .VPSwitchAppearance::before {
+  left: 15px;
+  --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401'/%3E%3C/svg%3E");
+}
+.VPNav .VPNavScreen .VPSwitchAppearance::after {
+  right: 15px;
+  --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41'/%3E%3C/g%3E%3C/svg%3E");
+}
+.VPNav .VPNavScreen .VPSwitchAppearance .check {
+  position: absolute; z-index: 1; top: 3px; left: 3px; width: 40px; height: 34px; border-radius: 999px;
+  background: var(--nv-ink); color: var(--nv-ground);
+  transform: translateX(40px) !important; transition: transform .25s ease !important;
+}
+.dark .VPNav .VPNavScreen .VPSwitchAppearance .check { transform: none !important; }
+.VPNav .VPNavScreen .VPSwitchAppearance .icon { width: 16px; height: 16px; }
+.VPNav .VPNavScreen .VPSwitchAppearance .icon [class^='vpi-'] { width: 16px; height: 16px; }
+
+/* ══ the row under the bar on narrow guide pages (Menu / On this page) ════ */
+
+.VPLocalNav { border-bottom: 1px solid var(--nv-line); }
+.VPLocalNav .menu, .VPLocalNav .VPLocalNavOutlineDropdown > button {
+  height: 44px; padding-block: 0; font-size: 13px; font-weight: 500; line-height: 1; color: var(--nv-ink2);
+}
+.VPLocalNav .menu:hover, .VPLocalNav .VPLocalNavOutlineDropdown > button:hover,
+.VPLocalNav .VPLocalNavOutlineDropdown > button.open { color: var(--nv-ink); }
+.VPLocalNav .menu:focus-visible, .VPLocalNav .VPLocalNavOutlineDropdown > button:focus-visible {
+  outline: 2px solid var(--nv-mark); outline-offset: -6px; border-radius: 12px;
+}
+@media (max-width: 767px) {
+  .VPLocalNav .menu, .VPLocalNav .VPLocalNavOutlineDropdown > button { padding-inline: 16px; }
+}
 .VPLocalNavOutlineDropdown .items {
+  top: 48px !important;
   border-radius: 16px !important; border: 1px solid var(--au-line2) !important;
   background: var(--au-raised) !important;
 }
 
-/* ── home page: the bar sits over the hero's light until the page scrolls ── */
-@media (min-width: 960px) {
-  .home-page .VPNavBar.top::before { background-color: transparent; backdrop-filter: none; box-shadow: none; }
+/* ══ reduced motion: states still change, nothing moves ═══════════════════ */
+@media (prefers-reduced-motion: reduce) {
+  .VPNav *, .VPNav *::before, .VPNav *::after { transition-duration: .01s !important; }
+  .nav-support:hover .steam { transform: none; }
+  .nav-cta:active, .nav-support:active,
+  .VPNav .VPSocialLink:active, .VPNav .VPSwitchAppearance:active,
+  .VPNav .VPNavBarHamburger:active, .VPNav .VPNavBarSearchButton:active { transform: none; }
 }

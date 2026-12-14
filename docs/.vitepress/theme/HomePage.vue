@@ -212,7 +212,7 @@ onMounted(async () => {
   window.addEventListener('scroll', onScroll, { passive: true })
   onScroll()
   // The site bar sits outside this component, so it is handed the accent
-  // through a property on <html> (custom.css reads --nav-acc).
+  // through a property on <html> (nav.css reads --nav-acc).
   stopNav = watch(() => rootVars.value['--acc'], (acc) => {
     document.documentElement.style.setProperty('--nav-acc', acc)
   }, { immediate: true })
@@ -654,7 +654,7 @@ const one = (src: string, alt: string) => [{ src, alt }]
 }
 .hp:not(.live) .hp-wash { position: absolute; }
 
-.wrap { max-width: 1240px; margin: 0 auto; padding: 0 32px; }
+.wrap { max-width: 1360px; margin: 0 auto; padding: 0 32px; }
 a { color: inherit; }
 
 /* ── shared type ── */
@@ -791,7 +791,7 @@ h1 { font-size: clamp(3.4rem, 6.6vw, 5.5rem); line-height: .95; letter-spacing: 
 /* The device. Three nested boxes, one job each, so their transforms add up:
    .st-scroll steps back as the page scrolls, .st-in is the entrance, .st-float
    is the idle float. The tilt itself is on the slab (AuraFrame). */
-.stage :deep(.af) { margin-right: calc(-1 * clamp(0px, 3vw, 48px)); margin-left: 12px; }
+.stage :deep(.af) { margin-right: 0; margin-left: 12px; }
 .st-scroll {
   transform: translate3d(0, calc(var(--p, 0) * 70px), 0) scale(calc(1 - var(--p, 0) * .12));
   transform-origin: 50% 60%;
