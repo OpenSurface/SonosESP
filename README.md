@@ -217,7 +217,7 @@ The **Library** shows what your household actually has. Open it with the Library
 
 Folders nest as deep as they go, with a back arrow so you can always step out. Long lists load in pages with **Load more**. The queue is not in the Library: it has its own drawer on the player.
 
-The Library button is on the Aura player. On Immersive and Amber, switch to Aura in **Settings → Appearance** to browse.
+The Library button is in the player's header, on every theme.
 
 **Streaming services:** anything you have saved in the Sonos app plays from the panel, with no sign-in on the device. You cannot search a service's whole catalogue from the panel; add what you want in the Sonos app and it shows up here. More in the [music sources guide](https://opensurface.github.io/SonosESP/guide/sources).
 

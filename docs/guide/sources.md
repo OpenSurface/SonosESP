@@ -26,9 +26,8 @@ to the player. The bar along the bottom shows what is playing, with play,
 pause and next, so you can keep browsing while you listen.
 
 ::: tip On Immersive or Amber?
-The Library button is on the Aura player. On the Immersive and Amber themes,
-switch to Aura in **Settings → Appearance** to browse. Your Favorites still
-play from the Sonos app as usual.
+Those players have the same Library button, in the row of round buttons at
+the top right.
 :::
 
 ## What you might see
