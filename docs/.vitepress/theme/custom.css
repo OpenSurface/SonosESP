@@ -1,158 +1,257 @@
-/* The home page is a full-bleed marketing layout. layout:page still reserves the
-   sidebar column and the doc container padding, so both are removed here —
-   frontmatter alone hides the sidebar contents but keeps its gutter. */
-.home-page .VPSidebar,
-.home-page .VPLocalNav,
-.home-page .VPDoc .aside,
-.home-page .VPDocFooter,
-.home-page .VPFooter { display: none !important; }
+/* ═════════════════════════════════════════════════════════════════════════
+   SonosESP site theme, in the firmware's Aura language (include/aura.h and
+   src/aura/aura_kit.cpp): near-black grounds, raised surfaces one step
+   lighter, warm white ink, ONE accent, capsule pills, 16-20 px cards, round
+   icon buttons and hairlines. Montserrat, the face the panel's fonts are
+   built from.
 
-.home-page .VPContent,
-.home-page .VPContent.has-sidebar { padding: 0 !important; margin: 0 !important; }
+   On the panel the accent comes from the album cover. The guide pages rest on
+   the orange the firmware picked for one of the covers in the screenshots
+   (#FFAE73); the home page moves its accent from capture to capture as you
+   scroll (HomePage.vue).
 
-.home-page .VPPage { padding: 0 !important; }
+   Dark is the default. The light palette below is the same design on warm
+   paper, for people who switch.
+   ═════════════════════════════════════════════════════════════════════════ */
 
-.home-page .VPDoc { padding: 0 !important; }
-.home-page .VPDoc .container { max-width: none !important; margin: 0 !important; display: block !important; }
-.home-page .VPDoc .content { max-width: none !important; padding: 0 !important; margin: 0 !important; }
-.home-page .VPDoc .content-container { max-width: none !important; }
-
-/* ── Home page: the design's own dark canvas ──────────────────────────────
-   The home page is a dark marketing surface with its own palette, so it does
-   not follow the VitePress light/dark theme the docs pages use. Tokens live on
-   :root because scoped component styles consume them, and only the home
-   components reference them - nothing else on the site changes.               */
 :root {
-  --se-ground: #0c0b0a;
-  --se-ink: #f2ece4;
+  /* ── light ── */
+  --au-ground:   #faf8f4;
+  --au-ground2:  #f4f1eb;
+  --au-surface:  #f1ede6;
+  --au-raised:   #e8e3da;
+  --au-ink:      #17140f;
+  --au-ink2:     rgba(23, 20, 15, .76);
+  --au-ink3:     rgba(23, 20, 15, .62);
+  --au-line:     rgba(23, 20, 15, .11);
+  --au-line2:    rgba(23, 20, 15, .22);
+  --au-fill:     rgba(23, 20, 15, .035);
+  --au-fill2:    rgba(23, 20, 15, .07);
+  /* --au-accent is for TEXT and thin marks on the ground; --au-accent-fill is
+     the capsule fill, which carries dark ink in both palettes. */
+  --au-accent:       #a0430a;
+  --au-accent-hi:    #7f3404;
+  --au-accent-fill:  #ffae73;
+  --au-accent-fill-hi: #ffc093;
+  --au-on-accent:    #1a120b;
+  --au-accent-soft:  rgba(200, 96, 24, .12);
+  --au-accent-glow:  rgba(255, 174, 115, .0);
+  --au-ok:   #1c7443;
+  --au-warn: #875600;
+  --au-bad:  #b0372a;
+  --au-code-bg: #f1ede6;
+  --au-nav-bg: rgba(250, 248, 244, .78);
 
-  /* The accent is the firmware's own gold, value for value, so the site and the
-     device are not two different brands. These are AMB_ACCENT, AMB_ACCENT_HI,
-     AMB_ACCENT_DIM and AMB_ACCENT_WASH out of include/amber.h. */
-  --se-gold:        #E0B252;
-  --se-accent:      #E0B252;
-  --se-accent-text: #E0B252;
-  --se-accent-hover:#EFC468;
-  --se-accent-glow: rgba(224, 178, 82, .8);
-  --se-accent-dim:  #4A3D22;   /* gold hairline border   */
-  --se-accent-wash: #241F16;   /* gold-tinted surface    */
-
-  /* Kept coral, deliberately: the hero bloom is atmosphere, not meaning, and a
-     single-hue gradient reads flat. Coral into amber keeps the warmth. */
-  --se-bloom-a: oklch(0.7 0.16 40 / 0.2);
-  --se-bloom-b: oklch(0.74 0.12 72 / 0.15);
-  --se-mono: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --se-sans: Sora, Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --au-sans: 'Montserrat', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --au-mono: ui-monospace, 'SF Mono', SFMono-Regular, 'Cascadia Mono', Menlo, Consolas, monospace;
 }
 
-/* The nav is replaced by the design's own sticky header (index.md sets
-   navbar:false, this covers the gap it leaves behind). */
-.home-page .VPNav { display: none !important; }
-
-.home-page {
-  background: var(--se-ground);
-  color: var(--se-ink);
-  font-family: var(--se-sans);
-  -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+/* .home-page is here because the home page is a dark surface in either
+   palette: it shows a lit screen, and that needs a dark room. */
+.dark, .home-page {
+  --au-ground:   #0b0b0c;
+  --au-ground2:  #0f0f11;
+  --au-surface:  #151517;
+  --au-raised:   #1d1d20;
+  --au-ink:      #f6f3ee;   /* AURA_HEX_WHITE */
+  --au-ink2:     rgba(246, 243, 238, .74);
+  --au-ink3:     rgba(246, 243, 238, .56);
+  --au-line:     rgba(246, 243, 238, .09);
+  --au-line2:    rgba(246, 243, 238, .18);
+  --au-fill:     rgba(246, 243, 238, .03);
+  --au-fill2:    rgba(246, 243, 238, .07);
+  --au-accent:       #ffae73;
+  --au-accent-hi:    #ffc59a;
+  --au-accent-fill:  #ffae73;
+  --au-accent-fill-hi: #ffc093;
+  --au-on-accent:    #1a120b;
+  --au-accent-soft:  rgba(255, 174, 115, .12);
+  --au-accent-glow:  rgba(255, 174, 115, .45);
+  --au-ok:   #7fd6a0;   /* AURA_HEX_OK   */
+  --au-warn: #f0b45a;   /* AURA_HEX_WARN */
+  --au-bad:  #f0806e;   /* AURA_HEX_BAD  */
+  --au-code-bg: #101012;
+  --au-nav-bg: rgba(11, 11, 12, .74);
 }
-/* Paint the ground behind the whole viewport, not just the content box, so a
-   short page does not show the docs theme's background under the footer. */
-body:has(.home-page) { background: var(--se-ground); }
 
-.home-page ::selection { background: rgba(224, 178, 82, .3); }
-.home-page a { text-decoration: none; }
-html:has(.home-page) { scroll-behavior: smooth; }
-@media (prefers-reduced-motion: reduce) { html:has(.home-page) { scroll-behavior: auto; } }
+:root, .dark, .home-page {
+  /* Older names, still read by InstallPanel and StatsPanel. */
+  --se-ground: var(--au-ground);
+  --se-ink: var(--au-ink);
+  --se-gold: var(--au-accent);
+  --se-accent: var(--au-accent);
+  --se-accent-text: var(--au-accent);
+  --se-accent-hover: var(--au-accent-hi);
+  --se-accent-glow: var(--au-accent-glow);
+  --se-accent-dim: var(--au-line2);
+  --se-accent-wash: var(--au-accent-soft);
+  --se-mono: var(--au-mono);
+  --se-sans: var(--au-sans);
 
-/* ══ Docs pages ═══════════════════════════════════════════════════════════
-   The design ships two docs artboards (Install, Features) that share one
-   shell: sticky 62px header, 220px sticky sidebar, 780px body, 1320px
-   container. Rather than replace VitePress's layout with a custom one, this
-   maps its own tokens onto the design's palette and type - so every page gets
-   it, including the ones the handoff never drew (setup, sources, themes,
-   updates, troubleshooting, 7-inch, and the 404).
+  /* VitePress tokens. `.dark` is listed because VitePress stamps it on <html>,
+     and a bare :root would only tie with the default theme's own .dark block. */
+  --vp-c-bg:      var(--au-ground);
+  --vp-c-bg-alt:  var(--au-ground2);
+  --vp-c-bg-soft: var(--au-surface);
+  --vp-c-bg-elv:  var(--au-raised);
 
-   Declared on `:root, .dark` because appearance:'force-dark' stamps .dark on
-   the html element, and a bare :root would only tie with the theme's own .dark
-   block rather than beat it.                                                  */
-:root, .dark {
-  --vp-c-bg:        #0c0b0a;
-  --vp-c-bg-alt:    #0a0908;   /* sidebar, footer            */
-  --vp-c-bg-soft:   #100e0d;   /* cards, inset panels        */
-  --vp-c-bg-elv:    #151311;   /* popovers, search modal     */
+  --vp-c-text-1: var(--au-ink);
+  --vp-c-text-2: var(--au-ink2);
+  --vp-c-text-3: var(--au-ink3);
 
-  --vp-c-text-1: #f2ece4;
-  --vp-c-text-2: rgba(242, 236, 228, .68);
-  --vp-c-text-3: rgba(242, 236, 228, .5);
+  --vp-c-divider: var(--au-line);
+  --vp-c-gutter:  var(--au-line);
+  --vp-c-border:  var(--au-line2);
 
-  --vp-c-divider: rgba(242, 236, 228, .1);
-  --vp-c-gutter:  rgba(242, 236, 228, .08);
-  --vp-c-border:  rgba(242, 236, 228, .12);
+  --vp-c-brand-1: var(--au-accent);
+  --vp-c-brand-2: var(--au-accent-hi);
+  --vp-c-brand-3: var(--au-accent);
+  --vp-c-brand-soft: var(--au-accent-soft);
 
-  --vp-c-brand-1: #E0B252;
-  --vp-c-brand-2: #EFC468;
-  --vp-c-brand-3: #E0B252;
-  --vp-c-brand-soft: rgba(224, 178, 82, .14);
+  --vp-c-default-soft: var(--au-fill2);
 
-  --vp-font-family-base: Sora, Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --vp-font-family-mono: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --vp-c-tip-1: var(--au-ok);
+  --vp-c-warning-1: var(--au-warn);
+  --vp-c-danger-1: var(--au-bad);
 
-  --vp-nav-height: 62px;
-  --vp-layout-max-width: 1320px;
-  --vp-sidebar-width: 240px;
+  --vp-font-family-base: var(--au-sans);
+  --vp-font-family-mono: var(--au-mono);
 
-  --vp-code-block-bg: #060505;
-  --vp-code-copy-code-bg: #151311;
+  --vp-nav-height: 64px;
+  --vp-layout-max-width: 1360px;
+  --vp-sidebar-width: 264px;
 
-  /* Buttons take the design's filled-ink pill rather than a coral fill. */
-  --vp-button-brand-bg: #f2ece4;
-  --vp-button-brand-text: #17120f;
-  --vp-button-brand-hover-bg: #ffffff;
-  --vp-button-brand-hover-text: #17120f;
+  --vp-code-block-bg: var(--au-code-bg);
+  --vp-code-copy-code-bg: var(--au-raised);
+  --vp-code-color: var(--au-ink);
+  --vp-code-bg: var(--au-fill2);
+
+  --vp-button-brand-bg: var(--au-accent-fill);
+  --vp-button-brand-text: var(--au-on-accent);
+  --vp-button-brand-hover-bg: var(--au-accent-fill-hi);
+  --vp-button-brand-hover-text: var(--au-on-accent);
+  --vp-button-brand-active-bg: var(--au-accent-fill);
+  --vp-button-brand-active-text: var(--au-on-accent);
   --vp-button-brand-border: transparent;
+
+  --vp-local-search-bg: var(--au-ground);
+  --vp-local-search-result-bg: var(--au-surface);
+  --vp-local-search-result-selected-bg: var(--au-raised);
+  --vp-local-search-highlight-bg: var(--au-accent-fill);
+  --vp-local-search-highlight-text: var(--au-on-accent);
 }
 
-/* Header: the same blurred bar the home page draws itself. */
-.VPNavBar, .VPNavBar.has-sidebar .content-body {
-  background: rgba(12, 11, 10, .72) !important;
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+::selection { background: var(--au-accent-fill); color: var(--au-on-accent); }
+:focus-visible { outline: 2px solid var(--au-accent); outline-offset: 3px; border-radius: 6px; }
+
+/* ══ Guide pages ══════════════════════════════════════════════════════════ */
+
+/* A faint glow at the top of the page, the way the panel tints its ground. */
+.dark .VPContent:not(.is-home)::before {
+  content: ''; position: absolute; inset: 0 0 auto 0; height: 420px; z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(60% 100% at 62% 0%, rgba(255, 174, 115, .075), transparent 72%);
 }
-.VPNavBar { border-bottom: 1px solid rgba(242, 236, 228, .08); }
+.VPContent { position: relative; }
+.VPDoc, .VPPage { position: relative; z-index: 1; }
+
+/* Header: frosted, a hairline under it. */
+.VPNavBar, .VPNavBar.has-sidebar .content-body, .VPLocalNav {
+  background: var(--au-nav-bg) !important;
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+}
+.VPNavBar { border-bottom: 1px solid var(--au-line); }
 .VPNavBar .divider { display: none; }
-/* The gold half of the wordmark, from themeConfig.siteTitle. */
-.VPNavBarTitle .site-esp { color: var(--se-gold); }
-.VPNavBarMenuLink { font-size: 13.5px; font-weight: 500; }
+.VPNavBarTitle .title { font-weight: 700; font-size: 17px; letter-spacing: -.01em; gap: 10px; }
+/* The mark: a little screen with an accent play disc, drawn in CSS. */
+.VPNavBarTitle .title::before {
+  content: ''; width: 26px; height: 18px; border-radius: 5px; flex: none;
+  background:
+    radial-gradient(circle at 70% 50%, #ffae73 0 3.4px, transparent 3.9px),
+    linear-gradient(90deg, #34312e 0 44%, transparent 44%) 3px 3px / 9px 12px no-repeat,
+    #121213;
+  box-shadow: inset 0 0 0 1px rgba(246, 243, 238, .2);
+}
+.VPNavBarTitle .site-esp { color: var(--au-accent); }
+.VPNavBarMenuLink { font-size: 14px; font-weight: 500; color: var(--au-ink2); }
+.VPNavBarMenuLink:hover, .VPNavBarMenuLink.active { color: var(--au-ink); }
+/* "Install" is the first nav item: it is the page most visitors want, so it
+   is the one capsule in the bar. */
+.VPNavBarMenu .VPNavBarMenuLink[href$='/guide/install'] {
+  align-self: center; height: 36px; line-height: 36px; padding: 0 16px; margin-right: 6px;
+  border-radius: 999px; background: var(--au-accent-fill); color: var(--au-on-accent);
+  font-weight: 600;
+}
+.VPNavBarMenu .VPNavBarMenuLink[href$='/guide/install']:hover { background: var(--au-accent-fill-hi); color: var(--au-on-accent); }
+.DocSearch-Button, .VPNavBarSearchButton {
+  border-radius: 999px !important; background: var(--au-surface) !important;
+  border: 1px solid var(--au-line) !important;
+}
 
-/* Sidebar: active item gets the coral rule the design specifies. */
-.VPSidebar { background: var(--vp-c-bg-alt); border-right: 1px solid rgba(242, 236, 228, .07); }
+/* Sidebar */
+.VPSidebar { background: var(--au-ground) !important; border-right: 1px solid var(--au-line); }
+.VPSidebarItem.level-0 { padding-bottom: 18px; }
 .VPSidebarItem.level-0 > .item > .text {
-  font-family: var(--vp-font-family-mono); font-size: 10.5px;
-  letter-spacing: .16em; text-transform: uppercase;
-  color: rgba(242, 236, 228, .5); font-weight: 400;
+  font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--au-ink3); font-weight: 600;
 }
-.VPSidebarItem.level-1 .link .link-text { font-size: 14px; }
-.VPSidebarItem.is-active > .item .link-text { color: var(--vp-c-text-1); font-weight: 600; }
-.VPSidebarItem.level-1.is-active > .item {
-  border-left: 2px solid var(--se-gold);
-  background: rgba(242, 236, 228, .05);
-  margin-left: -14px; padding-left: 12px; border-radius: 0 6px 6px 0;
+.VPSidebarItem .item { position: relative; }
+.VPSidebarItem.level-1 .link .link-text { font-size: 14px; font-weight: 500; }
+.VPSidebarItem.level-1 > .item { padding: 0 12px; margin-left: -12px; border-radius: 999px; }
+.VPSidebarItem.level-1 > .item:hover { background: var(--au-fill); }
+.VPSidebarItem.level-1.is-active > .item { background: var(--au-fill2); }
+.VPSidebarItem.is-active > .item .link-text { color: var(--au-ink); font-weight: 600; }
+.VPSidebarItem.level-1.is-active > .item .indicator { display: none; }
+.VPSidebarItem.level-1.is-active > .item::after {
+  content: ''; position: absolute; right: 12px; top: 50%; width: 6px; height: 6px;
+  margin-top: -3px; border-radius: 50%; background: var(--au-accent);
 }
 
-/* Body type. Headings pick up the design's tight tracking and hairline rule. */
-.vp-doc h1 { font-size: clamp(2rem, 4vw, 2.8rem); line-height: 1.08; letter-spacing: -.035em; font-weight: 600; }
+/* Outline */
+.VPDocAsideOutline .outline-title {
+  font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--au-ink3);
+}
+.VPDocAsideOutline .outline-link { font-size: 13px; }
+.VPDocAsideOutline .outline-marker { background: var(--au-accent); }
+
+/* Body type */
+.vp-doc { font-size: 16px; }
+.vp-doc h1 {
+  font-size: clamp(2.1rem, 4.2vw, 3rem); line-height: 1.06;
+  letter-spacing: -.03em; font-weight: 700; text-wrap: balance;
+}
 .vp-doc h2 {
-  margin: 48px 0 16px; padding-bottom: 12px; letter-spacing: -.025em; font-weight: 600;
-  font-size: clamp(1.35rem, 2.4vw, 1.7rem);
-  border-top: 0; border-bottom: 1px solid rgba(242, 236, 228, .1);
+  margin: 56px 0 18px; padding-top: 28px; letter-spacing: -.02em; font-weight: 700;
+  font-size: clamp(1.4rem, 2.4vw, 1.75rem); border-top: 1px solid var(--au-line);
 }
-.vp-doc h3 { margin-top: 32px; letter-spacing: -.02em; font-weight: 600; font-size: 1.15rem; }
-.vp-doc p, .vp-doc li { line-height: 1.65; }
-.vp-doc a { font-weight: 500; text-decoration-color: rgba(224, 178, 82, .35); }
+.vp-doc h3 { margin-top: 34px; letter-spacing: -.01em; font-weight: 600; font-size: 1.16rem; }
+.vp-doc p, .vp-doc li { line-height: 1.72; color: var(--au-ink2); }
+.vp-doc h1 + p { font-size: 1.1rem; line-height: 1.65; }
+.vp-doc strong { color: var(--au-ink); font-weight: 600; }
+.vp-doc a {
+  color: var(--au-accent); font-weight: 500;
+  text-decoration: underline; text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--au-accent) 40%, transparent);
+  text-underline-offset: 3px;
+}
+.vp-doc a:hover { color: var(--au-accent-hi); text-decoration-color: currentColor; }
+.vp-doc .header-anchor { text-decoration: none; }
+.vp-doc hr { border-top: 1px solid var(--au-line); }
+/* Pictures sit in a hairline frame with a soft shadow, like the captures on
+   the home page. */
+.vp-doc img {
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px var(--au-line), 0 30px 60px -34px rgba(0, 0, 0, .55);
+}
 
-/* Tables - the design has no spec for these, so they follow the card grammar. */
-.vp-doc table { display: table; width: 100%; border-collapse: collapse; margin: 22px 0; }
+/* Tables, as a card */
+.vp-doc table {
+  display: table; width: 100%; border-collapse: separate; border-spacing: 0;
+  margin: 24px 0; border: 1px solid var(--au-line); border-radius: 16px; overflow: hidden;
+  background: var(--au-fill);
+}
 /* display:table above undoes VitePress's own display:block + overflow-x:auto, so
    on a phone a wide table (the install offsets, the 7" build list) widened the
    whole page and it slid sideways. Below tablet width the table scrolls inside
@@ -160,52 +259,102 @@ html:has(.home-page) { scroll-behavior: smooth; }
 @media (max-width: 768px) {
   .vp-doc table { display: block; width: auto; max-width: 100%; overflow-x: auto; }
 }
-.vp-doc tr { background: transparent; border-top: 1px solid rgba(242, 236, 228, .07); }
+.vp-doc tr { background: transparent !important; border: 0; }
 .vp-doc th {
-  font-family: var(--vp-font-family-mono); font-size: 10.5px; font-weight: 700;
-  letter-spacing: .14em; text-transform: uppercase;
-  color: rgba(242, 236, 228, .64); background: transparent;
-  border: 0; border-bottom: 1px solid rgba(242, 236, 228, .12); padding: 10px 14px 10px 0;
-  text-align: left;
+  font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--au-ink3); background: var(--au-fill2);
+  border: 0; border-bottom: 1px solid var(--au-line); padding: 12px 16px; text-align: left;
 }
 .vp-doc td {
-  border: 0; padding: 12px 14px 12px 0; font-size: .94rem;
-  color: rgba(242, 236, 228, .74);
+  border: 0; border-top: 1px solid var(--au-line); padding: 13px 16px; font-size: .93rem;
+  color: var(--au-ink2);
 }
+.vp-doc tr:first-child td { border-top: 0; }
 
-/* Admonitions - likewise undesigned; built from the coral callout the Install
-   artboard uses for "Wi-Fi is 2.4 GHz only." */
+/* Callouts: a raised card with a coloured dot in the title. */
 .vp-doc .custom-block {
-  border: 1px solid rgba(242, 236, 228, .12); border-left-width: 2px;
-  border-radius: 0 12px 12px 0; background: rgba(242, 236, 228, .025);
-  padding: 16px 18px; font-size: .94rem;
+  border: 1px solid var(--au-line); border-radius: 18px;
+  background: var(--au-surface); padding: 16px 20px; font-size: .94rem;
 }
+.vp-doc .custom-block p { color: var(--au-ink2); }
 .vp-doc .custom-block .custom-block-title {
-  font-family: var(--vp-font-family-mono); font-size: 10.5px; font-weight: 700;
-  letter-spacing: .16em; text-transform: uppercase; margin-bottom: 8px;
+  display: flex; align-items: center; gap: 9px;
+  font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+  margin-bottom: 6px;
 }
-.vp-doc .custom-block.tip     { border-left-color: var(--se-gold); }
-.vp-doc .custom-block.tip .custom-block-title { color: var(--se-gold); }
-.vp-doc .custom-block.info    { border-left-color: rgba(242, 236, 228, .35); }
-/* Burnt orange, not amber: with the accent now gold, an amber warning would be
-   the same colour as an ordinary link. */
-.vp-doc .custom-block.warning { border-left-color: #c9752f; }
-.vp-doc .custom-block.warning .custom-block-title { color: #e09a5a; }
-.vp-doc .custom-block.danger  { border-left-color: #c9552f; }
-.vp-doc .custom-block.danger .custom-block-title { color: #e07a5a; }
-.vp-doc .custom-block a { color: var(--se-gold); }
+.vp-doc .custom-block .custom-block-title::before {
+  content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none;
+}
+.vp-doc .custom-block.tip .custom-block-title { color: var(--au-ok); }
+.vp-doc .custom-block.info .custom-block-title { color: var(--au-ink2); }
+.vp-doc .custom-block.warning .custom-block-title { color: var(--au-warn); }
+.vp-doc .custom-block.danger .custom-block-title { color: var(--au-bad); }
+.vp-doc .custom-block.tip     { border-color: color-mix(in srgb, var(--au-ok) 26%, var(--au-line)); }
+.vp-doc .custom-block.warning { border-color: color-mix(in srgb, var(--au-warn) 30%, var(--au-line)); }
+.vp-doc .custom-block.danger  { border-color: color-mix(in srgb, var(--au-bad) 30%, var(--au-line)); }
+.vp-doc .custom-block a { color: var(--au-accent); }
+.vp-doc .custom-block code { background: var(--au-fill2); color: var(--au-ink); }
+.vp-doc .custom-block.details summary { font-weight: 600; color: var(--au-ink); }
 
 /* Code */
-.vp-doc div[class*='language-'] { border-radius: 12px; border: 1px solid rgba(242, 236, 228, .08); }
+.vp-doc div[class*='language-'] { border-radius: 16px; border: 1px solid var(--au-line); }
 .vp-doc :not(pre) > code {
-  font-size: .86em; padding: 3px 6px; border-radius: 5px;
-  background: rgba(242, 236, 228, .07); color: #f2ece4;
+  font-size: .85em; padding: 3px 7px; border-radius: 7px;
+  background: var(--au-fill2); color: var(--au-ink);
 }
+.vp-doc a > code { color: inherit; }
 
-/* Prev/next pager and footer, as bordered cards. */
+/* Pager, edit link and footer */
 .VPDocFooter .pager-link {
-  border-radius: 12px; border: 1px solid rgba(242, 236, 228, .1);
-  background: rgba(242, 236, 228, .025);
+  border-radius: 18px; border: 1px solid var(--au-line); background: var(--au-surface);
+  transition: border-color .16s ease, background .16s ease;
 }
-.VPDocFooter .pager-link:hover { border-color: rgba(242, 236, 228, .24); background: rgba(242, 236, 228, .045); }
-.VPFooter { background: var(--vp-c-bg-alt); border-top: 1px solid rgba(242, 236, 228, .07); }
+.VPDocFooter .pager-link:hover { border-color: var(--au-line2); background: var(--au-raised); }
+.VPDocFooter .pager-link .title { color: var(--au-accent); }
+.VPDocFooter .edit-link-button { color: var(--au-accent); }
+.VPFooter { background: var(--au-ground) !important; border-top: 1px solid var(--au-line); }
+.VPFooter a { color: var(--au-accent); }
+
+/* 404 */
+.NotFound .code { font-weight: 800; letter-spacing: -.04em; }
+.NotFound .link { border-radius: 999px; border-color: var(--au-accent); color: var(--au-accent); }
+
+/* ══ Home page shell ══════════════════════════════════════════════════════
+   The home page is a full-bleed layout. layout:page still reserves the sidebar
+   column and the doc container padding, so both are removed here. */
+.home-page .VPSidebar,
+.home-page .VPLocalNav,
+.home-page .VPDoc .aside,
+.home-page .VPDocFooter,
+.home-page .VPFooter,
+.home-page .VPNav { display: none !important; }
+
+.home-page .VPContent,
+.home-page .VPContent.has-sidebar { padding: 0 !important; margin: 0 !important; }
+.home-page .VPContent::before { display: none; }
+.home-page .VPPage { padding: 0 !important; }
+.home-page .VPDoc { padding: 0 !important; }
+.home-page .VPDoc .container { max-width: none !important; margin: 0 !important; display: block !important; }
+.home-page .VPDoc .content { max-width: none !important; padding: 0 !important; margin: 0 !important; }
+.home-page .VPDoc .content-container { max-width: none !important; }
+
+.home-page {
+  background: var(--au-ground); color: var(--au-ink);
+  font-family: var(--au-sans); overflow-x: clip;
+}
+body:has(.home-page) { background: #0b0b0c; }
+.home-page a { text-decoration: none; }
+html:has(.home-page) { scroll-behavior: smooth; scroll-padding-top: 76px; }
+@media (prefers-reduced-motion: reduce) { html:has(.home-page) { scroll-behavior: auto; } }
+
+/* ══ The moving accent ════════════════════════════════════════════════════
+   --acc is the accent the firmware painted on the capture in view (sampled off
+   its play disc, colon or progress fill); --tone is the cover's own hue, for
+   the glow around the frames.
+
+   Registered as colours so that they INTERPOLATE: an unregistered custom
+   property jumps from one value to the next, a registered one can carry a
+   transition. HomePage.vue sets both on its root and the transition there
+   eases every glow, button and highlighted word on the page together. */
+@property --acc  { syntax: '<color>'; inherits: true; initial-value: #EEE6DE; }
+@property --tone { syntax: '<color>'; inherits: true; initial-value: #4F6BB5; }

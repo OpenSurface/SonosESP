@@ -11,5 +11,4 @@ navbar: false
 footer: false
 ---
 
-<HomeHero />
-<HomeBody />
+<HomePage />

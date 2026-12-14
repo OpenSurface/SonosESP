@@ -192,12 +192,11 @@ export default defineConfig({
   },
 
   head: [
-    // Sora + Space Mono carry the home page's type. Preconnect first so the
-    // font CSS request does not wait on a fresh TLS handshake.
-    ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
-    ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
-    ['link', { rel: 'stylesheet',
-      href: 'https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap' }],
+    // No font CDN: Montserrat, the firmware's own face, is bundled from
+    // @fontsource in theme/index.ts.
+    // The browser chrome takes the site's near-black ground (AURA's).
+    ['meta', { name: 'theme-color', content: '#0b0b0c' }],
+    ['meta', { name: 'color-scheme', content: 'dark light' }],
     // esp-web-tools provides <esp-web-install-button>. Loaded globally so the
     // install page can create the element from script, the same way the previous
     // standalone installer did.
@@ -208,7 +207,7 @@ export default defineConfig({
     // Link preview card. og:image was pointing at the 2.1 MB animated GIF on
     // raw.githubusercontent.com: several scrapers reject GIFs outright, the rest
     // show a single arbitrary frame, and nothing animates it. og-card.png is a
-    // static 1200x630 built from the clearest player frame.
+    // static 1200x630 built from the player capture.
     //
     // og:title and og:description were missing entirely, so every share fell
     // back to whatever the scraper inferred. These are absolute URLs because
@@ -218,7 +217,7 @@ export default defineConfig({
     ['meta', { property: 'og:image',       content: 'https://opensurface.github.io/SonosESP/og-card.png' }],
     ['meta', { property: 'og:image:width',  content: '1200' }],
     ['meta', { property: 'og:image:height', content: '630' }],
-    ['meta', { property: 'og:image:alt',   content: 'A wall-mounted touchscreen showing album art, track title and synced lyrics, with playback controls below.' }],
+    ['meta', { property: 'og:image:alt',   content: 'The SonosESP player on a touchscreen panel: an album cover, the track, a progress bar and playback controls.' }],
     ['meta', { name: 'twitter:card',        content: 'summary_large_image' }],
     ['meta', { name: 'twitter:image',       content: 'https://opensurface.github.io/SonosESP/og-card.png' }],
     ['script', { type: 'application/ld+json' }, JSON.stringify(STRUCTURED_DATA)],
@@ -234,10 +233,10 @@ export default defineConfig({
     }
   },
 
-  // The design is a single dark surface - there is no light variant of it, and
-  // half-applying it would leave the docs in one palette and the home page in
-  // another. force-dark also drops the appearance toggle from the nav.
-  appearance: 'force-dark',
+  // Dark by default, like the panel. The guide pages have a light palette too
+  // (custom.css) for people who switch; the home page stays dark either way,
+  // because it shows a lit screen.
+  appearance: 'dark',
 
   themeConfig: {
     // VPNavBarTitle renders this with v-html, so the wordmark can be markup and
