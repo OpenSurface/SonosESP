@@ -1499,6 +1499,9 @@ static void performOTAUpdate() {
             // from before display_prepare_for_restart() blanked the panel and
             // ended the blue flash; it no longer does anything.
             if (lbl_ota_status) lv_label_set_text(lbl_ota_status, MDI_REFRESH " Update installed, restarting");
+            // The steps are painted by the bar's draw callback, so the bar has
+            // to redraw too, not only the label.
+            if (bar_ota_progress) lv_obj_invalidate(bar_ota_progress);
             lv_tick_inc(10);
             lv_refr_now(NULL);
             vTaskDelay(pdMS_TO_TICKS(300));

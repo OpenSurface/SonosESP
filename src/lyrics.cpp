@@ -252,8 +252,10 @@ static void lyricsTaskFunc(void* param) {
             heap_caps_get_free_size(MALLOC_CAP_DMA));
         // Inside-mutex check: final race guard. Track change may have set art_download_in_progress
         // between the recheck above and mutex acquisition (tiny window). Release and loop back.
-        // Cannot livelock on the photo: clock_photo_in_progress is only set while
-        // clockBgTask holds network_mutex, which we hold here.
+        // Cannot livelock on the photo: clockBgTask raises clock_photo_in_progress
+        // just before it blocks on network_mutex (clockNetAcquire), so giving the
+        // mutex back lets the photo go first, and the wait above then holds us
+        // until it is done.
         if (art_download_in_progress || clock_photo_in_progress) {
             Serial.println("[LYRICS] Art or clock photo started while acquiring mutex — retrying");
             xSemaphoreGive(network_mutex);

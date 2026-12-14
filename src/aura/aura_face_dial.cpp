@@ -8,7 +8,7 @@
  *
  * lv_line and lv_arc take line_color / arc_color, which the shared role styles
  * do not carry, so this file keeps five small styles that mirror aura_pal. The
- * palette cannot move while the clock is up (the art task is stopped), so they
+ * palette follows the cover, which can change while the clock is up, so they
  * are re-read once per tick and rewritten only when it has changed since.
  */
 #include <Arduino.h>

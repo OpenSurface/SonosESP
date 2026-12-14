@@ -9,6 +9,7 @@
  *       | bar rooms|check N (a search / check pill frozen at N%, for a capture)
  *       | toast (the "new version" popup, as a background check would raise it)
  *       | do wifiscan | do check (run the real Wi-Fi scan / update check)
+ *       | face N (clock face N for this boot, not saved) | photo 0|1 (photo ground, not saved)
  *
  * Runs on the LVGL thread (screenshotPoll), so screen loads are legal here.
  */
@@ -20,6 +21,7 @@
 #include <stdlib.h>
 #include "ui_common.h"
 #include "clock_screen.h"
+#include "clock_face.h"
 #include "aura_ui.h"
 #include "ui_theme.h"
 #include "ui_boot_screen.h"
@@ -69,6 +71,15 @@ bool auraDevNavCommand(const char* cmd) {
     }
     else if (!strcmp(a, "do wifiscan")) { extern void auraNetDevScan(void); toPlayer(); auraNetDevScan(); }
     else if (!strcmp(a, "do check"))    { extern void auraSysDevCheck(void); toPlayer(); auraSysDevCheck(); }
+    else if (!strncmp(a, "face ", 5)) {
+        clock_style = atoi(a + 5);
+        clockFaceClampStyle();
+        clockStyleChanged();
+    }
+    else if (!strncmp(a, "photo ", 6)) {
+        clock_picsum_enabled = atoi(a + 6) != 0;
+        clockStyleChanged();
+    }
     else if (!strcmp(a, "toast"))   { updateToastHide(); updateToastShow("2.5.0"); }
     else if (!strncmp(a, "bar check ", 10)) {
         if (btn_check_update) auraPillProgress(btn_check_update, atoi(a + 10));

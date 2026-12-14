@@ -13,6 +13,7 @@
 #include "ui_common.h"
 #include "config.h"
 #include <esp_task_wdt.h>
+#include <esp_wifi.h>   // esp_wifi_scan_stop() on a scan that never finished
 #include <string.h>
 
 #define NET_SIGNAL_MS     5000   // IP / signal refresh while Network is on screen
@@ -192,6 +193,10 @@ static int wifiScanWithBar(void) {
         lv_refr_now(NULL);
     }
     if (n == WIFI_SCAN_RUNNING) {   // never finished
+        // scanDelete() only clears Arduino's state; the driver's scan would
+        // keep running and make the next Scan tap fail. Stop it first (a no-op
+        // when nothing is scanning).
+        esp_wifi_scan_stop();
         WiFi.scanDelete();
         n = WIFI_SCAN_FAILED;
     }

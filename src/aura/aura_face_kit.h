@@ -123,9 +123,9 @@ const AfNow* afNowRead(void);
 void afFmtTime(int secs, char* out, size_t n);
 
 // ── Cover ───────────────────────────────────────────────────────────────────
-// A second view of art_dsc, scaled from ART_PX. The art task is stopped for the
-// whole clock session, so art_dsc keeps the cover that was up when the clock
-// came on; it is only shown while that same track is still the one playing.
+// A second view of art_dsc, scaled from ART_PX. The art task runs through the
+// clock, so the view re-binds whenever a new cover lands (aura_art_gen) and is
+// shown under the player's own rule: only while img_album holds this track's.
 typedef struct {
     lv_obj_t* box;           // raised square, the placeholder ground
     lv_obj_t* img;

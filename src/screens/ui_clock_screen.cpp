@@ -16,6 +16,7 @@
 #include "ui_network_guard.h"
 #include "clock_screen.h"
 #include "aura_devnav.h"
+#include "aura.h"        // aura_st_bg, the ground under the photo
 #include "aura_ui.h"
 #include "clock_face.h"
 
@@ -198,6 +199,67 @@ static void clock_tick_cb(lv_timer_t* /*timer*/) {
 // Step 2: HTTPS to api.open-meteo.com → current + next 5 hours.
 // Called from clockBgTask (FreeRTOS context); writes to clock_wx_* globals.
 // ============================================================================
+// ============================================================================
+// clockNetAcquire — cooldowns + network_mutex for one clockBgTask request
+// ============================================================================
+// The album art task keeps running through the clock (beginClockEntry), so a
+// track change can start a cover download at any point of this task's waits.
+// sdioPreWait() alone cannot cover that: it reads last_art_download_end_ms
+// once, BEFORE the art download that starts during its 3s sleep, and the
+// xSemaphoreTake() after it then wakes ~0ms after art releases the mutex, so a
+// TLS handshake would start right behind art's TCP close instead of 3s after
+// it (the :928 overflow pattern, ui_network_guard.cpp step 4). The lyrics task
+// carries exactly this guard (lyrics.cpp); this is the same one:
+//   1. wait for an art download in flight to finish (bounded),
+//   2. the cooldowns, now seeing art's fresh end stamp,
+//   3. re-check after the cooldowns and again after the take; on a hit, give
+//      the mutex back and go round, at most CLOCK_NET_TRIES times.
+// `raise`, when given, is set after the cooldowns and before the take (the
+// art task's protocol, see the photo step) and cleared again on failure.
+// Returns true holding network_mutex; false = skip this request (the photo and
+// weather are both re-tried by the next cycle).
+#define CLOCK_NET_TRIES 3
+static bool clockNetAcquire(const char* tag, uint32_t flags, uint32_t mutex_wait_ms,
+                            volatile bool* raise) {
+    const unsigned long gap = (flags & SDIO_WAIT_HTTPS_COOLDOWN) ? SDIO_HTTPS_COOLDOWN_MS
+                                                                 : SDIO_INTER_DOWNLOAD_MS;
+    auto artBusy = []() { return art_download_in_progress; };
+    auto artRecent = [gap]() {
+        return last_art_download_end_ms > 0 && millis() - last_art_download_end_ms < gap;
+    };
+    for (int t = 0; t < CLOCK_NET_TRIES; t++) {
+        const unsigned long w0 = millis();
+        while (artBusy() && millis() - w0 < LYRICS_ART_WAIT_TIMEOUT_MS) {
+            if (clock_bg_shutdown_requested) return false;
+            vTaskDelay(pdMS_TO_TICKS(100));
+        }
+        if (!sdioPreWait(tag, flags, &clock_bg_shutdown_requested)) return false;
+        if (artBusy()) {
+            Serial.printf("[%s] Art download started during the cooldown, waiting\n", tag);
+            continue;
+        }
+        if (raise) *raise = true;
+        if (xSemaphoreTake(network_mutex, pdMS_TO_TICKS(mutex_wait_ms)) != pdTRUE) {
+            if (raise) *raise = false;
+            Serial.printf("[%s] No mutex, skipping\n", tag);
+            return false;
+        }
+        if (clock_bg_shutdown_requested) {
+            if (raise) *raise = false;
+            xSemaphoreGive(network_mutex);
+            return false;
+        }
+        if (!artBusy() && !artRecent()) return true;
+        // Art took the link while we waited for it: back off and let its
+        // residue drain before this request goes out.
+        if (raise) *raise = false;
+        xSemaphoreGive(network_mutex);
+        Serial.printf("[%s] Art download just ran, backing off\n", tag);
+    }
+    Serial.printf("[%s] Link kept busy by art, skipping this cycle\n", tag);
+    return false;
+}
+
 static void fetchClockWeather() {
     if (!clock_weather_enabled) return;
 
@@ -211,13 +273,7 @@ static void fetchClockWeather() {
             lon = clock_auto_lon;
         } else {
             // First fetch this session — call ip-api.com (plain HTTP, no TLS)
-            if (!sdioPreWait("CLKWX", 0, &clock_bg_shutdown_requested)) return;
-
-            if (xSemaphoreTake(network_mutex, pdMS_TO_TICKS(5000)) != pdTRUE) {
-                Serial.println("[CLKWX] No mutex for IP-locate");
-                return;
-            }
-            if (clock_bg_shutdown_requested) { xSemaphoreGive(network_mutex); return; }
+            if (!clockNetAcquire("CLKWX", 0, 5000, nullptr)) return;
 
             WiFiClient ip_client;
             HTTPClient ip_http;
@@ -310,13 +366,7 @@ static void fetchClockWeather() {
         // SDIO crash-defence: general + HTTPS cooldowns before Open-Meteo HTTPS.
         // M-3: this IS an HTTPS call (WiFiClientSecure below) — pass the HTTPS-cooldown
         // flag so mbedTLS DMA teardown residue drains, matching the lyrics HTTPS path.
-        if (!sdioPreWait("CLKWX", SDIO_WAIT_HTTPS_COOLDOWN, &clock_bg_shutdown_requested)) return;
-
-        if (xSemaphoreTake(network_mutex, pdMS_TO_TICKS(5000)) != pdTRUE) {
-            Serial.println("[CLKWX] No mutex for Open-Meteo");
-            return;
-        }
-        if (clock_bg_shutdown_requested) { xSemaphoreGive(network_mutex); return; }
+        if (!clockNetAcquire("CLKWX", SDIO_WAIT_HTTPS_COOLDOWN, 5000, nullptr)) return;
 
         WiFiClientSecure wx_client;
         wx_client.setInsecure();
@@ -491,15 +541,9 @@ void clockBgTask(void* /*param*/) {
                 // cooldown before its own WiFiClientSecure and has always worked.
                 // The download that follows is also SMALLER than before: ~61KB of
                 // pixel-exact baseline JPEG, against loremflickr's 100-250KB.
-                if (!sdioPreWait("CLKBG", SDIO_WAIT_HTTPS_COOLDOWN, &clock_bg_shutdown_requested)) break;
-
                 bool mutex_held = false;
-                if (xSemaphoreTake(network_mutex, pdMS_TO_TICKS(8000)) != pdTRUE) {
-                    Serial.printf("[CLKBG] No mutex (attempt %d)\n", attempt);
-                    break;
-                }
+                if (!clockNetAcquire("CLKBG", SDIO_WAIT_HTTPS_COOLDOWN, 8000, nullptr)) break;
                 mutex_held = true;
-                if (clock_bg_shutdown_requested) { xSemaphoreGive(network_mutex); break; }
 
                 if (attempt > 1) Serial.printf("[CLKBG] Retry %d/%d\n", attempt, MAX_ATTEMPTS);
 
@@ -605,8 +649,9 @@ void clockBgTask(void* /*param*/) {
                     // JSON call used. Skipping the photo when the radio is busy
                     // is the right trade: it is decoration, and the next cycle
                     // tries again.
-                    if (!sdioPreWait("CLKBG", SDIO_WAIT_HTTPS_COOLDOWN, &clock_bg_shutdown_requested)) break;
-
+                    // clockNetAcquire runs the cooldowns, then raises the flag,
+                    // then takes the mutex - in that order, for these reasons.
+                    //
                     // Raise the flag BEFORE the mutex acquire, not after.
                     //
                     // This is the art task's protocol and the order matters. A
@@ -624,19 +669,9 @@ void clockBgTask(void* /*param*/) {
                     // running through the cooldown or SDIO goes quiet and the
                     // C6 DMA clock-gates, which is the crash this whole layer
                     // exists to avoid.
-                    clock_photo_in_progress = true;
-
-                    if (xSemaphoreTake(network_mutex, pdMS_TO_TICKS(8000)) != pdTRUE) {
-                        clock_photo_in_progress = false;   // no download will follow
-                        Serial.println("[CLKBG] No mutex for photo — skipping this cycle");
-                        break;
-                    }
+                    if (!clockNetAcquire("CLKBG", SDIO_WAIT_HTTPS_COOLDOWN, 8000, &clock_photo_in_progress))
+                        break;   // the flag is already lowered again
                     mutex_held = true;
-                    if (clock_bg_shutdown_requested) {
-                        clock_photo_in_progress = false;
-                        xSemaphoreGive(network_mutex);
-                        break;
-                    }
 
                     // Flag already raised above, before the mutex acquire.
                     //
@@ -851,7 +886,11 @@ void clockRequestWeatherRefresh() {
 // ============================================================================
 void createClockScreen() {
     scr_clock = lv_obj_create(NULL);
-    lv_obj_set_style_bg_color(scr_clock, lv_color_hex(0x000000), 0);
+    // The Aura ground, not black: with a photo background the faces drop their
+    // own fill for a light veil, and until the photo arrives (or for the whole
+    // session if it does not) this is what shows through. A shared style, not a
+    // local colour - a local bg_color would win over it.
+    lv_obj_add_style(scr_clock, &aura_st_bg, LV_PART_MAIN);
     lv_obj_set_scrollable(scr_clock, false);
 
     // Background image (hidden until clockBgTask fetches a photo)
@@ -912,15 +951,14 @@ void exitClockScreen() {
     // Restart art + lyrics tasks — Sonos may have a pending art URL
     art_shutdown_requested    = false;
     lyrics_shutdown_requested = false;  // Was set on clock entry; must clear on exit
-    // Under art_mutex. Normally the art task has already exited by the time we get
-    // here, but CLOCK_ENTERING gives up after CLOCK_ENTER_TIMEOUT_MS (3s) and
-    // enters anyway, while a download can hold the task for its HTTP timeout
-    // (10s off the LAN, http.setTimeout in ui_album_art.cpp) plus cooldowns. In that overlap the art task can be executing
-    // `last_art_url = url;` under the lock at the same moment as this assignment --
-    // two String writes to one buffer, so a double free. Every other writer of
-    // last_art_url takes this mutex; this one was the exception.
-    if (art_mutex && xSemaphoreTake(art_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
-        last_art_url = "";  // Force art re-fetch — track may have changed during clock
+    // The art task runs through the clock, so it already holds the current
+    // cover and forcing a re-fetch would only repeat a 45-160KB download (with
+    // polling held off while it runs). Only when the task is gone (an OTA
+    // stopped it) is the cached URL cleared, so the restarted task fetches.
+    // Under art_mutex: every writer of last_art_url takes it, because two
+    // String writes to one buffer at once is a double free.
+    if (!albumArtTaskHandle && art_mutex && xSemaphoreTake(art_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+        last_art_url = "";
         xSemaphoreGive(art_mutex);
     }
     lyrics_last_track = "";  // Force lyrics re-fetch — display cleared during clock (issue #62)
@@ -1061,7 +1099,8 @@ void checkClockTrigger() {
             bool lyrics_done = (lyricsTaskHandle   == nullptr);
             bool timed_out   = (millis() - clock_entering_start_ms > CLOCK_ENTER_TIMEOUT_MS);
 
-            // Wait until both tasks have exited, or until the timeout expires
+            // Wait until the lyrics task has exited (the art task keeps
+            // running through the clock), or until the timeout expires
             if (!lyrics_done && !timed_out) return;
 
             // Apply timezone via POSIX TZ string
@@ -1138,9 +1177,9 @@ void checkClockTrigger() {
             // and take the user's first tap — the tap that would otherwise
             // reach scr_clock's CLICKED handler, the only caller of
             // exitClockScreen() in CLOCK_MODE_INACTIVITY. Loading scr_ota from
-            // under it strands clock_state at CLOCK_ACTIVE with
-            // art_shutdown_requested set: no album art, no lyrics, clockBgTask
-            // still fetching photos, and no recovery short of a reboot.
+            // under it strands clock_state at CLOCK_ACTIVE: no lyrics,
+            // clockBgTask still fetching photos, and no recovery short of a
+            // reboot.
             //
             // Runs on mainAppTask, so the lv_obj_delete() inside is on the right
             // thread. Harmless when no toast is up.

@@ -2,9 +2,8 @@
  * Duo - the cover beside the clock, with full play controls. The default face:
  * the clock and the player in one screen (design2/screens/ClockFaces.py duo()).
  *
- * The cover is a second view of art_dsc at 296 px. The art task is stopped for
- * the clock session, so when the track changes under the clock the cover gives
- * way to the placeholder rather than showing the previous album.
+ * The cover is a second view of art_dsc at 296 px and follows the music: the
+ * art task runs through the clock, and the view re-binds when the cover changes.
  */
 #include <Arduino.h>
 #include <string.h>

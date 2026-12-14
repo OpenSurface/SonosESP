@@ -592,7 +592,7 @@
 #define CLOCK_BG_WIDTH        DISPLAY_WIDTH   // Clock background pixel width
 #define CLOCK_BG_HEIGHT       DISPLAY_HEIGHT  // Clock background pixel height
 #define CLOCK_BG_TASK_STACK   8192          // clockBgTask stack size
-#define CLOCK_ENTER_TIMEOUT_MS 3000         // Max wait for art/lyrics tasks to exit
+#define CLOCK_ENTER_TIMEOUT_MS 3000         // Max wait for the lyrics task to exit
 #define CLOCK_EXIT_COOLDOWN_MS 30000        // Prevent re-trigger for 30s after exit
 
 #define NVS_KEY_CLOCK_MODE      "clk_mode"
