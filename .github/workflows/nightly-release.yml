@@ -138,7 +138,7 @@ jobs:
 
     steps:
     - name: Download every variant
-      uses: actions/download-artifact@v7
+      uses: actions/download-artifact@v8
       with:
         pattern: nightly-*
         path: builds   # -> builds/nightly-esp32_4inch/ and so on

@@ -167,7 +167,7 @@ jobs:
 
     steps:
     - name: Download every variant
-      uses: actions/download-artifact@v7
+      uses: actions/download-artifact@v8
       with:
         pattern: release-*
         path: builds   # -> builds/release-esp32_4inch/ and so on
