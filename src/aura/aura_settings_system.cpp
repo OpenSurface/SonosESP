@@ -27,13 +27,9 @@
 #include <string.h>
 #include <time.h>
 
-// ════════════════════════════════════════════════════════════════════════════
-// LEGACY GLOBAL ADOPTED BY AURA SETTINGS: ota_skip_load_reset
-// The toast sets it before loading scr_ota; the SCREEN_LOADED reset below
-// consumes it. Weak while ui_ota_screen.cpp still defines it, so both link; the
-// integrator deletes that definition (and may drop `weak` here) with the file.
-// ════════════════════════════════════════════════════════════════════════════
-__attribute__((weak)) bool ota_skip_load_reset = false;
+// One-shot: auraOpenUpdate() sets it so the next scr_ota load keeps a fresh
+// check result; otaResetIfStale() below consumes it.
+bool ota_skip_load_reset = false;
 
 #define SYS_SYNC_MS      500     // mirror refresh while System is on screen
 #define SYS_WEEK_S       (7UL * 24UL * 3600UL)
