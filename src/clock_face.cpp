@@ -31,7 +31,7 @@ const ClockFaceDef CLOCK_FACES[] = {
       true, buildDialFace,  dialFaceTick,  dialFaceRoot,  dialFaceBackdrop },
     { "Quiet", "Just the time",
       true, buildQuietFace, quietFaceTick, quietFaceRoot, quietFaceBackdrop },
-    { "Amber", "Warm flat clock with weather, forecast and the paused track",
+    { "Amber", "Warm and flat: weather, forecast and the player",
       true, buildAmberFace, amberFaceTick, amberFaceRoot, amberFaceBackdrop },
 };
 
