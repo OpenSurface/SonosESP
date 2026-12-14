@@ -551,8 +551,9 @@ static void buildAbout(void) {
 }
 
 // ── scr_ota load / unload ───────────────────────────────────────────────────
-// The legacy reset, verbatim in effect (ui_ota_screen.cpp): a stale result is
-// never shown as current, except once after the toast (ota_skip_load_reset).
+// The legacy reset, verbatim in effect (ui_ota_screen.cpp, deleted in 2.5.0):
+// a stale result is never shown as current, except once after the toast
+// (ota_skip_load_reset).
 static void otaResetIfStale(void) {
     if (ota_in_progress) return;
     if (ota_skip_load_reset) { ota_skip_load_reset = false; return; }

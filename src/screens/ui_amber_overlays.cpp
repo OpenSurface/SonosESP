@@ -457,7 +457,7 @@ static void ovFillRooms(void) {
         lv_obj_align(bat, LV_ALIGN_RIGHT_MID, SX(-(OV_SLIDER_W + 14)), 0);
 
         // ── Inline volume ───────────────────────────────────────────────────
-        // Selected speaker only: see the note in ui_devices_screen.cpp. Every
+        // Selected speaker only (as in the legacy ui_devices_screen.cpp). Every
         // other device's `volume` is the placeholder written at discovery, and a
         // slider jumps to wherever it is pressed, so an unselected row's control
         // would send a level nobody chose.

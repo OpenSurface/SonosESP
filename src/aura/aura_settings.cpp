@@ -66,7 +66,7 @@ bool asWakeGrace(void) {
 
 // ── rail ────────────────────────────────────────────────────────────────────
 // One rail per settings screen; only the active one is refreshed, by a single
-// shared timer (the same shape as the legacy dock in ui_sidebar.cpp).
+// shared timer (the same shape as the legacy sidebar dock).
 #define AS_MAX_RAILS 16
 
 typedef struct {

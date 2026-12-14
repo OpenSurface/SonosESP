@@ -44,7 +44,7 @@ lv_obj_t* asList(lv_obj_t* scr);
 // The six section screens, as built by the section files.
 void      asRegisterSection(AuraSection s, lv_obj_t* scr);
 lv_obj_t* asSectionScreen(AuraSection s);
-// Loads a screen without animation (each screen owns its rail; see ui_sidebar).
+// Loads a screen without animation (each screen owns its rail).
 void      asLoad(lv_obj_t* scr);
 
 // ── cards and rows ──────────────────────────────────────────────────────────

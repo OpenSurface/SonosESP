@@ -3,7 +3,8 @@
  * backdrop, weather and its location, and the time zone. Sub-pages: Face and
  * Location; pickers are option dialogs, coordinates use the number pad.
  * Design: screens/SettingsMore.py (clock, faces, pickers, coordinates) and
- * Extras.py location(). Semantics and NVS keys: legacy ui_clock_settings.cpp.
+ * Extras.py location(). Semantics and NVS keys: legacy ui_clock_settings.cpp
+ * (deleted in 2.5.0; see git history).
  *
  * Faces come from the CLOCK_FACES registry (clock_face.h), never a fixed list:
  * the four Aura faces get the design's thumbnails by name, any other face a
