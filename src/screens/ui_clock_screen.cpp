@@ -15,6 +15,7 @@
 #include "config.h"
 #include "ui_network_guard.h"
 #include "clock_screen.h"
+#include "aura_devnav.h"
 #include "clock_face.h"
 
 #include <WiFiClientSecure.h>
@@ -934,9 +935,16 @@ void checkClockTrigger() {
 
         // ------------------------------------------------------------------
         case CLOCK_IDLE: {
+#if AURA_DEV_NAV
+            // Dev builds only: the serial `nav clock` command opens the clock now.
+            const bool dev_force = aura_dev_force_clock;
+            if (dev_force) aura_dev_force_clock = false;
+#else
+            const bool dev_force = false;
+#endif
             // Not re-triggering soon after a manual dismiss
-            if (millis() - last_clock_exit_ms < CLOCK_EXIT_COOLDOWN_MS) return;
-            if (clock_mode == CLOCK_MODE_DISABLED) return;
+            if (!dev_force && millis() - last_clock_exit_ms < CLOCK_EXIT_COOLDOWN_MS) return;
+            if (!dev_force && clock_mode == CLOCK_MODE_DISABLED) return;
 
             // Periodic debug: which condition is blocking the screensaver.
             //
@@ -972,7 +980,7 @@ void checkClockTrigger() {
             }
 
             uint32_t inactivity_ms = (uint32_t)clock_timeout_min * 60000UL;
-            if (millis() - last_touch_time < inactivity_ms) return;
+            if (!dev_force && millis() - last_touch_time < inactivity_ms) return;
 
             // Track how long ui_playing has been continuously false.
             // PAUSED/NOTHING modes debounce for 2s to ignore the brief isPlaying=false
@@ -1004,7 +1012,7 @@ void checkClockTrigger() {
                 case CLOCK_MODE_PAUSED:     trigger = paused_and_stable;                              break;
                 case CLOCK_MODE_NOTHING:    trigger = paused_and_stable && ui_title.isEmpty();        break;
             }
-            if (!trigger) return;
+            if (!trigger && !dev_force) return;
 
             Serial.println("[CLOCK] Trigger — entering clock screen");
             clock_state            = CLOCK_ENTERING;
