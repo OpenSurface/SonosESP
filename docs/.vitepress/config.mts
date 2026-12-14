@@ -12,7 +12,7 @@ const SITE_URL = 'https://opensurface.github.io/SonosESP/'
 // link showed the home page's card.
 const HOME_SHARE_TITLE = 'SonosESP - a touchscreen Sonos controller for ESP32-P4'
 const HOME_SHARE_DESCRIPTION =
-  'Album art, synced lyrics, multi-room control and a weather clock on a 4-inch or 7-inch panel. Free, MIT licensed, and you flash it from your browser.'
+  'Album art, synced lyrics, multi-room control and a weather clock on a 4-inch or 7-inch panel. Free, open source under GPL-3.0, and you flash it from your browser.'
 
 const SIDEBAR = [
   {
@@ -54,7 +54,7 @@ const SIDEBAR = [
 // ---------------------------------------------------------------------------
 const LLMS_INTRO = `# SonosESP
 
-> SonosESP is free, open-source (MIT) firmware that turns a GUITION ESP32-P4 touchscreen into a Sonos controller: a dedicated Sonos remote and now-playing display with album art, synced lyrics, multi-room control and a clock screensaver. You install it from a web browser over USB, with no soldering and no toolchain.
+> SonosESP is free, open-source (GPL-3.0) firmware that turns a GUITION ESP32-P4 touchscreen into a Sonos controller: a dedicated Sonos remote and now-playing display with album art, synced lyrics, multi-room control and a clock screensaver. You install it from a web browser over USB, with no soldering and no toolchain.
 
 Key facts:
 
@@ -63,6 +63,7 @@ Key facts:
 - Features: play, pause, skip, volume and grouping; browsing Favorites, Sonos Playlists, the music library and radio; time-synced lyrics from LRCLIB; a sleep timer; battery levels for portable speakers such as Move and Roam; an optional clock screensaver with five faces and weather from Open-Meteo; three player themes.
 - Install: https://opensurface.github.io/SonosESP/guide/install (Chrome, Edge or Opera). Updates then install over Wi-Fi from the panel, on a Stable or a Nightly channel.
 - Source code, releases and issues: https://github.com/OpenSurface/SonosESP
+- License: GPL-3.0-or-later from version 2.5.0. Earlier releases were under a different license; see the repository.
 - SonosESP is an independent project and is not affiliated with or endorsed by Sonos, Inc.
 `
 
@@ -131,7 +132,7 @@ const STRUCTURED_DATA = {
   description: SITE_DESCRIPTION,
   applicationCategory: 'MultimediaApplication',
   operatingSystem: 'ESP32-P4 firmware',
-  license: 'https://opensource.org/licenses/MIT',
+  license: 'https://www.gnu.org/licenses/gpl-3.0.html',
   url: SITE_URL,
   image: `${SITE_URL}og-card.png`,
   sameAs: ['https://github.com/OpenSurface/SonosESP'],
@@ -197,6 +198,14 @@ export default defineConfig({
     // The browser chrome takes the site's near-black ground (AURA's).
     ['meta', { name: 'theme-color', content: '#0b0b0c' }],
     ['meta', { name: 'color-scheme', content: 'dark light' }],
+    // Icons. head entries are written as given, so each href carries the
+    // /SonosESP/ base itself. The SVG is what current browsers use; the .ico
+    // (16, 32, 48) and the 32 px PNG are for the ones that do not.
+    ['link', { rel: 'icon', href: '/SonosESP/favicon.svg', type: 'image/svg+xml' }],
+    ['link', { rel: 'icon', href: '/SonosESP/favicon-32.png', type: 'image/png', sizes: '32x32' }],
+    ['link', { rel: 'alternate icon', href: '/SonosESP/favicon.ico', sizes: '16x16 32x32 48x48' }],
+    ['link', { rel: 'apple-touch-icon', href: '/SonosESP/apple-touch-icon.png', sizes: '180x180' }],
+    ['link', { rel: 'manifest', href: '/SonosESP/site.webmanifest' }],
     // esp-web-tools provides <esp-web-install-button>. Loaded globally so the
     // install page can create the element from script, the same way the previous
     // standalone installer did.
@@ -244,6 +253,7 @@ export default defineConfig({
     // component in the nav-bar-title-before slot: that slot sits INSIDE the
     // title's own <a>, so the two could both render and did.
     siteTitle: 'Sonos<span class="site-esp">ESP</span>',
+    logo: { src: '/logo.svg', alt: '', width: 28, height: 28 },
 
     nav: [
       { text: 'Install', link: '/guide/install' },
@@ -268,10 +278,7 @@ export default defineConfig({
 
     search: { provider: 'local' },
 
-    footer: {
-      message:
-        'MIT licensed · <a href="https://ko-fi.com/pizzapasta" target="_blank" rel="noopener">Support on Ko-fi</a>',
-      copyright: 'SonosESP is an independent project, not affiliated with or endorsed by Sonos, Inc.'
-    }
+    // No `footer` here: VitePress hides its own footer on pages with a sidebar,
+    // which is every guide page. theme/SiteFooter.vue is the footer everywhere.
   }
 })
