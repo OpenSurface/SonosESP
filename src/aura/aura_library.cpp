@@ -721,10 +721,10 @@ static bool tilesFetch(void) {
     Serial.printf("[LIBRARY] root DIDL length=%d\n", didl.length());
     if (didl.length() == 0) return false;
 
-    LibTile known[LIB_TILES_MAX];
+    static LibTile known[LIB_TILES_MAX];
     int8_t  known_rank[LIB_TILES_MAX];
     int known_n = 0;
-    LibTile other[LIB_TILES_MAX];
+    static LibTile other[LIB_TILES_MAX];
     int other_n = 0;
 
     int searchPos = 0;

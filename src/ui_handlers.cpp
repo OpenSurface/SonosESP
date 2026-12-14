@@ -2675,6 +2675,14 @@ void processUpdates() {
     uint32_t aura_what = (queue_updated ? AURA_UPD_QUEUE : 0) | (groups_updated ? AURA_UPD_GROUPS : 0);
     if (aura_what) auraDrawersNotify(aura_what);
     // updateUI() returns early on several paths (line-in, TV, no device), so the
-    // Aura player is synced here, after it, on every pass. Cheap when unchanged.
-    auraPlayerSync();
+    // Aura player is synced here, after it. Not on every pass: a sync copies the
+    // device Strings under deviceMutex, and this loop runs every few ms. 100 ms
+    // is well under a frame of perceived lag; the player's 1 s tick covers gaps.
+    {
+        static uint32_t last_sync_ms = 0;
+        if (millis() - last_sync_ms >= 100) {
+            last_sync_ms = millis();
+            auraPlayerSync();
+        }
+    }
 }

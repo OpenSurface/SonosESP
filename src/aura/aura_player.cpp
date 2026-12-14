@@ -1193,7 +1193,7 @@ void auraPlayerSync(void) {
                      lv_image_get_src(img_album) != nullptr && art_dsc.data != nullptr;
     if ((int8_t)art != s_art_shown) {
         s_art_shown = art;
-        auraOnCoverColour(art ? (uint32_t)dominant_color : (uint32_t)AURA_HEX_NEUTRAL);
+        auraOnCoverColour(art ? (uint32_t)aura_cover_rgb : (uint32_t)AURA_HEX_NEUTRAL);
     }
 }
 

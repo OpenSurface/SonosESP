@@ -17,10 +17,13 @@
 #include "ui_common.h"
 #include "clock_screen.h"
 #include "aura_ui.h"
+#include "ui_theme.h"
 
 volatile bool aura_dev_force_clock = false;
+volatile bool aura_dev_hold_clock  = false;
 
 static void toPlayer(void) {
+    aura_dev_hold_clock = false;
     if (clock_state != CLOCK_IDLE) exitClockScreen();   // never strand the clock state machine
     auraCloseDrawer();
     if (scr_main && lv_screen_active() != scr_main) lv_screen_load(scr_main);
@@ -40,8 +43,12 @@ bool auraDevNavCommand(const char* cmd) {
         int s = atoi(a + 4);
         if (s >= 0 && s < AURA_SET_COUNT) { toPlayer(); auraOpenSettings((AuraSection)s); }
     }
-    else if (!strcmp(a, "clock"))   { toPlayer(); aura_dev_force_clock = true; }
-    else { Serial.println("[nav] player|rooms|queue|sleep|library|update|set N|clock"); return true; }
+    else if (!strcmp(a, "clock"))   { toPlayer(); aura_dev_force_clock = true; aura_dev_hold_clock = true; }
+    else if (!strncmp(a, "theme ", 6)) {
+        int t = atoi(a + 6);
+        if (t >= 0 && t < THEME_COUNT) { toPlayer(); themeSet((uint8_t)t); }
+    }
+    else { Serial.println("[nav] player|rooms|queue|sleep|library|update|set N|clock|theme N"); return true; }
     Serial.printf("[nav] %s\n", a);
     return true;
 }

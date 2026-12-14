@@ -262,8 +262,11 @@ void themeSet(uint8_t idx) {
     // button, which lv_obj_delete(old) below is about to free. updateLyricsStatus()
     // dereferences this every tick, so a stale pointer here is a crash.
     btn_lyrics = nullptr;
+    // Same for its status label: Aura has neither, and updateLyricsStatus()
+    // writes text and colour into it on every updateUI.
+    lbl_lyrics_status = nullptr;
 
-    themeCurrent()->build();      // reassigns scr_main + every player widget global
+    themeCurrent()->build();     // reassigns scr_main + every player widget global
 
     // Forget the source-mode latches BEFORE anything reads them again.
     //

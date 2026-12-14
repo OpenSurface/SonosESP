@@ -813,15 +813,20 @@ void clockRequestWeatherRefresh() {
     if (!clock_weather_enabled)        return;
     if (WiFi.status() != WL_CONNECTED) return;
     if (clockBgTaskHandle)             return;   // one already running
+    // The Aura player asks once a minute from its caption clock, so this is now
+    // a steady background caller: never start a TLS fetch while art or an
+    // update is downloading, or when DMA is already below the art floor.
+    if (art_download_in_progress || ota_in_progress) return;
+    if (heap_caps_get_free_size(MALLOC_CAP_DMA) < ART_MIN_DMA_PRE_BURST) return;
 
     // Same cadence the screensaver uses, measured from the last SUCCESSFUL
     // fetch so a failing network does not turn into a retry storm.
     static uint32_t last_req_ms = 0;
     const uint32_t  REFRESH_MS  = (uint32_t)CLOCK_WX_REFRESH_MIN * 60000UL;
     if (clock_wx_valid && last_req_ms && (millis() - last_req_ms) < REFRESH_MS) return;
-    // Retry floor for the not-yet-valid case, so a down network is re-tried
-    // every minute rather than every tick.
-    if (!clock_wx_valid && last_req_ms && (millis() - last_req_ms) < 60000UL) return;
+    // Retry floor for the not-yet-valid case, so a down network or a bad
+    // location is re-tried every five minutes rather than every tick.
+    if (!clock_wx_valid && last_req_ms && (millis() - last_req_ms) < 300000UL) return;
     last_req_ms = millis();
 
     if (!clkbg_task_stack) {
@@ -1127,7 +1132,12 @@ void checkClockTrigger() {
             // That mode shows the clock regardless of play state (dismiss by touch only).
             // For PAUSED / NOTHING modes the clock only made sense because nothing was playing,
             // so resuming playback should close it.
-            if (ui_playing && clock_mode != CLOCK_MODE_INACTIVITY) {
+#if AURA_DEV_NAV
+            const bool dev_hold = aura_dev_hold_clock;   // `nav clock` keeps it up for a capture
+#else
+            const bool dev_hold = false;
+#endif
+            if (ui_playing && clock_mode != CLOCK_MODE_INACTIVITY && !dev_hold) {
                 Serial.println("[CLOCK] Music playing — auto-exiting clock");
                 exitClockScreen();
                 break;

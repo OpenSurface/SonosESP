@@ -11,6 +11,8 @@
 bool auraDevNavCommand(const char* cmd);
 // Set by "nav clock"; the clock trigger treats it as an immediate trigger.
 extern volatile bool aura_dev_force_clock;
+// Also set by "nav clock": the clock stays up while music plays, until `nav player`.
+extern volatile bool aura_dev_hold_clock;
 #endif
 
 #endif // AURA_DEVNAV_H
