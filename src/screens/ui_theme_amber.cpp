@@ -706,7 +706,7 @@ void buildAmberPlayer() {
     // LRC / queue / settings, right-aligned in that order.
     const int chip = AP_HEAD_H, gap = 10;
     // An INDICATOR, not a control. It briefly toggled lyrics, but that setting
-    // already lives in Settings > General and two places to change one thing is
+    // already lives in Settings > Appearance and two places to change one thing is
     // an invitation for them to disagree. What it is actually good for is saying
     // whether THIS track has synced lyrics — which is a thing you cannot
     // otherwise tell until the shelf either fills or does not.

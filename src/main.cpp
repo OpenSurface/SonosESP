@@ -688,7 +688,7 @@ void setup() {
             sonos_started = true;
         } else {
             // Cache miss or unreachable - skip SSDP at boot (device may not be ready yet)
-            // User can trigger discovery manually via Settings > Scan
+            // User can trigger discovery manually via Settings > Speakers (Search again)
             Serial.println("[SONOS] Cached device unreachable at boot - use Settings to scan");
         }
     }

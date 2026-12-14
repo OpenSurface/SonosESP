@@ -485,7 +485,7 @@ void buildImmersivePlayer() {
     // theme without one, so its header could not tell you whether the track had
     // synced lyrics — on the theme whose whole point is a large lyric stage.
     //
-    // Not a toggle: that setting is in Settings > General, and a second control
+    // Not a toggle: that setting is in Settings > Appearance, and a second control
     // for it only creates a way for the two to disagree. updateLyricsStatus()
     // lights it; see btn_lyrics in ui_common.h.
     btn_lyrics = roundBtn(panel_right, "", &font_text_12,

@@ -821,7 +821,7 @@ void updateLyricsStatus() {
     // show. Driven from here because this already runs every updateUI() tick and
     // is the one place that knows the fetch state.
     if (btn_lyrics && lv_obj_get_child_count(btn_lyrics)) {
-        // Turned off in Settings > General means the chip has nothing to report,
+        // Turned off in Settings > Appearance means the chip has nothing to report,
         // so it LEAVES rather than sitting there greyed out. It only ever said
         // "this track has synced lyrics", which is not a question worth asking
         // once the feature is off - and a permanently dim chip reads as a broken
