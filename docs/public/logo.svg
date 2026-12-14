@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="SonosESP">
+  <defs>
+    <linearGradient id="d" x1="14" y1="12" x2="50" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFD2A6"/>
+      <stop offset=".42" stop-color="#FF9A5C"/>
+      <stop offset="1" stop-color="#7B5CE0"/>
+    </linearGradient>
+    <radialGradient id="g" cx="32" cy="34" r="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF9A5C" stop-opacity=".34"/>
+      <stop offset="1" stop-color="#7B5CE0" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="#0B0B0C"/>
+  <rect width="64" height="64" rx="15" fill="url(#g)"/>
+  <rect x=".75" y=".75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="#F6F3EE" stroke-opacity=".16" stroke-width="1.5"/>
+  <circle cx="32" cy="32" r="24" fill="none" stroke="url(#d)" stroke-opacity=".42" stroke-width="2.5"/>
+  <circle cx="32" cy="32" r="17" fill="url(#d)"/>
+  <path d="M27.5 24.2v15.6L41 32z" fill="#0B0B0C" stroke="#0B0B0C" stroke-width="3" stroke-linejoin="round"/>
+</svg>

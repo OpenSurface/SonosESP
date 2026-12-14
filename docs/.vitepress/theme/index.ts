@@ -13,9 +13,11 @@ import type { Theme } from 'vitepress'
 import InstallPanel from './InstallPanel.vue'
 import HomePage from './HomePage.vue'
 import StatsPanel from './StatsPanel.vue'
+import Layout from './Layout.vue'
 
 export default {
   extends: DefaultTheme,
+  Layout,
   enhanceApp({ app }) {
     app.component('InstallPanel', InstallPanel)
     app.component('HomePage', HomePage)

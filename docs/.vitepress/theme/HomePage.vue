@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { withBase } from 'vitepress'
 import AuraFrame from './AuraFrame.vue'
 
@@ -156,16 +156,6 @@ const live = ref(false)
 let ioReady = false
 function onResize() { live.value = ioReady && window.innerHeight <= 1500 }
 
-/* ── Header ──────────────────────────────────────────────────────────────── */
-const menuOpen = ref(false)
-const scrolled = ref(false)
-const head = ref<HTMLElement | null>(null)
-function closeMenu() { menuOpen.value = false }
-function onDocPointer(e: PointerEvent) {
-  if (menuOpen.value && head.value && !head.value.contains(e.target as Node)) closeMenu()
-}
-function onKey(e: KeyboardEvent) { if (e.key === 'Escape') closeMenu() }
-
 /* ── Hero motion ─────────────────────────────────────────────────────────────
    --p is how far the page has scrolled past the hero (0 to 1): the slab lies
    flat and steps back as it goes. Where the browser has scroll-driven
@@ -177,7 +167,6 @@ const HERO_RANGE = 760
 let cssScroll = false
 let tx = 0, ty = 0, cx = 0, cy = 0, raf = 0
 function onScroll() {
-  scrolled.value = window.scrollY > 8
   if (!cssScroll && !reduced && heroEl.value) {
     heroEl.value.style.setProperty('--p', Math.min(1, Math.max(0, window.scrollY / HERO_RANGE)).toFixed(4))
   }
@@ -205,6 +194,7 @@ function onHeroLeave() { tx = 0; ty = 0; kick() }
 let io: IntersectionObserver | null = null
 let heroIo: IntersectionObserver | null = null
 let rvIo: IntersectionObserver | null = null
+let stopNav: (() => void) | undefined
 const root = ref<HTMLElement | null>(null)
 const heroEl = ref<HTMLElement | null>(null)
 const reveal = ref(false)
@@ -212,10 +202,13 @@ const reveal = ref(false)
 onMounted(async () => {
   reduced = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   cssScroll = !!window.CSS?.supports?.('animation-timeline: scroll()')
-  document.addEventListener('pointerdown', onDocPointer)
-  document.addEventListener('keydown', onKey)
   window.addEventListener('scroll', onScroll, { passive: true })
   onScroll()
+  // The site bar sits outside this component, so it is handed the accent
+  // through a property on <html> (custom.css reads --nav-acc).
+  stopNav = watch(() => rootVars.value['--acc'], (acc) => {
+    document.documentElement.style.setProperty('--nav-acc', acc)
+  }, { immediate: true })
 
   if (!reduced && heroEl.value && window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) {
     heroEl.value.addEventListener('pointermove', onHeroMove, { passive: true })
@@ -265,8 +258,8 @@ onUnmounted(() => {
   io?.disconnect(); heroIo?.disconnect(); rvIo?.disconnect()
   heroEl.value?.removeEventListener('pointermove', onHeroMove)
   heroEl.value?.removeEventListener('pointerleave', onHeroLeave)
-  document.removeEventListener('pointerdown', onDocPointer)
-  document.removeEventListener('keydown', onKey)
+  stopNav?.()
+  document.documentElement.style.removeProperty('--nav-acc')
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('resize', onResize)
 })
@@ -277,42 +270,6 @@ const one = (src: string, alt: string) => [{ src, alt }]
 <template>
   <div ref="root" class="hp" :class="{ live, rv: reveal }" :style="rootVars">
     <div class="hp-wash" aria-hidden="true"></div>
-
-    <!-- index.md sets navbar:false; this is the home page's own header. -->
-    <header ref="head" class="hd" :class="{ open: menuOpen, scrolled }">
-      <nav class="hd-in" aria-label="Main">
-        <a class="brand" :href="withBase('/')">
-          <span class="mark" aria-hidden="true"></span>
-          <span>Sonos<span class="esp">ESP</span></span>
-        </a>
-        <span class="grow"></span>
-        <div id="site-menu" class="hd-links" @click="closeMenu">
-          <a :href="withBase('/guide/features')">Documentation</a>
-          <a :href="withBase('/guide/hardware')">Hardware</a>
-          <a :href="withBase('/guide/faq')">FAQ</a>
-          <a :href="withBase('/TROUBLESHOOTING')">Troubleshooting</a>
-          <a href="https://github.com/OpenSurface/SonosESP/releases" target="_blank" rel="noopener">
-            Releases <span class="ext" aria-hidden="true">&#8599;</span>
-          </a>
-          <a class="gh" href="https://github.com/OpenSurface/SonosESP" target="_blank" rel="noopener">
-            <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
-              <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/>
-            </svg>
-            GitHub
-          </a>
-        </div>
-        <a class="pill" :href="withBase('/guide/install')">Install</a>
-        <button type="button" class="menu-btn" aria-controls="site-menu"
-                :aria-expanded="menuOpen" :aria-label="menuOpen ? 'Close menu' : 'Open menu'"
-                @click="menuOpen = !menuOpen">
-          <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"
-               fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-            <path v-if="menuOpen" d="M5 5l10 10M15 5L5 15" />
-            <path v-else d="M3 6h14M3 10h14M3 14h14" />
-          </svg>
-        </button>
-      </nav>
-    </header>
 
     <main>
       <!-- ══ Hero ══════════════════════════════════════════════════════════ -->
@@ -341,7 +298,7 @@ const one = (src: string, alt: string) => [{ src, alt }]
             </div>
             <dl class="facts">
               <div><dt>Price</dt><dd>Free</dd></div>
-              <div><dt>Source</dt><dd>Open, MIT</dd></div>
+              <div><dt>Source</dt><dd>Open, GPL-3.0</dd></div>
               <div><dt>Panels</dt><dd>4&Prime; and 7&Prime;</dd></div>
               <div><dt>Account</dt><dd>None</dd></div>
             </dl>
@@ -630,47 +587,6 @@ const one = (src: string, alt: string) => [{ src, alt }]
       </section>
     </main>
 
-    <footer class="ft">
-      <div class="wrap ft-in">
-        <div class="ft-brand">
-          <a class="brand" :href="withBase('/')">
-            <span class="mark" aria-hidden="true"></span>
-            <span>Sonos<span class="esp">ESP</span></span>
-          </a>
-          <p>
-            Open source, MIT license. An independent project, not affiliated
-            with or endorsed by Sonos, Inc.
-          </p>
-        </div>
-        <nav class="ft-links" aria-label="Footer">
-          <div>
-            <p>Start</p>
-            <a :href="withBase('/guide/install')">Install</a>
-            <a :href="withBase('/guide/setup')">First-time setup</a>
-            <a :href="withBase('/guide/hardware')">Hardware</a>
-          </div>
-          <div>
-            <p>Use</p>
-            <a :href="withBase('/guide/features')">Features</a>
-            <a :href="withBase('/guide/sources')">Music sources</a>
-            <a :href="withBase('/guide/themes')">Themes</a>
-            <a :href="withBase('/guide/updates')">Updating</a>
-          </div>
-          <div>
-            <p>Help</p>
-            <a :href="withBase('/guide/faq')">FAQ</a>
-            <a :href="withBase('/TROUBLESHOOTING')">Troubleshooting</a>
-            <a href="https://github.com/OpenSurface/SonosESP/blob/main/PRIVACY.md" target="_blank" rel="noopener">Privacy</a>
-          </div>
-          <div>
-            <p>Project</p>
-            <a href="https://github.com/OpenSurface/SonosESP" target="_blank" rel="noopener">GitHub</a>
-            <a href="https://github.com/OpenSurface/SonosESP/releases" target="_blank" rel="noopener">Releases</a>
-            <a href="https://ko-fi.com/pizzapasta" target="_blank" rel="noopener">Ko-fi</a>
-          </div>
-        </nav>
-      </div>
-    </footer>
   </div>
 </template>
 
@@ -707,48 +623,6 @@ const one = (src: string, alt: string) => [{ src, alt }]
 
 .wrap { max-width: 1240px; margin: 0 auto; padding: 0 32px; }
 a { color: inherit; }
-
-/* ── header ── */
-.hd {
-  position: sticky; top: 0; z-index: 30;
-  border-bottom: 1px solid transparent;
-  transition: background .25s ease, border-color .25s ease;
-  animation: fade-in .9s ease both;
-}
-.hd.scrolled, .hd.open {
-  background: rgba(11, 11, 12, .72);
-  backdrop-filter: blur(20px) saturate(1.5); -webkit-backdrop-filter: blur(20px) saturate(1.5);
-  border-bottom-color: var(--line);
-}
-.hd-in { max-width: 1240px; margin: 0 auto; padding: 0 32px; height: 68px; display: flex; align-items: center; gap: 8px; }
-.grow { flex: 1; }
-.brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -.01em; color: var(--ink); }
-.brand .esp { color: var(--acc); }
-.mark {
-  width: 26px; height: 18px; border-radius: 5px; flex: none;
-  background:
-    radial-gradient(circle at 70% 50%, var(--acc) 0 3.4px, transparent 3.9px),
-    linear-gradient(90deg, #34312e 0 44%, transparent 44%) 3px 3px / 9px 12px no-repeat,
-    #121213;
-  box-shadow: inset 0 0 0 1px rgba(246, 243, 238, .2);
-}
-.hd-links { display: flex; align-items: center; gap: 4px; }
-.hd-links a {
-  display: inline-flex; align-items: center; gap: 7px;
-  padding: 8px 13px; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--ink2);
-  transition: color .15s ease, background .15s ease;
-}
-.hd-links a:hover { color: var(--ink); background: rgba(246, 243, 238, .06); }
-.ext { font-size: 11px; opacity: .7; }
-.pill {
-  margin-left: 8px; display: inline-flex; align-items: center; height: 38px; padding: 0 18px;
-  border-radius: 999px; background: var(--acc); color: var(--on-acc); font-weight: 600; font-size: 14px;
-}
-.pill:hover { filter: brightness(1.07); }
-.menu-btn {
-  display: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line2);
-  background: rgba(246, 243, 238, .04); color: var(--ink); align-items: center; justify-content: center; cursor: pointer;
-}
 
 /* ── shared type ── */
 .sec { position: relative; padding: clamp(72px, 9vw, 128px) 0; }
@@ -791,8 +665,8 @@ h2 { font-size: clamp(2.1rem, 4.2vw, 3.4rem); line-height: 1.04; letter-spacing:
 
 /* ── hero ── */
 .hero {
-  padding: clamp(28px, 4vw, 56px) 0 clamp(72px, 9vw, 120px);
-  min-height: min(calc(100vh - 68px), 860px); display: flex; align-items: center;
+  padding: calc(64px + clamp(28px, 4vw, 56px)) 0 clamp(72px, 9vw, 120px);
+  min-height: min(100vh, 930px); display: flex; align-items: center;
 }
 .hero > .wrap { width: 100%; }
 .hero-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px; align-items: center; }
@@ -834,7 +708,7 @@ h1 { font-size: clamp(3.4rem, 6.6vw, 5.5rem); line-height: .95; letter-spacing: 
    to pay for, and only its transform animates. Their colours are the page's
    registered accent colours, so they morph when the screen changes. */
 .aurora {
-  position: absolute; inset: -68px 0 -22% 0; z-index: -1; overflow: hidden; pointer-events: none;
+  position: absolute; inset: 0 0 -22% 0; z-index: -1; overflow: hidden; pointer-events: none;
   -webkit-mask-image: linear-gradient(#000 58%, transparent); mask-image: linear-gradient(#000 58%, transparent);
   animation: bloom 2.4s var(--out) both;
 }
@@ -1045,15 +919,6 @@ button.page:hover { background: rgba(246, 243, 238, .04); }
 .stats { padding-top: 0; }
 .stats .fine { margin-top: 0; }
 
-/* ── footer ── */
-.ft { border-top: 1px solid var(--line); padding: 56px 0 64px; }
-.ft-in { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 48px; }
-.ft-brand p { margin: 16px 0 0; max-width: 30em; font-size: 13.5px; line-height: 1.6; color: var(--ink3); }
-.ft-links { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
-.ft-links p { margin: 0 0 12px; font-size: 10.5px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--ink3); }
-.ft-links a { display: block; padding: 4px 0; font-size: 14px; color: var(--ink2); }
-.ft-links a:hover { color: var(--acc); }
-
 /* ── tablet ── */
 @media (max-width: 1080px) {
   .hero { min-height: 0; }
@@ -1066,27 +931,16 @@ button.page:hover { background: rgba(246, 243, 238, .04); }
   #rooms .wrap { grid-template-columns: 1fr; }
   .need { grid-template-columns: 1fr; }
   .faces { grid-template-columns: repeat(5, minmax(150px, 1fr)); overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
-  .ft-in { grid-template-columns: 1fr; }
   .b1 { width: 110vw; right: -30%; top: 20%; }
   .b2 { width: 90vw; left: -20%; top: 44%; }
   .b3 { width: 60vw; top: 60%; }
   .b4 { width: 90vw; }
   .pulse { left: 50%; top: 66%; }
 }
-@media (max-width: 900px) {
-  .hd-links {
-    display: none; position: absolute; left: 0; right: 0; top: 100%; flex-direction: column; align-items: stretch;
-    padding: 10px 20px 18px; background: rgba(11, 11, 12, .96); border-bottom: 1px solid var(--line);
-  }
-  .hd.open .hd-links { display: flex; }
-  .hd-links a { padding: 13px 8px; font-size: 16px; border-radius: 12px; }
-  .menu-btn { display: inline-flex; }
-}
 /* ── phone ── */
 @media (max-width: 720px) {
-  .wrap, .hd-in { padding: 0 20px; }
-  .hd-in { height: 60px; }
-  .hero { padding-top: 24px; }
+  .wrap { padding: 0 20px; }
+  .hero { padding-top: 88px; }
   h1 { font-size: clamp(3.1rem, 16vw, 4.2rem); }
   .btn { height: 52px; padding: 0 24px; flex: 1 1 auto; }
   .facts { grid-template-columns: repeat(4, auto); justify-content: space-between; }
@@ -1107,13 +961,12 @@ button.page:hover { background: rgba(246, 243, 238, .04); }
   .homes { grid-template-columns: 1fr 1fr; }
   .spec div { grid-template-columns: 80px 1fr; }
   .steps-card { padding: 22px; }
-  .ft-links { grid-template-columns: 1fr 1fr; }
   .rec { padding: 14px; gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hp { transition: none; }
-  .btn, .more span, .rec, .face, .page, .hd, .homes img { transition: none; }
-  .hd, .copy > *, .readout, .aurora, .bl, .pulse, .st-in, .st-float,
+  .btn, .more span, .rec, .face, .page, .homes img { transition: none; }
+  .copy > *, .readout, .aurora, .bl, .pulse, .st-in, .st-float,
   .dots button::after, .rec::after, .face::after { animation: none !important; }
   .hero { animation: none; --p: 0; }
   .pulse { display: none; }
