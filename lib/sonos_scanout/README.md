@@ -121,8 +121,9 @@ gate-checked in CI but has not run on rev3 hardware.
 - `tools/check_isr_placement.py` disassembles the linked ELF and fails if
   anything reachable from the three ISR entry points is in flash or PSRAM, or
   references a flash/PSRAM address. It runs after the build in `build.yml`
-  (every matrix env) and, for all four envs, in `nightly-release.yml`,
-  `auto-release.yml` and `deploy-pages.yml`, before anything is uploaded.
+  (every matrix env) and, for all four envs, in `nightly-release.yml` and
+  `auto-release.yml`, before anything is uploaded. (`deploy-pages.yml` builds
+  nothing: it serves the release's binaries, which passed it there.)
   Before dispatching a nightly from a branch whose workflows predate that,
   run it by hand on all four ELFs.
 - Boot log: `[SCANOUT] cache_safe_irqs=1 control_internal=1`.

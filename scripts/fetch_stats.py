@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Pull anonymous panel stats from GoatCounter into docs/public/stats.json.
 
-Run by .github/workflows/stats.yml with GC_KEY held as a repo secret, so the
-API token never reaches the published site — only the aggregate numbers do.
+Run by .github/workflows/deploy-pages.yml (daily, and on every site deploy)
+with GC_KEY held as a repo secret, so the API token never reaches the published site — only the aggregate numbers do.
 
 The firmware pings /boot/<version>/<4|7>in once per startup, so a path hit is a
 panel boot and the country comes from GoatCounter's server-side IP lookup. No

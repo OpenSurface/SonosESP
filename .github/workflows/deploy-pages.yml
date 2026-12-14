@@ -1,27 +1,40 @@
 name: Deploy Web Installer
 
+# The site, plus the firmware the web installer flashes.
+#
+# THE FIRMWARE COMES FROM THE LATEST GITHUB RELEASE, NOT FROM A BUILD OF MAIN.
+# This workflow used to compile main's HEAD and publish it labelled as the last
+# release. Every merge to src/ (and, through the daily stats refresh, nearly
+# every day) put unreleased code on the installer - 10K+ panels' worth of users
+# - before it had been released or flash-tested, and it took 8-10 minutes doing
+# it. Now it downloads exactly the files the release published (same names, the
+# release is what OTA serves too), so the installer and OTA always agree, and a
+# deploy takes about a minute.
+#
+# Triggers:
+#   - a push that changes what the SITE shows (docs, manifests, the site build)
+#   - auto-release.yml dispatches it after publishing a release - a release
+#     created with GITHUB_TOKEN cannot trigger workflows on its own
+#   - daily, to refresh the install stats (this replaces stats.yml, which
+#     committed stats.json to main every day just to get it published)
+#   - by hand
 on:
   push:
     branches: [ main ]
-    # Only redeploy when something that ends up ON the published site changes.
-    # A push touching just the README, the issue templates or an unrelated
-    # workflow shouldn't spend five minutes rebuilding firmware for nothing.
-    #
-    # 'docs/**' is the important one: since the VitePress migration the site is
-    # BUILT from docs/, so a docs-only push is exactly the case that most needs
-    # to deploy. It was missing, and a home page rewrite touching nothing
-    # outside docs/ merged to main without deploying at all. Anything added
-    # later that renders into the site has to be listed here, or it publishes
-    # only by accident, on whatever unrelated push happens to come next.
+    # 'docs/**' is the important one: the site is BUILT from docs/. Anything
+    # added later that renders into the site has to be listed here, or it
+    # publishes only on whatever unrelated push happens to come next.
+    # Firmware sources are deliberately absent: they reach the installer
+    # through a release, never straight from main.
     paths:
       - 'docs/**'
-      - '.github/workflows/deploy-pages.yml'
-      - 'version.json'
       - 'web-installer/**'
-      - 'src/**'
-      - 'include/**'
-      - 'lib/**'
-      - 'platformio.ini'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/fetch_stats.py'
+      - '.github/workflows/deploy-pages.yml'
+  schedule:
+    - cron: '17 4 * * *'      # daily stats refresh, off the hour to avoid the rush
   workflow_dispatch:
 
 permissions:
@@ -36,7 +49,7 @@ concurrency:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
@@ -45,162 +58,66 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v7
       with:
-        submodules: recursive
         fetch-depth: 1
 
-    - name: Read version from version.json
-      id: get_version
-      run: |
-        VERSION=$(jq -r '.version' version.json)
-        echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
-        echo "Current version: $VERSION"
-
-    - name: Check if nightly version
-      id: check_nightly
-      run: |
-        VERSION="${{ steps.get_version.outputs.VERSION }}"
-        if echo "$VERSION" | grep -q "nightly"; then
-          echo "IS_NIGHTLY=true" >> $GITHUB_OUTPUT
-          echo "⚠️ Nightly version detected ($VERSION)"
-          echo "Web installer deployment skipped for nightly builds"
-          echo "Use the nightly-release.yml workflow for nightly builds"
-        else
-          echo "IS_NIGHTLY=false" >> $GITHUB_OUTPUT
-          echo "✓ Stable version detected - proceeding with web installer deployment"
-        fi
-
-    - name: Set up Python
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
-      uses: actions/setup-python@v7
-      with:
-        python-version: '3.11'
-        cache: 'pip'
-
-    - name: Cache PlatformIO
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
-      uses: actions/cache@v6
-      with:
-        path: |
-          ~/.platformio
-        key: ${{ runner.os }}-pio-v3-${{ hashFiles('**/platformio.ini') }}
-        restore-keys: |
-          ${{ runner.os }}-pio-v3-
-
-    - name: Set up ccache
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
-      # ubuntu-26.04: the action apt-installs ccache from a stale package index and
-      # failed one matrix job with exit 100. ccache only speeds the build up, and
-      # scripts/use_ccache.py skips it when the binary is missing, so it must never
-      # be the step that fails a build or a release.
-      continue-on-error: true
-      uses: hendrikmuhs/ccache-action@v1
-      with:
-        update-package-index: true
-        key: ${{ runner.os }}-ccache-${{ hashFiles('**/platformio.ini') }}
-
-    - name: Install PlatformIO
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-
-    - name: Clean build directory
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
-      run: |
-        rm -rf .pio
-        echo "Build directory cleaned"
-
-    - name: Build firmware (every screen and silicon variant)
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
+    - name: Find the latest release
+      id: release
       env:
-        USE_CCACHE: "1"
-      run: pio run -e esp32_4inch -e esp32_4inch_r3 -e esp32_7inch -e esp32_7inch_r3
-
-    - name: Check scan-out ISR placement (every variant)
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
-      # Same gate as build.yml, on the binaries the web installer flashes. A
-      # flash function or string on the display's cache-safe interrupt path
-      # builds cleanly and crashes only when an underrun meets a flash write,
-      # so it has to stop the job here, before anything is deployed.
+        GH_TOKEN: ${{ github.token }}
       run: |
-        for env in esp32_4inch esp32_4inch_r3 esp32_7inch esp32_7inch_r3; do
-          python tools/check_isr_placement.py -e "$env" || exit 1
-        done
+        # `gh release view` with no tag is GitHub's "latest" release: never a
+        # draft or a prerelease, so a nightly can never reach the installer.
+        TAG=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+        [ -n "$TAG" ] || { echo "::error::No published release found"; exit 1; }
+        echo "TAG=$TAG"         >> "$GITHUB_OUTPUT"
+        echo "VERSION=${TAG#v}" >> "$GITHUB_OUTPUT"
+        echo "Installer will serve $TAG"
 
-    - name: Copy binaries to web-installer
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
+    - name: Download the release's binaries
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ steps.release.outputs.TAG }}
       run: |
         mkdir -p web-installer
-        # bootloader + partitions are board-level (identical across SCREEN_SIZE);
-        # both manifests reference these shared names.
-        cp .pio/build/esp32_4inch/bootloader.bin web-installer/
-        cp .pio/build/esp32_4inch/partitions.bin web-installer/
-        # otadata initialiser. Without this the web installer leaves otadata
-        # untouched, so a device that last OTA'd into app1 keeps booting app1
-        # (stale firmware) even though the new image landed in app0.
-        BOOT_APP0="$(find ~/.platformio/packages -name boot_app0.bin -print -quit)"
-        if [ -z "$BOOT_APP0" ]; then
-          echo "::error::boot_app0.bin not found under ~/.platformio/packages."
-          echo "Without it the installer leaves otadata untouched and devices boot stale firmware."
-          exit 1
-        fi
-        echo "boot_app0.bin: $BOOT_APP0"
-        cp "$BOOT_APP0" web-installer/
-        # canonical per-screen app binaries
-        cp .pio/build/esp32_4inch/firmware.bin web-installer/firmware-4inch.bin
-        cp .pio/build/esp32_7inch/firmware.bin web-installer/firmware-7inch.bin
-        # rev3 (#203) needs its OWN bootloader, not the shared one above: the
-        # rev3 bootloader is a different binary (21568 vs 21392 bytes): the
-        # framework's prebuilt one for chip_variant esp32p4, not esp32p4_es.
-        # Shipping the pre-rev3 bootloader with a rev3 app is an untested
-        # combination - the only rev3 confirmation we have came via OTA, which
-        # replaces the app and leaves the bootloader alone.
-        # partitions.bin IS identical across all four envs, so it stays shared
-        # (the same() checks verify it on every run).
-        cp .pio/build/esp32_4inch_r3/bootloader.bin web-installer/bootloader-r3.bin
-        cp .pio/build/esp32_4inch_r3/firmware.bin   web-installer/firmware-4inch-r3.bin
-        cp .pio/build/esp32_7inch_r3/firmware.bin   web-installer/firmware-7inch-r3.bin
-        # The shared bootloaders and partition table above are only right while
-        # they really are identical across the envs that use them. Checked here
-        # on every deploy rather than assumed, as auto-release.yml does.
-        same() { cmp -s "$1" "$2" || { echo "::error::$1 and $2 differ - a shared installer file would be wrong for one of them"; exit 1; }; }
-        same .pio/build/esp32_4inch/bootloader.bin    .pio/build/esp32_7inch/bootloader.bin
-        same .pio/build/esp32_4inch_r3/bootloader.bin .pio/build/esp32_7inch_r3/bootloader.bin
-        for e in esp32_7inch esp32_4inch_r3 esp32_7inch_r3; do
-          same .pio/build/esp32_4inch/partitions.bin ".pio/build/$e/partitions.bin"
-        done
-        # The legacy manifest.json / firmware.bin alias was removed in v1.15.1:
-        # nothing linked to it, and the <=v1.8.4 fleet it served shows 0 downloads.
+        # Exactly the parts the manifests name. boot_app0.bin matters: without
+        # it the installer leaves otadata untouched and a panel that ever took an
+        # OTA keeps booting the stale slot.
+        gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D web-installer --clobber \
+          -p bootloader.bin -p bootloader-r3.bin -p partitions.bin -p boot_app0.bin \
+          -p firmware-4inch.bin -p firmware-7inch.bin \
+          -p firmware-4inch-r3.bin -p firmware-7inch-r3.bin
         ls -la web-installer/
 
-    - name: Verify manifests against published files
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
+    - name: Point the manifests at the release, and check every part
+      env:
+        VERSION: ${{ steps.release.outputs.VERSION }}
       run: |
         python - <<'EOF'
-        import json, os, sys, glob, re
+        import json, os, sys, glob
+        ver = os.environ['VERSION']
         failed = False
 
-        # Guard 2: version.json, the manifests and FIRMWARE_VERSION must agree.
-        # bump_version.py writes all of them, but a commit that stages only some
-        # paths can ship a release whose firmware reports the PREVIOUS version -
-        # the OTA check then sees latest != current forever, offers an update,
-        # installs the same build, and still reports the old number.
-        ver_json = json.load(open('version.json'))['version']
-        m = re.search(r'FIRMWARE_VERSION\s+"([^"]+)"', open('include/ui_common.h').read())
-        ver_fw = m.group(1) if m else None
-        print(f"version.json={ver_json}  FIRMWARE_VERSION={ver_fw}")
-        if ver_fw != ver_json:
-            print(f"MISMATCH  include/ui_common.h says {ver_fw}, version.json says {ver_json}")
-            failed = True
+        # The manifests in the repo carry version.json's number, which runs ahead
+        # of the release between a version bump and its release finishing. The
+        # binaries are the release's, so the label must be too.
         for mf in sorted(glob.glob('web-installer/manifest*.json')):
-            mv = json.load(open(mf)).get('version')
-            if mv != ver_json:
-                print(f"MISMATCH  {mf} says {mv}, version.json says {ver_json}")
+            m = json.load(open(mf))
+            if m.get('version') != ver:
+                print(f"note     {mf}: version {m.get('version')} -> {ver} (the release being served)")
+                m['version'] = ver
+                with open(mf, 'w') as f:
+                    json.dump(m, f, indent=2)
+                    f.write('\n')
+
+        # Every firmware image must report the version it is published as.
+        # FIRMWARE_VERSION is a string literal, so it is in the image verbatim.
+        for fw in sorted(glob.glob('web-installer/firmware-*.bin')):
+            if ver.encode() in open(fw, 'rb').read():
+                print(f"ok       {fw} contains \"{ver}\"")
+            else:
+                print(f"MISMATCH {fw} does not contain \"{ver}\" - a release asset from another build?")
                 failed = True
 
-        # Guard 1 - the original: manifest.json omitted boot_app0.bin entirely,
-        # so devices that had OTA'd into app1 kept booting app1 after a web install.
-        # A missing/renamed binary fails just as silently, so check both directions.
         for mf in sorted(glob.glob('web-installer/manifest*.json')):
             m = json.load(open(mf))
             for build in m.get('builds', []):
@@ -209,7 +126,7 @@ jobs:
                     p = os.path.join('web-installer', part['path'])
                     ok = os.path.isfile(p)
                     size = os.path.getsize(p) if ok else 0
-                    print(f"{'ok ' if ok and size else 'MISSING'}  {mf} -> {part['path']} @ {hex(part['offset'])} ({size} B)")
+                    print(f"{'ok      ' if ok and size else 'MISSING '} {mf} -> {part['path']} @ {hex(part['offset'])} ({size} B)")
                     if not ok or not size:
                         failed = True
                     offsets.append(part['offset'])
@@ -221,16 +138,25 @@ jobs:
         sys.exit(1 if failed else 0)
         EOF
 
-    # The binaries and manifests are verified above in web-installer/. Stage them
-    # into the VitePress public directory, which is copied verbatim to the site
-    # ROOT — so /manifest-4inch.json and the .bin files keep the exact URLs the
-    # installer and everything already linking to them expect.
+    # Install stats from GoatCounter. Was its own workflow committing
+    # docs/public/stats.json to main every day; fetched at deploy time instead,
+    # so main's history stays clean and nothing but people pushes to main.
     #
-    # Only the artefacts move. web-installer/index.html is deliberately NOT
-    # copied: it would land as /index.html and collide with the site home page.
-    # The installer UI now lives at /guide/install.
+    # Never fails the deploy: on any error (no secret on a fork, GoatCounter
+    # down) the copy of stats.json already in docs/public is served.
+    - name: Refresh install stats
+      continue-on-error: true
+      env:
+        GC_KEY: ${{ secrets.GOATCOUNTER_API_KEY }}
+        GC_SITE: ${{ vars.GOATCOUNTER_SITE || 'pizza' }}
+      run: |
+        if [ -z "$GC_KEY" ]; then
+          echo "No GOATCOUNTER_API_KEY secret - serving the committed stats.json."
+          exit 0
+        fi
+        python3 scripts/fetch_stats.py
+
     - name: Stage firmware into the docs site
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
       run: |
         mkdir -p docs/public
         cp web-installer/*.bin           docs/public/
@@ -238,31 +164,20 @@ jobs:
         ls -la docs/public/
 
     - name: Setup Node
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
       uses: actions/setup-node@v7
       with:
         node-version: '22'
         cache: 'npm'
 
     - name: Build docs site
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
       run: |
         npm ci
         npm run docs:build
 
-    # Fail loudly rather than publishing a site whose install button 404s.
     - name: Verify the built site still serves the firmware
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
       run: |
         DIST=docs/.vitepress/dist
         missing=0
-        # Every manifest, and every file each one names, taken from the
-        # manifests themselves. This was a hand-written list that never gained
-        # the rev3 files, so a missing rev3 binary would have published a site
-        # whose rev3 install button 404s.
-        # Built in its own assignment: a command substitution inside a for-list
-        # does not trip bash -e, so a manifest the one-liner cannot parse would
-        # otherwise leave only the manifests themselves checked - and green.
         PARTS=$(python3 -c "import json,glob; print(' '.join(sorted({p['path'] for m in glob.glob('web-installer/manifest*.json') for b in json.load(open(m))['builds'] for p in b['parts']})))")
         [ -n "$PARTS" ] || { echo "::error::no firmware parts found in the manifests"; exit 1; }
         for f in $(cd web-installer && ls manifest*.json) $PARTS; do
@@ -279,11 +194,9 @@ jobs:
         exit $missing
 
     - name: Setup Pages
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
       uses: actions/configure-pages@v6
 
     - name: Upload artifact
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
       uses: actions/upload-pages-artifact@v5
       with:
         # Named per attempt. "Re-run failed jobs" uploads again into the SAME
@@ -300,26 +213,23 @@ jobs:
     # failed, try again later". Both are GitHub-side and transient; before this,
     # each one left the site a release behind OTA until someone re-ran it.
     - name: Deploy to GitHub Pages
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true'
       id: deployment
       continue-on-error: true
       uses: actions/deploy-pages@v5
       with:
         artifact_name: github-pages-${{ github.run_attempt }}
         # 5 min, not the action's default 10: if the first attempt dies on its
-        # timeout, the retry still has to fit inside the job's 25 minutes.
+        # timeout, the retry still has to fit inside the job's 15 minutes.
         timeout: 300000
 
     - name: Wait before retrying the deploy
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true' && steps.deployment.outcome == 'failure'
+      if: steps.deployment.outcome == 'failure'
       run: sleep 45
 
     - name: Deploy to GitHub Pages (retry)
-      if: steps.check_nightly.outputs.IS_NIGHTLY != 'true' && steps.deployment.outcome == 'failure'
+      if: steps.deployment.outcome == 'failure'
       id: deployment_retry
       uses: actions/deploy-pages@v5
       with:
         artifact_name: github-pages-${{ github.run_attempt }}
-        # 5 min, not the action's default 10: if the first attempt dies on its
-        # timeout, the retry still has to fit inside the job's 25 minutes.
         timeout: 300000

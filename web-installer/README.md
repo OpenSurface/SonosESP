@@ -21,19 +21,25 @@ The 7″ rev3 build has not yet been confirmed on a rev 3.x 7″ panel (see the
 
 ## How it fits together
 
-`.github/workflows/deploy-pages.yml` compiles all four variants and copies the
-artefacts here (`bootloader.bin`, `bootloader-r3.bin`, `partitions.bin`,
+`.github/workflows/deploy-pages.yml` downloads the **latest GitHub release's**
+binaries here (`bootloader.bin`, `bootloader-r3.bin`, `partitions.bin`,
 `boot_app0.bin`, `firmware-4inch.bin`, `firmware-4inch-r3.bin`,
 `firmware-7inch.bin`, `firmware-7inch-r3.bin`), verifies that every part each
-manifest names actually exists at the offset it claims, then stages the binaries
+manifest names actually exists at the offset it claims and that each firmware
+image contains the release's version string, sets the manifests' `version` to
+that release, then stages the binaries
 **and these manifests** into `docs/public/`. VitePress copies `docs/public/`
 verbatim to the site root, so the manifests keep the exact `/manifest-4inch.json`
 URLs that anything already linking to them expects.
 
-The `.bin` files are build output and are gitignored — they only exist here
-during a deploy run. The workflow builds `main` as it stands on that push, and
-skips everything while `version.json` holds a nightly version, so the installer
-never serves a nightly.
+The `.bin` files are gitignored — they only exist here during a deploy run.
+The installer serves exactly what the release published, the same files OTA
+installs, never a build of `main`. A nightly is a prerelease, which GitHub's
+"latest release" never returns, so the installer never serves one.
+
+A new release reaches the installer because `auto-release.yml` dispatches this
+workflow when it finishes. It also runs on any push that changes the site, and
+once a day to refresh the install stats.
 
 ## Where the installer UI lives
 
