@@ -10,29 +10,38 @@ computer again. This is often called an OTA (over-the-air) update.
 
 ## Check for an update
 
-1. Tap the **gear** on the player, then choose **Update**, the last item in
-   the left-hand list.
-2. Tap **Check for Updates**. The **INSTALLED** card shows the version you
-   have, and **AVAILABLE** shows the newest one.
-3. If there's something newer, tap **Install Update**.
+1. Tap the **gear** on the player, then choose **System**, the last item in
+   the left-hand list. The top card shows the version you have, for example
+   **SonosESP 2.5.0**.
+2. Tap **Check now**. The button fills up while it checks. If you're up to
+   date, the card says so, for example **Up to date · checked today at 18:02**.
+3. If there's something newer, the card says **Version X is available**, with
+   **You have Y · Stable channel** under it. Tap **Install update**, or
+   **Later** to leave it for now.
+
+![Settings, System: the installed version with Check now, the Channel, Restart, Recent restarts, Count this panel and About](/aura/settings-system.webp)
 
 You don't have to remember to look. About ten minutes after the panel starts,
 and then once a day, it checks by itself. If there's a new version, a small
-note appears at the top of the screen saying **Version X is available**, with
-an **Update** button that takes you to the right place.
+popup appears at the top of the screen saying **Version X is ready**, with an
+**Update** button. Tap it to open **Settings → System**, where the install
+starts.
+
+![The update popup at the top of the player: Version 2.5.0 is ready, with an Update button](/aura/update-popup.webp)
 
 The panel knows its own screen size and chip revision, so it always downloads
 the build that matches. You never have to pick a file.
 
 ## Stable or Nightly?
 
-The **Channel** setting on the Update screen has two choices:
+**Channel**, in **Settings → System**, has two choices:
 
 - **Stable** is the default and the right choice for nearly everyone. These
   are the tested releases.
 - **Nightly** gets test builds of what's coming next, before they're
-  released. The screen warns that "Nightly builds can break", and it means
-  it. Choose it if you're happy to try new things early and report problems.
+  released. The panel's hint says "Nightly carries the latest test builds",
+  and test builds can break. Choose it if you're happy to try new things
+  early and report problems.
 
 A few things are worth knowing if you switch:
 
@@ -42,27 +51,29 @@ A few things are worth knowing if you switch:
   the panel may stay on the nightly until the next stable release is out. To
   go back straight away, reinstall with the [web installer](#the-web-installer-as-a-fallback).
 - On **Nightly**, the panel offers whichever nightly build is newest, even if
-  its number is lower than yours. Glance at the AVAILABLE card before you
-  tap Install.
+  its number is lower than yours. Check the version in **Version X is
+  available** before you tap **Install update**.
 
 ## What happens during an update
 
-1. You tap **Install Update**. The panel says **Restarting to install
+1. You tap **Install update**. The panel says **Restarting to install
    update...** and restarts. It does the download straight after starting
    up, before anything else is running, because the download needs most of
    the panel's memory to itself.
-2. The Update screen comes back and shows the progress: connecting,
-   downloading, then **Installing & verifying...**. Before anything is
-   installed, the panel checks the download against the fingerprint
-   (SHA-256) that GitHub publishes for the file, so a damaged download is
-   thrown away rather than installed.
+2. An install page comes back, titled **Installing version X**, with a
+   progress ring and three steps: **Download**, **Install** and **Restart**.
+   It shows connecting, downloading, then **Installing & verifying...**.
+   Before anything is installed, the panel checks the download against the
+   fingerprint (SHA-256) that GitHub publishes for the file, so a damaged
+   download is thrown away rather than installed.
 3. It says **Restarting to apply update...** and starts up on the new version.
 
 Your Wi-Fi, speaker choice and every setting are kept. Your speakers carry on
 playing throughout, since the panel is only the remote.
 
 ::: warning Keep the panel plugged in
-The screen reminds you of this during the update. If the power does go
+The install page reminds you of this: "Keep the panel powered. It restarts
+by itself when it is done." If the power does go
 mid-download, the panel normally starts up on the version it had, because the
 new one isn't switched on until it has been fully downloaded and checked. If
 it doesn't start, reinstall with the [web installer](#the-web-installer-as-a-fallback).
@@ -74,7 +85,7 @@ A new version starts out **on trial**. If it crashes or freezes within its
 first 60 seconds, the panel automatically goes back to the version it had
 before. After a healthy minute, the new version is confirmed and stays.
 
-During that minute, **Install Update** won't start another install. It shows
+During that minute, **Install update** won't start another install. It shows
 **Finishing last update - try in a minute** instead. Wait a moment and tap it
 again.
 
