@@ -291,6 +291,7 @@ volatile bool clock_weather_updated       = false;
 volatile bool clock_weather_needs_refetch = false;
 
 ClockState clock_state             = CLOCK_IDLE;
+bool       clock_art_live          = false;   // see clock_screen.h
 uint32_t   clock_entering_start_ms = 0;
 uint32_t   clock_exiting_start_ms  = 0;
 uint32_t   last_clock_exit_ms      = 0;

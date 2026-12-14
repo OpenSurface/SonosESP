@@ -99,8 +99,6 @@
 #define AP_UTIL_W    48
 #define AP_UTIL_H    44
 #define AP_UTIL_STEP 92           // (AP_CW - 48) / 3
-#define AP_TIMER_X   704          // the armed timer is 80 wide, glyph where the others are
-#define AP_TIMER_W   80
 #define AP_LYR_PAD   28           // lyrics: 364 px of text inside the 420 cover
 #define AP_LYR_W     364
 #define AP_LYR_GAP   18
@@ -185,7 +183,6 @@ static int      s_wx_key = -1;
 static int      s_bat_key = -2;
 static int      s_tick = 0;
 static String   s_lyr_last;
-static bool     s_show_lyrics = false;        // NVS "au_plyr": lyrics over the cover
 
 // File-local styles for colours that are NOT palette roles.
 static lv_style_t s_st_warn_fill, s_st_warn_text, s_st_bad_text, s_st_dim_dot;
@@ -293,18 +290,15 @@ static void onRepeat(lv_event_t*) {
     sonos.setRepeat(to);
 }
 
+// One switch for lyrics: the same lyrics_enabled the Settings "Synced lyrics"
+// row writes. On = fetched and shown over the cover whenever a song has them.
 static void onLyrics(lv_event_t*) {
-    s_show_lyrics = !s_show_lyrics;
-    wifiPrefs.putBool("au_plyr", s_show_lyrics);
-    if (s_show_lyrics && !lyrics_enabled) {
-        // Turning the overlay on means the user wants lyrics, so the fetch
-        // switch (Settings) comes on with it.
-        lyrics_enabled = true;
-        wifiPrefs.putBool(NVS_KEY_LYRICS, true);
-    }
+    lyrics_enabled = !lyrics_enabled;
+    wifiPrefs.putBool(NVS_KEY_LYRICS, lyrics_enabled);
+    setLyricsVisible(lyrics_enabled && lyrics_ready);
     // Disabled lyrics are never fetched, so the current track has none yet:
     // forget the key and updateUI() fetches on its next pass (as clock exit does).
-    if (s_show_lyrics && !lyrics_ready && !lyrics_fetching) lyrics_last_track = "";
+    if (lyrics_enabled && !lyrics_ready && !lyrics_fetching) lyrics_last_track = "";
     auraPlayerSync();
 }
 
@@ -319,10 +313,11 @@ static void onBanner(lv_event_t*) {
     else                  auraShowRooms();
 }
 
-// Caption: queue for music and the clock, the library for radio ("open
-// stations"); a TV / line-in caption is not a control.
+// Caption: the Next row and its queue icon open the queue, or the library for
+// radio ("open stations"). With the clock in the caption only the icon is a
+// control: tapping the time must not open anything. TV / line-in: neither.
 static void onCaption(lv_event_t*) {
-    if (s_cap_kind == AP_RADIO) auraOpenLibrary();
+    if (s_mode == AP_RADIO) auraOpenLibrary();
     else                        auraShowQueue();
 }
 
@@ -597,6 +592,9 @@ static void buildCaption(void) {
     s_wx_ic   = auraIcon(s_cap, &font_aura_24, AU_TEXT2, AU_IC_CLOUD);
     s_wx_temp = captionLabel(&font_text_16, AU_TEXT2);
     s_cap_icon = auraIcon(s_cap, &font_aura_24, AU_TEXT2, AU_IC_QUEUE);
+    lv_obj_add_flag(s_cap_icon, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(s_cap_icon, SMIN(12));
+    lv_obj_add_event_cb(s_cap_icon, onCaption, LV_EVENT_CLICKED, nullptr);
 
     lv_obj_t* all[] = { s_cap_head, s_cap_title, s_cap_artist, s_clk_time, s_clk_ampm, s_clk_date,
                         s_cap_bat_ic, s_cap_bat_txt, s_wx_ic, s_wx_temp };
@@ -735,27 +733,21 @@ static void buildUtility(void) {
     static const char* const glyphs[TG_COUNT] = { AU_IC_SHUFFLE, AU_IC_REPEAT, AU_IC_LYRICS, AU_IC_TIMER };
     static const lv_event_cb_t cbs[TG_COUNT] = { onShuffle, onRepeat, onLyrics, onTimer };
     for (int i = 0; i < TG_COUNT; i++) {
+        // Every toggle is the same 48 x 44 cell with its glyph centred, so the
+        // pressed square sits exactly round the icon (the timer included).
         const int x = AP_CX + i * AP_UTIL_STEP;
-        if (i == TG_TIMER) {
-            // 80 wide with the glyph at the same x as a 48 toggle, so "28" fits
-            // to its left when a timer runs (Extras.py timer_toggle).
-            s_tg[i] = auraTap(panel_right, AP_TIMER_X, AP_UTIL_Y, AP_TIMER_W, AP_UTIL_H, AU_FILL_NONE, 12,
-                              cbs[i], nullptr);
-        } else {
-            s_tg[i] = auraTap(panel_right, x, AP_UTIL_Y, AP_UTIL_W, AP_UTIL_H, AU_FILL_NONE, 12, cbs[i], nullptr);
-        }
-        lv_obj_t* g = auraIcon(s_tg[i], &font_aura_24, AU_TEXT2, glyphs[i]);
-        if (i == TG_TIMER) lv_obj_align(g, LV_ALIGN_RIGHT_MID, -SX(12), 0);
-        else               lv_obj_center(g);
+        s_tg[i] = auraTap(panel_right, x, AP_UTIL_Y, AP_UTIL_W, AP_UTIL_H, AU_FILL_NONE, 12, cbs[i], nullptr);
+        lv_obj_center(auraIcon(s_tg[i], &font_aura_24, AU_TEXT2, glyphs[i]));
         // The "on" dot under the glyph: 4 px at 22,37 of the 48 x 44 cell.
         s_tg_dot[i] = auraBox(s_tg[i], -1, -1, -1, -1, AU_FILL_ACCENT, 999);
         lv_obj_set_size(s_tg_dot[i], SMIN(4), SMIN(4));
         lv_obj_align(s_tg_dot[i], LV_ALIGN_TOP_MID, 0, SY(37));
         lv_obj_set_hidden(s_tg_dot[i], true);
     }
-    lv_obj_t* tg = lv_obj_get_child(s_tg[TG_TIMER], 0);
-    s_tg_min = auraLabel(s_tg[TG_TIMER], &font_text_14, AU_ACCENT, "", 0);
-    lv_obj_align_to(s_tg_min, tg, LV_ALIGN_OUT_LEFT_MID, -SX(6), 0);
+    // Minutes left, in accent, just left of the timer cell. A sibling, not a
+    // child: it is a readout, and must not widen the pressed area.
+    s_tg_min = auraLabel(panel_right, &font_text_14, AU_ACCENT, "", 0);
+    lv_obj_align_to(s_tg_min, s_tg[TG_TIMER], LV_ALIGN_OUT_LEFT_MID, SX(2), 0);
     lv_obj_set_hidden(s_tg_min, true);
 }
 
@@ -927,12 +919,19 @@ static void syncCaption(SonosDevice* d, int mode, const Snap& s) {
         vis(s_wx_temp, false);
         lv_obj_set_style_pad_column(s_cap, SX(clk ? 10 : 6), LV_PART_MAIN);
         const bool src = (kind == AP_TV || kind == AP_LINEIN);
-        vis(s_cap_icon, !clk && !src);
+        vis(s_cap_icon, !src);
         setText(s_cap_icon, kind == AP_RADIO ? AU_IC_RADIO : AU_IC_QUEUE);
-        clickable(s_cap, !src);
+        clickable(s_cap, !src && !clk);
+        clickable(s_cap_icon, !src);
     }
 
     if (kind == 100) {
+        // The clock caption keeps the queue icon (the only way to the queue
+        // while the time is up); it follows the source like the Next row does.
+        const bool msrc = (mode == AP_TV || mode == AP_LINEIN);
+        vis(s_cap_icon, !msrc);
+        clickable(s_cap_icon, !msrc);
+        setText(s_cap_icon, mode == AP_RADIO ? AU_IC_RADIO : AU_IC_QUEUE);
         // Repaint on the minute (and on a 12/24 h switch), not every tick.
         const int key = (t.tm_yday * 1440 + t.tm_hour * 60 + t.tm_min) * 2 + (clock_12h ? 1 : 0);
         if (key != s_clk_key) {
@@ -1166,10 +1165,10 @@ void auraPlayerSync(void) {
         // synced lyrics, text2 while fetching, line when it has none.
         const bool have = lyrics_enabled && lyrics_ready && lyric_count > 0;
         AuraInk k = AU_TEXT2;
-        if (s_show_lyrics) k = have ? AU_ACCENT : (lyrics_fetching ? AU_TEXT2 : AU_LINE);
-        paintToggle(TG_LYRICS, k, s_show_lyrics, true);
+        if (lyrics_enabled) k = have ? AU_ACCENT : (lyrics_fetching ? AU_TEXT2 : AU_LINE);
+        paintToggle(TG_LYRICS, k, lyrics_enabled, true);
     }
-    vis(s_lyr_slot, s_show_lyrics && modes_ok);
+    vis(s_lyr_slot, lyrics_enabled && modes_ok);
 
     // Sleep timer: minutes left in accent beside the glyph while one runs.
     const int left = sonos.sleepTimerRemaining();
@@ -1180,7 +1179,7 @@ void auraPlayerSync(void) {
         char mins[8];
         snprintf(mins, sizeof(mins), "%d", sleep_timer::minutesLeft(left));
         setText(s_tg_min, mins);
-        lv_obj_align_to(s_tg_min, lv_obj_get_child(s_tg[TG_TIMER], 0), LV_ALIGN_OUT_LEFT_MID, -SX(6), 0);
+        lv_obj_align_to(s_tg_min, s_tg[TG_TIMER], LV_ALIGN_OUT_LEFT_MID, SX(2), 0);
     }
 
     // ── Caption ─────────────────────────────────────────────────────────────
@@ -1228,7 +1227,6 @@ void buildAuraPlayer(void) {
     s_bat_key = -2;
     s_tick = 0;
     s_lyr_last = "";
-    s_show_lyrics = wifiPrefs.getBool("au_plyr", false);
 
     s_scr = auraScreen();
     scr_main = s_scr;

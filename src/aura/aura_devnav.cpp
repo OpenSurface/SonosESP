@@ -18,12 +18,15 @@
 #include "clock_screen.h"
 #include "aura_ui.h"
 #include "ui_theme.h"
+#include "ui_boot_screen.h"
+#include <WiFi.h>
 
 volatile bool aura_dev_force_clock = false;
-volatile bool aura_dev_hold_clock  = false;
+
+static bool s_boot_up = false;
 
 static void toPlayer(void) {
-    aura_dev_hold_clock = false;
+    if (s_boot_up) { s_boot_up = false; bootScreenFinish(scr_main); }
     if (clock_state != CLOCK_IDLE) exitClockScreen();   // never strand the clock state machine
     auraCloseDrawer();
     if (scr_main && lv_screen_active() != scr_main) lv_screen_load(scr_main);
@@ -43,12 +46,21 @@ bool auraDevNavCommand(const char* cmd) {
         int s = atoi(a + 4);
         if (s >= 0 && s < AURA_SET_COUNT) { toPlayer(); auraOpenSettings((AuraSection)s); }
     }
-    else if (!strcmp(a, "clock"))   { toPlayer(); aura_dev_force_clock = true; aura_dev_hold_clock = true; }
+    else if (!strcmp(a, "clock"))   { toPlayer(); aura_dev_force_clock = true; }
+    else if (!strcmp(a, "boot")) {
+        // The start-up screen as it looks mid-boot: display and Wi-Fi known,
+        // speakers still searching. `nav player` dismisses it.
+        toPlayer();
+        bootScreenCreate();
+        bootScreenCheck(BOOT_CHECK_DISPLAY, "Ready");
+        bootScreenCheck(BOOT_CHECK_WIFI, WiFi.SSID().c_str());
+        s_boot_up = true;
+    }
     else if (!strncmp(a, "theme ", 6)) {
         int t = atoi(a + 6);
         if (t >= 0 && t < THEME_COUNT) { toPlayer(); themeSet((uint8_t)t); }
     }
-    else { Serial.println("[nav] player|rooms|queue|sleep|library|update|set N|clock|theme N"); return true; }
+    else { Serial.println("[nav] player|rooms|queue|sleep|library|update|set N|clock|theme N|boot"); return true; }
     Serial.printf("[nav] %s\n", a);
     return true;
 }

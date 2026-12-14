@@ -1,9 +1,7 @@
 /**
- * Amber boot sequence — artboard 1a of "SonosESP Boot + Screensaver".
- *
- * Replaces the logo-and-bar splash with a staged reveal: wordmark, then a
- * header with a progress hairline and four subsystem check lines that land as
- * each subsystem actually reports, then a cross-fade into the player.
+ * Aura start-up screen (design board "Boot"): the wordmark, and three
+ * subsystem checks side by side that land as each subsystem actually reports,
+ * then a fade into the player.
  *
  * The check lines are DRIVEN BY EVENTS, not by a timeline. That is the whole
  * point of the design note ("a slow Wi-Fi join holds the timeline at its line
@@ -27,26 +25,19 @@ typedef enum {
     BOOT_CHECK_COUNT
 } BootCheck;
 
-// Builds the boot screen and loads it. Shows the wordmark; the header block is
-// revealed by the first bootScreenReveal() or bootScreenCheck() call.
+// Builds the start-up screen and loads it: wordmark, and the three checks in
+// their waiting state.
 void bootScreenCreate(void);
 
-// Cross-fades from the wordmark to the header/progress/checks view. Safe to
-// call more than once — the second call is a no-op.
-//
-// Call this DELIBERATELY, at the point the wordmark has been up long enough.
-// bootScreenCheck() no longer triggers it: the display check lands within
-// milliseconds of the screen appearing, so letting it reveal meant the wordmark
-// was gone almost before it was seen. Checks that arrive before the reveal are
-// held and land with it.
+// No-op: the Aura screen is a single stage. Kept for the call in setup().
 void bootScreenReveal(void);
 
-// Advances the progress hairline and pumps LVGL, exactly as setup()'s old
-// updateBootProgress() lambda did. Percent is clamped to 0..100.
+// Pumps one LVGL frame (setup() has no free-running tick). The design has no
+// progress bar - the checks are the progress - so the percent is unused.
 void bootScreenProgress(int percent);
 
-// Lands one check line with the value it resolved to. `value` may be NULL for a
-// line with nothing to report. Implies bootScreenReveal().
+// Lands one check with the value it resolved to. `value` may be NULL for a
+// check with nothing to report.
 //
 // `ok` is whether the subsystem actually came up. It defaults to true because
 // most checks cannot fail (the display is up by definition — it is what this is

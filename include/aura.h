@@ -74,6 +74,9 @@ typedef struct {
 
 // The cover colour the palette is built from (aura_cover.cpp). Written by the
 // art task with dominant_color, under art_mutex; read on the LVGL thread.
+// Bumped on the LVGL thread each time the player's cover changes (new art, or
+// none): a second view of art_dsc (the clock faces) re-binds when it moves.
+extern uint32_t aura_art_gen;
 extern volatile uint32_t aura_cover_rgb;
 // The strongest hue on a decoded RGB565 cover (size x size). Pure arithmetic,
 // safe on the art task. Returns a near-grey average for colourless covers.

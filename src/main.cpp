@@ -553,13 +553,13 @@ void setup() {
     setBrightness(brightness_level);
     Serial.printf("[DISPLAY] Initial brightness: %d%%\n", brightness_level);
 
-    // Amber boot sequence (design artboard 1a). Owns the screen, the progress
-    // hairline and the four subsystem check lines; see ui_boot_screen.h.
+    // Aura start-up screen (design board "Boot"): wordmark and the three
+    // subsystem checks; see ui_boot_screen.h.
     bootScreenCreate();
     bootScreenProgress(10);  // Initial display
 
     // The display is up by definition — this is the first thing drawn on it.
-    bootScreenCheck(BOOT_CHECK_DISPLAY, DISPLAY_MODEL);
+    bootScreenCheck(BOOT_CHECK_DISPLAY, "Ready");
 
     // Wi-Fi resolved before the panel existed, so its line can land straight
     // away, carrying the SSID and signal it actually got rather than a tick.
@@ -567,8 +567,7 @@ void setup() {
         char wifi_val[80];
         const bool wifi_ok = (WiFi.status() == WL_CONNECTED);
         if (wifi_ok)
-            snprintf(wifi_val, sizeof(wifi_val), "%s · %d dBm",
-                     WiFi.SSID().c_str(), (int)WiFi.RSSI());
+            snprintf(wifi_val, sizeof(wifi_val), "%s", WiFi.SSID().c_str());
         else
             snprintf(wifi_val, sizeof(wifi_val), "%s",
                      ssid.length() ? "Not connected" : "Not configured");

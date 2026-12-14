@@ -14,6 +14,7 @@
 #include "aura.h"
 
 volatile uint32_t aura_cover_rgb = AURA_HEX_NEUTRAL;
+uint32_t aura_art_gen = 0;
 
 uint32_t auraCoverColour(const uint16_t* px, int size) {
     if (!px || size <= 0) return AURA_HEX_NEUTRAL;

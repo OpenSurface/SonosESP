@@ -1972,10 +1972,12 @@ static void displayCompletedArt() {
         lv_obj_set_hidden(art_placeholder, true);
         art_ready = false;
         art_show_placeholder = false;
+        aura_art_gen++;                     // the clock faces' second view re-binds
     } else if (art_show_placeholder) {
         // Download failed or was abandoned — see showNoArtwork().
         showNoArtwork();
         art_show_placeholder = false;
+        aura_art_gen++;
     }
     // Ambient/Immersive themes paint a solid backdrop instead — themeUsesBlurBg()
     // keeps the blurred art hidden so it can't sit on top of that colour.

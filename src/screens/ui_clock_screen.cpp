@@ -1023,15 +1023,21 @@ void checkClockTrigger() {
             clock_state            = CLOCK_ENTERING;
             clock_entering_start_ms = millis();
 
-            // Signal art + lyrics to stop
-            art_shutdown_requested    = true;
+            // Signal lyrics to stop, and the art task too - unless this session
+            // has no photo background. The faces are players (cover, track,
+            // transport) and the clock stays up while music plays, so the cover
+            // has to follow the music. Without a photo the network load is the
+            // player's own (art + weather, both behind the SDIO guards); with
+            // one, the photo download keeps the radio to itself as before.
+            clock_art_live = !(clock_picsum_enabled && clockFaceUsesPhotoBg());
+            art_shutdown_requested    = !clock_art_live;
             lyrics_shutdown_requested = true;
             break;
         }
 
         // ------------------------------------------------------------------
         case CLOCK_ENTERING: {
-            bool art_done    = (albumArtTaskHandle == nullptr);
+            bool art_done    = clock_art_live || (albumArtTaskHandle == nullptr);
             bool lyrics_done = (lyricsTaskHandle   == nullptr);
             bool timed_out   = (millis() - clock_entering_start_ms > CLOCK_ENTER_TIMEOUT_MS);
 
@@ -1128,20 +1134,10 @@ void checkClockTrigger() {
 
         // ------------------------------------------------------------------
         case CLOCK_ACTIVE: {
-            // Auto-dismiss when music starts playing — but NOT for CLOCK_MODE_INACTIVITY.
-            // That mode shows the clock regardless of play state (dismiss by touch only).
-            // For PAUSED / NOTHING modes the clock only made sense because nothing was playing,
-            // so resuming playback should close it.
-#if AURA_DEV_NAV
-            const bool dev_hold = aura_dev_hold_clock;   // `nav clock` keeps it up for a capture
-#else
-            const bool dev_hold = false;
-#endif
-            if (ui_playing && clock_mode != CLOCK_MODE_INACTIVITY && !dev_hold) {
-                Serial.println("[CLOCK] Music playing — auto-exiting clock");
-                exitClockScreen();
-                break;
-            }
+            // No auto-exit when music starts. The faces carry the player
+            // (cover, track, play controls), so pressing play on the clock, or
+            // music starting from the Sonos app, keeps the clock up. The mode
+            // only decides when it APPEARS; a tap anywhere else dismisses it.
 
             // Apply new background image when the bg task has one ready
             if (clock_bg_ready && clock_bg_buffer && clock_bg_img) {
