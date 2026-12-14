@@ -10,6 +10,7 @@
  *       | toast (the "new version" popup, as a background check would raise it)
  *       | do wifiscan | do check (run the real Wi-Fi scan / update check)
  *       | face N (clock face N for this boot, not saved) | photo 0|1 (photo ground, not saved)
+ *       | lyr 0|1 (lyrics over the cover, not saved)
  *
  * Runs on the LVGL thread (screenshotPoll), so screen loads are legal here.
  */
@@ -26,6 +27,7 @@
 #include "ui_theme.h"
 #include "ui_boot_screen.h"
 #include "aura.h"
+#include "lyrics.h"
 #include <WiFi.h>
 
 volatile bool aura_dev_force_clock = false;
@@ -79,6 +81,11 @@ bool auraDevNavCommand(const char* cmd) {
     else if (!strncmp(a, "photo ", 6)) {
         clock_picsum_enabled = atoi(a + 6) != 0;
         clockStyleChanged();
+    }
+    else if (!strncmp(a, "lyr ", 4)) {
+        lyrics_enabled = atoi(a + 4) != 0;
+        setLyricsVisible(lyrics_enabled && lyrics_ready);
+        auraPlayerSync();
     }
     else if (!strcmp(a, "toast"))   { updateToastHide(); updateToastShow("2.5.0"); }
     else if (!strncmp(a, "bar check ", 10)) {
