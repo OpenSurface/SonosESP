@@ -37,6 +37,8 @@
 #include "amber.h"
 #include "ui_sleep_button.h"   // the sleep timer, shared with the other players
 #include "clock_screen.h"      // clock_12h, for the shelf clock (#199)
+#include "aura.h"              // the Library glyph (font_aura_24)
+#include "aura_ui.h"           // auraOpenLibrary()
 #include <time.h>
 #include <ctype.h>
 
@@ -52,7 +54,7 @@
 
 #define AP_HEAD_Y     18
 #define AP_HEAD_H     44
-#define AP_PILL_W     210                  // room pill in the header
+#define AP_PILL_W     192                  // room pill in the header; leaves room for 4 chips
 // 80, not 92 (issue #159 -> #151). The artist line sat 22px above a title
 // whose font is 35px tall, leaving 7px of real clearance on the 4" - and LVGL
 // leaves a LONG_DOT label's TOP unclipped by design ("extra draw area to not
@@ -703,8 +705,13 @@ void buildAmberPlayer() {
     lv_obj_set_style_text_font(chev, &font_icon_16, 0);
     lv_obj_set_style_text_color(chev, AMB_TEXT3, 0);
 
-    // LRC / queue / settings, right-aligned in that order.
+    // Library / LRC / queue / settings, right-aligned in that order.
     const int chip = AP_HEAD_H, gap = 10;
+    // The Library is the only way to pick something to play since the Sources
+    // screen went with the Aura redesign; without this chip Amber could not
+    // browse at all. The glyph is the Aura one, the same as on the Aura player.
+    roundBtn(panel_right, AU_IC_LIBRARY, &font_aura_24, AP_RIGHT - chip * 4 - gap * 3,
+             AP_HEAD_Y, chip, [](lv_event_t*) { auraOpenLibrary(); }, true, AMB_TEXT2);
     // An INDICATOR, not a control. It briefly toggled lyrics, but that setting
     // already lives in Settings > Appearance and two places to change one thing is
     // an invitation for them to disagree. What it is actually good for is saying
