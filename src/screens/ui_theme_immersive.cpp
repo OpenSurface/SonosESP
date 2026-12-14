@@ -693,8 +693,8 @@ void buildImmersivePlayer() {
     park(lbl_next_artist);
 
     // ── Overlays ────────────────────────────────────────────────────────────
-    // Queue and Rooms as a drawer and a modal over the player, the same as Amber
-    // and SonosESP. Immersive was still pushing them as full screens, which threw
+    // Queue and Rooms as a drawer and a modal over the player, the same as
+    // Amber. Immersive was still pushing them as full screens, which threw
     // away the transport — on the one theme where the backdrop IS the design.
     //
     // Built LAST so they stack above everything above, and parented to the screen

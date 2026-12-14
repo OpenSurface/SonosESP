@@ -195,7 +195,7 @@ void ev_mute(lv_event_t* e) {
 // Navigation Event Handlers
 // ============================================================================
 void ev_devices(lv_event_t* e) {
-    // Amber draws Rooms as its own modal over its player. Every other theme gets
+    // Amber and Immersive draw Rooms as a modal over their player. Aura gets
     // the Aura Rooms drawer, which builds itself over whatever screen is up.
     if (amberShowRooms()) return;
     auraShowRooms();
@@ -216,7 +216,7 @@ void ev_queue(lv_event_t* e) {
     }
     queue_fetch_start_index = start;
     queue_fetch_requested   = true;
-    // Amber draws its own queue drawer over its player; every other theme gets
+    // Amber and Immersive draw their own queue drawer over the player; Aura gets
     // the Aura one. The windowed fetch above is requested either way.
     if (amberShowQueue()) return;
     auraShowQueue();
