@@ -5,17 +5,11 @@
  * column to the right, a six-hour rail along its bottom, and the paused track
  * in the corner so the panel still answers "what was playing".
  *
- * ── How this differs from Monolith, which it is a redraw of ────────────────
- *   - warm Amber palette instead of the cool Nocturne one (amber.h)
- *   - FLAT: photo_bg is false, so the photo fetch is gated off and the face
- *     paints its own ground. It is the first face to opt out; see the
- *     `noc_backdrop` flag added to ClockFaceDef for how that is honoured.
- *   - the date moves above the stack; city and condition move into the right
- *     column's header, where the canvas puts them
- *   - a seconds hairline under the minutes — the only per-second repaint here
- *   - rail cells stack vertically (hour over icon over temperature) rather than
- *     running as a row
- *   - a now-playing chip bottom left, which Monolith has no equivalent of
+ * It began as a redraw of the old Monolith face (removed with the Aura
+ * redesign), in the warm Amber palette (amber.h): a flat ground of its own that
+ * turns into a scrim over the photo (amberFaceBackdrop), a seconds hairline
+ * under the minutes — the only per-second repaint here — and rail cells that
+ * stack hour over icon over temperature.
  *
  * ── Adapting 800x480 ───────────────────────────────────────────────────────
  * The canvas sets both digit rows at 150px with an .86 line-height, so each
@@ -46,9 +40,8 @@ const char* wmoCondition(int code);            // ui_clock_screen.cpp
 // weather font, because the canvas draws exactly three and the point of this
 // face is to match it.
 //
-// That is a real reduction in detail: lv_font_weathericons_* distinguishes fog,
-// sleet, snow and thunder, and this collapses all of them onto rain. The other
-// faces are unaffected — they still call wmoGlyph() and keep the full set.
+// That is a real reduction in detail: fog, sleet, snow and thunder all collapse
+// onto rain. The Aura faces draw their own fuller set (auraWxGlyph).
 //
 // Non-static: the Amber PLAYER's shelf clock (#199) shows the same weather and
 // has to pick from the same three, because it draws them out of the same
@@ -133,9 +126,8 @@ void amberFaceBackdrop(lv_obj_t* root, bool over_photo) {
 void buildAmberFace(lv_obj_t* parent) {
     if (af_root) return;
 
-    // Not nocFaceRoot(): that paints the Nocturne gradient, and this face is
-    // specified flat. Same contract otherwise — full bleed, at the origin,
-    // created hidden for applyClockStyle() to reveal.
+    // Specified flat: full bleed, at the origin, created hidden for
+    // applyClockStyle() to reveal.
     af_root = lv_obj_create(parent);
     lv_obj_set_size(af_root, SX(800), SY(480));
     lv_obj_set_pos(af_root, 0, 0);

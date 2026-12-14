@@ -2,19 +2,11 @@
 #include "clock_screen.h"
 #include "config.h"
 #include "ui_common.h"   // wifiPrefs
+#include "aura_ui.h"     // the Aura faces
 #include <string.h>
 #include <stdio.h>
 
-// Face builders (registry entries point at these).
-void buildHorizonFace(lv_obj_t* parent);
-void horizonTick(const struct tm* now);
-void buildOrbitFace(lv_obj_t* parent);
-void orbitTick(const struct tm* now);
-void buildMonolithFace(lv_obj_t* parent);
-void monolithTick(const struct tm* now);
-lv_obj_t* horizonRoot(void);
-lv_obj_t* orbitRoot(void);
-lv_obj_t* monolithRoot(void);
+// The Amber face (ui_clock_amber.cpp), kept for the Amber player theme.
 void buildAmberFace(lv_obj_t* parent);
 void amberFaceTick(const struct tm* now);
 lv_obj_t* amberFaceRoot(void);
@@ -23,25 +15,24 @@ void amberFaceBackdrop(lv_obj_t* root, bool over_photo);
 // ---------------------------------------------------------------------------
 // The registry. Adding a face is one row.
 //
-// ORDER IS PERSISTED: clock_style is stored in NVS as an index, so existing
-// entries must keep their positions. Classic=0 and StandBy=1 match the
-// CLOCK_STYLE_* constants in config.h that shipped to the fleet — new faces
-// go on the END.
+// ORDER IS PERSISTED: clock_style is stored in NVS as an index, matching the
+// CLOCK_STYLE_* constants in config.h. Reordering or removing a row needs a
+// CLOCK_FACE_SCHEMA bump and a mapping in clockFaceMigrate().
+//
+// Every face takes the photo backdrop: the photo is an option on top of a face,
+// and each one turns its ground into a scrim when it is on.
 // ---------------------------------------------------------------------------
 const ClockFaceDef CLOCK_FACES[] = {
-    { "StandBy",  "Oversized overlapping digits, tinted from the album art",
-      true,  nullptr,             nullptr,        nullptr },
-    { "Orbit",    "Light clock with a live sun-path arc and temperature curve",
-      true,  buildOrbitFace,      orbitTick,      orbitRoot },
-    { "Monolith", "Hours stacked over minutes, with a details column",
-      true,  buildMonolithFace,   monolithTick,   monolithRoot },
-    { "Horizon",  "Centred clock over an ambient glow, with a 6-hour forecast",
-      true,  buildHorizonFace,    horizonTick,    horizonRoot },
-    // Paints its own warm ground rather than the Nocturne gradient, but still
-    // takes the photo backdrop when it is switched on.
-    { "Amber",   "Warm flat clock with weather, forecast and the paused track",
-      true,  buildAmberFace,     amberFaceTick, amberFaceRoot,
-      amberFaceBackdrop },
+    { "Aura",  "Big digits, forecast and the player",
+      true, buildAuraFace,  auraFaceTick,  auraFaceRoot,  auraFaceBackdrop },
+    { "Duo",   "The cover beside the clock",
+      true, buildDuoFace,   duoFaceTick,   duoFaceRoot,   duoFaceBackdrop },
+    { "Dial",  "Hands, with the track around the rim",
+      true, buildDialFace,  dialFaceTick,  dialFaceRoot,  dialFaceBackdrop },
+    { "Quiet", "Just the time",
+      true, buildQuietFace, quietFaceTick, quietFaceRoot, quietFaceBackdrop },
+    { "Amber", "Warm flat clock with weather, forecast and the paused track",
+      true, buildAmberFace, amberFaceTick, amberFaceRoot, amberFaceBackdrop },
 };
 
 const uint8_t CLOCK_FACE_COUNT = (uint8_t)(sizeof(CLOCK_FACES) / sizeof(CLOCK_FACES[0]));
@@ -53,28 +44,46 @@ const ClockFaceDef* clockFaceCurrent(void) {
 }
 
 // Bump when the meaning of a persisted index changes.
-#define CLOCK_FACE_SCHEMA 1
+//   v0 (<=1.10)  Classic 0, StandBy 1, Horizon 2
+//   v1           StandBy 0, Orbit 1, Monolith 2, Horizon 3, Amber 4
+//   v2 (Aura)    Aura 0, Duo 1, Dial 2, Quiet 3, Amber 4
+#define CLOCK_FACE_SCHEMA 2
 
-// v0 (<=1.10) numbering was Classic=0, StandBy=1. Classic has been removed, so
-// every saved index has to be rewritten or users land on the wrong face — a
-// device set to Classic would silently become Orbit. Runs once; the marker key
-// stops it re-running and clobbering a later deliberate choice.
+// v0 index -> v1 index, or -1 for "no such face" (the default).
+static int faceV0toV1(int v0) {
+    switch (v0) {
+        case 0:  return 0;   // Classic (removed in 1.11) -> StandBy
+        case 1:  return 0;   // StandBy
+        case 2:  return 3;   // pre-release Horizon
+        default: return -1;
+    }
+}
+
+// v1 index -> v2 index. StandBy, Orbit, Monolith and Horizon were removed with
+// the Aura redesign; all four land on Duo, the face that keeps the clock and the
+// player together. Amber keeps its slot.
+static int faceV1toV2(int v1) {
+    if (v1 == 4) return CLOCK_STYLE_AMBER;
+    return CLOCK_STYLE_DUO;
+}
+
+// Rewrites the saved index once per schema step, chained so a device that
+// skipped releases still lands on the right face. The marker key stops it
+// re-running and clobbering a later deliberate choice. A device with no saved
+// index has never chosen, so it simply gets CLOCK_DEFAULT_STYLE.
 void clockFaceMigrate(void) {
-    if (wifiPrefs.getInt(NVS_KEY_CLOCK_FACE_VER, 0) >= CLOCK_FACE_SCHEMA) return;
+    const int ver = wifiPrefs.getInt(NVS_KEY_CLOCK_FACE_VER, 0);
+    if (ver >= CLOCK_FACE_SCHEMA) return;
 
-    int old_idx = wifiPrefs.getInt(NVS_KEY_CLOCK_STYLE, -1);
+    const int old_idx = wifiPrefs.getInt(NVS_KEY_CLOCK_STYLE, -1);
     if (old_idx >= 0) {
-        int mapped;
-        switch (old_idx) {
-            case 0:  mapped = CLOCK_STYLE_STANDBY;  break;  // Classic (removed) -> StandBy
-            case 1:  mapped = CLOCK_STYLE_STANDBY;  break;  // StandBy keeps its face
-            case 2:  mapped = CLOCK_STYLE_HORIZON;  break;  // pre-release Horizon
-            default: mapped = CLOCK_DEFAULT_STYLE;  break;
-        }
-        clock_style = mapped;
-        wifiPrefs.putInt(NVS_KEY_CLOCK_STYLE, mapped);
-        Serial.printf("[CLOCK] Face index migrated: %d -> %d (%s)\n",
-                      old_idx, mapped, CLOCK_FACES[mapped].name);
+        int idx = old_idx;
+        if (ver < 1) idx = faceV0toV1(idx);
+        idx = (idx < 0) ? CLOCK_DEFAULT_STYLE : faceV1toV2(idx);
+        clock_style = idx;
+        wifiPrefs.putInt(NVS_KEY_CLOCK_STYLE, idx);
+        Serial.printf("[CLOCK] Face index migrated (schema %d): %d -> %d (%s)\n",
+                      ver, old_idx, idx, CLOCK_FACES[idx].name);
     }
     wifiPrefs.putInt(NVS_KEY_CLOCK_FACE_VER, CLOCK_FACE_SCHEMA);
 }

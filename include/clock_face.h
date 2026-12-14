@@ -6,18 +6,18 @@
  * dropdown, NVS clamping and the render path all iterate the registry, so
  * nothing else needs editing.
  *
- * Two families live here:
- *   - LEGACY faces (Classic, StandBy) are drawn by the widgets that
- *     createClockScreen() already builds, and switched by applyClockStyle().
- *     Their `build` is NULL and their index must stay stable — it is persisted
- *     in NVS on deployed devices.
- *   - NOCTURNE faces (Orbit, Monolith, Horizon) each own a builder that
- *     constructs its whole layout, so a face can be a genuinely different
- *     design rather than a recolour.
+ * Faces: Aura, Duo, Dial, Quiet (src/aura/aura_face*.cpp) and Amber
+ * (ui_clock_amber.cpp, for the Amber player theme).
  *
- * CONTRACT FOR BUILDERS: a builder owns everything it creates and must supply
- * its own `tick`. clock_tick_cb hands control to that tick and returns; it only
- * renders anything itself for the builder-less StandBy face.
+ * CONTRACT FOR A FACE (every row must supply all four functions):
+ *   - build: idempotent (return if already built); one full-bleed root on
+ *     `parent`, created HIDDEN; an LV_EVENT_DELETE handler that nulls every
+ *     cached pointer; ends by clearing CLICKABLE on everything except deliberate
+ *     controls, so a tap anywhere reaches scr_clock and leaves the clock.
+ *   - tick: once a second while the clock is up, only after NTP has synced.
+ *   - root: the root, so applyClockStyle() can show it and hide the others.
+ *   - backdrop: the ground, opaque or a scrim over the photo. Also called on
+ *     every clock entry, so a face may treat it as "a session starts".
  */
 #ifndef CLOCK_FACE_H
 #define CLOCK_FACE_H
@@ -26,10 +26,11 @@
 #include <time.h>
 #include "lvgl.h"
 
-// Builds the face into `parent` (scr_clock). NULL = legacy applyClockStyle path.
+// Builds the face into `parent` (scr_clock). Called on every face change and
+// at boot; must return at once when the face already exists.
 typedef void (*ClockFaceBuildFn)(lv_obj_t* parent);
 
-// Per-second update. NULL = the shared clock_tick_cb handles it.
+// Per-second update, from clock_tick_cb, on the LVGL thread.
 typedef void (*ClockFaceTickFn)(const struct tm* now);
 
 // Paints the face's ground. `over_photo` is true when the photo backdrop is
@@ -39,19 +40,18 @@ typedef void (*ClockFaceBackdropFn)(lv_obj_t* root, bool over_photo);
 
 // Returns the face's root container. applyClockStyle() shows/hides by walking
 // scr_clock's children, so it only needs to know which child belongs to the
-// active face. NULL for legacy faces.
+// active face.
 typedef lv_obj_t* (*ClockFaceRootFn)(void);
 
 typedef struct {
-    const char*      name;        // label in the settings dropdown
-    const char*      desc;        // one-line description under the dropdown
-    bool             photo_bg;    // true = wants the Bing daily-wallpaper backdrop.
-                                  // The Nocturne faces paint their own gradient and
-                                  // must suppress the photo fetch entirely.
+    const char*      name;        // label in the settings face list
+    const char*      desc;        // one-line description under the name
+    bool             photo_bg;    // true = takes the Bing daily-wallpaper backdrop;
+                                  // false suppresses the photo fetch entirely
     ClockFaceBuildFn build;
     ClockFaceTickFn  tick;
     ClockFaceRootFn  root;
-    ClockFaceBackdropFn backdrop;   // NULL = the shared Nocturne ground
+    ClockFaceBackdropFn backdrop;
 } ClockFaceDef;
 
 extern const ClockFaceDef CLOCK_FACES[];
@@ -71,7 +71,7 @@ void clockFaceClampStyle(void);
 // background image fetch in clockBgTask().
 bool clockFaceUsesPhotoBg(void);
 
-// Root of the active face, or NULL when a legacy face is selected.
+// Root of the active face (NULL only before it is built).
 lv_obj_t* clockFaceActiveRoot(void);
 
 // One-time rewrite of persisted face indices after the list changed.
