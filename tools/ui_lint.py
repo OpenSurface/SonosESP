@@ -317,6 +317,7 @@ LABEL_GEOMETRY_OWNERS = {
     'ui_main_screen.cpp',       # Classic
     'ui_theme_immersive.cpp',   # Immersive
     'ui_theme_amber.cpp',       # Amber
+    'aura_player.cpp',          # Aura
 }
 
 
