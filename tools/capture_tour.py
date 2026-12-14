@@ -2,7 +2,7 @@
 """Walk the UI, grab a PNG of every screen, and build the homepage GIF.
 
     python tools/capture_tour.py COM9
-    python tools/capture_tour.py COM9 --gif docs/public/sonosESP.gif
+    python tools/capture_tour.py COM9 --gif tour.gif
     python tools/capture_tour.py COM9 --only player,queue,rooms
     python tools/capture_tour.py COM9 --nav          # AURA_DEV_NAV builds only
 
@@ -161,7 +161,7 @@ def main():
     ap.add_argument("--shots", default="docs/public/shots",
                     help="where the PNGs go (default: docs/public/shots)")
     ap.add_argument("--gif", default=None,
-                    help="also build a GIF here, e.g. docs/public/sonosESP.gif")
+                    help="also build a GIF here, e.g. tour.gif")
     ap.add_argument("--only", default=None,
                     help="comma-separated screen names to capture, e.g. player,queue")
     ap.add_argument("--nav", action="store_true",

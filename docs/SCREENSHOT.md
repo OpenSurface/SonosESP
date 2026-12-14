@@ -27,21 +27,18 @@ just run it again.
 
 ## A whole tour at once
 
-`tools/capture_tour.py` walks every screen, saves a PNG each, and assembles the
-homepage GIF:
+`tools/capture_tour.py` walks the Aura screens (player, lyrics, queue, rooms,
+library, the six Settings sections and the clock), saves a PNG of each, and can
+assemble a GIF:
 
 ```
-python tools/capture_tour.py COM9 --gif docs/public/sonosESP.gif
+python tools/capture_tour.py COM9 --gif tour.gif
 ```
 
-It prompts before each shot so you can navigate there: Enter to capture, `s` to
-skip, `r` to retake the last one. `--only player,queue,rooms` captures a subset.
-
-It prompts rather than driving the UI, because release firmware has no
-remote-navigation command. Its list of stops still names the screens from
-before 2.5.0 (General, Groups, Sources, Display, WiFi, Update), so with the
-Aura design skip those and navigate by hand, or use a development build as
-below.
+On release firmware it prompts before each shot so you can navigate there:
+Enter to capture, `s` to skip, `r` to retake the last one. `--only
+player,queue,rooms` captures a subset. On a development build (below), `--nav`
+makes it drive the panel itself with the `nav` commands, with no prompts.
 
 ## Driving the panel from serial (development builds)
 

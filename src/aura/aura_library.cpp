@@ -67,8 +67,9 @@
 // music library "Attributes"). Anything NOT here still gets a tile, with the
 // device's title, so a container Sonos adds later appears without a firmware
 // change. The FV:2 / R:0 remaps come from the legacy SOURCE_META table
-// (ui_settings_screens.cpp, deleted in 2.5.0): FV: holds a single FV:2 child, and R: is empty at its own root
-// while R:0 holds both stations and shows (podcasts).
+// (ui_settings_screens.cpp, deleted in 2.5.0): FV: holds a single FV:2 child,
+// and R: is empty at its own root while R:0 holds both stations and shows
+// (podcasts).
 //
 // Q: is left out on purpose. Its rows took the playURI branch, which plays one
 // track and drops out of queue mode; Aura's Queue drawer plays the queue

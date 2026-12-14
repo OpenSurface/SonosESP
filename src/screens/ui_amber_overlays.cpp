@@ -3,8 +3,8 @@
  *
  * The canvas draws these OVER the player, not as separate screens: a scrim dims
  * the player, a 400px drawer slides against the right edge for the queue, and a
- * 520px card centres for rooms. The firmware had them as full screens
- * (scr_queue, scr_devices), which is why the transport vanished behind them.
+ * 520px card centres for rooms. The firmware had them as full screens (the
+ * old Queue and Speakers screens), which is why the transport vanished behind them.
  *
  * ── How they hook in without disturbing the other themes ───────────────────
  * ev_queue() and ev_devices() are shared by every theme. Each asks
@@ -457,7 +457,7 @@ static void ovFillRooms(void) {
         lv_obj_align(bat, LV_ALIGN_RIGHT_MID, SX(-(OV_SLIDER_W + 14)), 0);
 
         // ── Inline volume ───────────────────────────────────────────────────
-        // Selected speaker only (as in the legacy ui_devices_screen.cpp). Every
+        // Selected speaker only (as in the legacy ui_devices_screen.cpp, deleted in 2.5.0). Every
         // other device's `volume` is the placeholder written at discovery, and a
         // slider jumps to wherever it is pressed, so an unselected row's control
         // would send a level nobody chose.

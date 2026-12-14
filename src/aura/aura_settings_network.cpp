@@ -1,9 +1,8 @@
 /**
  * Aura settings - Network: the Wi-Fi connection, its address and signal, and
  * the speaker search. Sub-page: Wi-Fi networks, then the password entry.
- * Design: screens/SettingsNet.py. Semantics: legacy ev_wifi_scan,
- * ev_wifi_connect and ev_discover (ui_handlers.cpp), reproduced here because
- * those write into the legacy screens' widgets.
+ * Design: screens/SettingsNet.py. Semantics: the legacy ev_wifi_scan,
+ * ev_wifi_connect and ev_discover handlers (ui_handlers.cpp, removed in 2.5.0).
  *
  * The scan and the connect block the LVGL thread exactly as the legacy ones
  * did, repainting with lv_refr_now() (a nested lv_timer_handler() would be a
