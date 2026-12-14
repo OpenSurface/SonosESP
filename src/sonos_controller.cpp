@@ -2745,18 +2745,3 @@ bool SonosController::isInMultiSpeakerGroup(SonosDevice* dev) {
     return dev->groupMemberCount > 1;                   // we lead others => grouped
 }
 
-int SonosController::getGroupMemberCount(int coordinatorIndex) {
-    if (coordinatorIndex < 0 || coordinatorIndex >= deviceCount) return 0;
-
-    SonosDevice* coordinator = &devices[coordinatorIndex];
-    if (!coordinator->isGroupCoordinator) return 0;
-
-    int count = 1;  // Count coordinator itself
-    for (int i = 0; i < deviceCount; i++) {
-        if (i != coordinatorIndex &&
-            uuidEquals(devices[i].groupCoordinatorUUID, coordinator->rinconID)) {
-            count++;
-        }
-    }
-    return count;
-}

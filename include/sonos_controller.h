@@ -301,7 +301,6 @@ public:
     int joinGroupCascade(int deviceIndex, int coordinatorIndex);
     bool leaveGroup(int deviceIndex);                        // Remove device from its group (make standalone)
     void updateGroupInfo();                                  // Refresh group membership info for all devices
-    int getGroupMemberCount(int coordinatorIndex);           // Get number of members in a group
 
     // Refresh group membership for EVERY device from a single GetZoneGroupState call.
     // updateGroupInfo() costs one GetMediaInfo per device (N SOAPs, 50ms apart); this

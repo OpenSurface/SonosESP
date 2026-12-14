@@ -190,10 +190,6 @@
 // exists to prevent, 45 seconds in.
 #define CLOCK_PHOTO_FLAG_MAX_HOLD_MS 60000
 
-// How long the Settings > General > Restart button stays armed after the first
-// tap (issue #159). Matches the queue Clear button's OV_CLEAR_ARM_MS.
-#define RESTART_ARM_MS          4000
-
 // The coredump summary and reboot history print this long after boot, from
 // mainAppTask, not in setup() (issue #164). Attaching a console resets the chip
 // over USB, and boot output written while the CDC link was still settling has
