@@ -711,8 +711,23 @@ static void roomsOpen(lv_obj_t* list, lv_obj_t* sub, int w, bool drawer) {
     roomsFill();
     if (sonos.getCurrentDevice() && !sonos.isDiscovering()) {
         roomsStatus("Checking groups...");
+        // The read is one blocking request on this thread, so the search pill
+        // shows it in two steps: sent, then answered. roomsFill() rebuilds the
+        // pill (and its label) afterwards. The steps are drawn here rather than
+        // through ui_busy_progress, because refreshGroupTopology() also runs on
+        // the polling task, which must never reach an LVGL hook.
+        lv_obj_t* scan = rm_scan_lbl ? lv_obj_get_parent(rm_scan_lbl) : nullptr;
+        if (scan) {
+            setText(rm_scan_lbl, "Checking groups...");
+            lv_obj_update_layout(scan);
+            auraPillProgress(scan, 40);
+        }
         lv_refr_now(NULL);
         sonos.refreshGroupTopology(true);
+        if (scan && rm_host.list == list && lv_obj_is_valid(scan)) {
+            auraPillProgress(scan, 100);
+            lv_refr_now(NULL);
+        }
         if (rm_host.list == list) roomsFill();
     }
 }
