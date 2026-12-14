@@ -65,7 +65,7 @@ A few details, for completeness:
 
 ### Turning it off
 
-**Settings → General → Anonymous stats → "Count this panel"**
+**Settings → System → "Count this panel"**
 
 It is on by default and the switch is remembered across reboots and updates.
 When it is off the panel makes no request at all — nothing is queued, retried or
@@ -86,11 +86,17 @@ is not shared with anyone else, sold, or used for advertising.
 ## The weather widget and your location
 
 This is the one other thing worth spelling out, because it is on by default
-when you enable the weather widget and it is not part of the panel count.
+and it is not part of the panel count.
 
-The widget needs coordinates. Its **Location method** setting defaults to
-**Auto-detect from IP**, and in that mode the panel asks a third-party service
-to guess where it is from its public IP address:
+The weather is on by default. Since 2.5.0 it is not only on the clock
+screensaver: the default Aura player shows the time and the weather in the
+line under the album cover (**Settings → Appearance → Clock on the player**,
+also on by default), so a fresh panel fetches the weather while the player is
+up, even if the screensaver is never turned on.
+
+The weather needs coordinates. **Settings → Clock → Location** defaults to
+**Where I am**, and in that mode the panel asks a third-party service to guess
+where it is from its public IP address:
 
 ```
 GET http://ip-api.com/json?fields=lat,lon,city
@@ -104,15 +110,16 @@ Three things to know about it:
   simply where it came from.
 - **It is a city-level guess, not your address.** IP geolocation typically
   resolves to a town or an ISP's regional hub. It is often wrong by miles.
-- **It runs once per screensaver session**, and the result is cached for that
-  session. The coordinates are then sent to Open-Meteo (over HTTPS) to get the
-  forecast, and are never sent to us.
+- **It runs at the first weather fetch after the panel starts**, and again
+  after each time the clock screensaver closes. The result is cached until
+  then. The coordinates are then sent to Open-Meteo (over HTTPS) to get the
+  forecast, about every 15 minutes, and are never sent to us.
 
-**To avoid it entirely:** go to **Settings → Clock**, and in the Weather card set
-**Location method** to **Predefined city** (then pick your city) or
-**Custom coordinates** (then enter your own). Any choice other than
-Auto-detect from IP skips the lookup completely. Turning the weather widget off
-also skips it.
+**To avoid it entirely:** go to **Settings → Clock → Location**, and set
+**Find the weather for** to **A city** (then pick your city) or
+**Coordinates** (then enter your own). Any choice other than Where I am skips
+the lookup completely. Turning **Weather** off in **Settings → Clock** also
+skips it, and so does any weather fetch at all.
 
 ## Everything else the panel talks to
 
@@ -123,8 +130,8 @@ optional ones only happen while you have that feature switched on:
 |---|---|---|
 | Your Sonos speakers | The entire point of the device | Continuously, on your LAN |
 | LRCLIB | Synced lyrics | When a track changes, if lyrics are enabled |
-| Open-Meteo | Weather on the clock screensaver | Periodically, if the widget is on |
-| ip-api.com | Approximate location for that weather lookup, from your IP — **plain HTTP** | Once per screensaver session, only on Auto-detect from IP |
+| Open-Meteo | Weather on the clock screensaver, and on the player's clock (under the cover on Aura, on the shelf on Amber) | About every 15 minutes while one of them is showing, if Weather is on |
+| ip-api.com | Approximate location for that weather lookup, from your IP — **plain HTTP** | At the first weather fetch after start-up and after each screensaver session, only on Where I am |
 | Bing | Daily wallpaper photos for the clock screensaver background | On entry and every few minutes, if photo backgrounds are on |
 | Album art hosts | Cover images, at whatever URL Sonos supplies | Per track |
 | GitHub | Checking for and downloading firmware updates | On an update check, and once a day in the background |

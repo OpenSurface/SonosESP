@@ -27,13 +27,9 @@
 #include <string.h>
 #include <time.h>
 
-// ════════════════════════════════════════════════════════════════════════════
-// LEGACY GLOBAL ADOPTED BY AURA SETTINGS: ota_skip_load_reset
-// The toast sets it before loading scr_ota; the SCREEN_LOADED reset below
-// consumes it. Weak while ui_ota_screen.cpp still defines it, so both link; the
-// integrator deletes that definition (and may drop `weak` here) with the file.
-// ════════════════════════════════════════════════════════════════════════════
-__attribute__((weak)) bool ota_skip_load_reset = false;
+// One-shot: auraOpenUpdate() sets it so the next scr_ota load keeps a fresh
+// check result; otaResetIfStale() below consumes it.
+bool ota_skip_load_reset = false;
 
 #define SYS_SYNC_MS      500     // mirror refresh while System is on screen
 #define SYS_WEEK_S       (7UL * 24UL * 3600UL)
@@ -551,12 +547,20 @@ static void buildAbout(void) {
              (unsigned)(ESP.getPsramSize() >> 20));
     asInfo(card, "Memory", mem);
     s_ab_running = asInfo(card, "Running for", "");
+
+    // The GPL's "Appropriate Legal Notices" (section 0), and the place the
+    // attribution in NOTICE (section 7(b)) asks a fork to keep.
+    lv_obj_t* lic = asCard(list);
+    asInfo(lic, "Made by", "SonosESP by OpenSurface");
+    asInfo(lic, "License", "GPL-3.0, no warranty");
+    asInfo(lic, "Source", "github.com/OpenSurface/SonosESP");
     lv_obj_add_event_cb(s_ab_scr, fillAbout, LV_EVENT_SCREEN_LOAD_START, nullptr);
 }
 
 // ── scr_ota load / unload ───────────────────────────────────────────────────
-// The legacy reset, verbatim in effect (ui_ota_screen.cpp): a stale result is
-// never shown as current, except once after the toast (ota_skip_load_reset).
+// The legacy reset, verbatim in effect (ui_ota_screen.cpp, deleted in 2.5.0):
+// a stale result is never shown as current, except once after the toast
+// (ota_skip_load_reset).
 static void otaResetIfStale(void) {
     if (ota_in_progress) return;
     if (ota_skip_load_reset) { ota_skip_load_reset = false; return; }
@@ -669,7 +673,6 @@ void asBuildSystem(void) {
     buildSoftwareCard(list);
     buildPanelCard(list);
     buildOverlay(s_scr);
-    dd_ota_channel = nullptr;   // no dropdown: the channel is a segmented pick
 
     lv_obj_add_event_cb(s_scr, otaLoaded, LV_EVENT_SCREEN_LOADED, nullptr);
     lv_obj_add_event_cb(s_scr, otaUnloaded, LV_EVENT_SCREEN_UNLOADED, nullptr);
@@ -697,5 +700,10 @@ void auraSysDevCheck(void) {
     if (lv_screen_active() != s_scr) asLoad(s_scr);
     lv_refr_now(NULL);
     sysCheck(nullptr);
+}
+
+// `nav about` (aura_devnav.cpp): System > About, for a capture.
+void auraSysDevAbout(void) {
+    asLoad(s_ab_scr);
 }
 #endif

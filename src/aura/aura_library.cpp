@@ -10,7 +10,8 @@
  *     through the same id table (FV: -> FV:2, R: -> R:0). Line-In is synthetic
  *     and shown only when the speaker has the input.
  *   - The tap decision tree (play a Sonos playlist / a favourite container /
- *     a URI, or descend) is the one in ui_settings_screens.cpp, line for line:
+ *     a URI, or descend) is the legacy one, line for line (ui_settings_screens.cpp,
+ *     deleted in 2.5.0; see git history):
  *     every branch encodes a speaker quirk (#125, the %3A favourites, the
  *     playContainer/playURI escaping asymmetry).
  *   - Browse and play stay synchronous on the LVGL thread, as they always have:
@@ -65,9 +66,10 @@
 // the tiles are laid out. The device's own titles are unusable (it calls the
 // music library "Attributes"). Anything NOT here still gets a tile, with the
 // device's title, so a container Sonos adds later appears without a firmware
-// change. The FV:2 / R:0 remaps and their reasons are in ui_settings_screens.cpp
-// (SOURCE_META): FV: holds a single FV:2 child, and R: is empty at its own root
-// while R:0 holds both stations and shows (podcasts).
+// change. The FV:2 / R:0 remaps come from the legacy SOURCE_META table
+// (ui_settings_screens.cpp, deleted in 2.5.0): FV: holds a single FV:2 child,
+// and R: is empty at its own root while R:0 holds both stations and shows
+// (podcasts).
 //
 // Q: is left out on purpose. Its rows took the playURI branch, which plays one
 // track and drops out of queue mode; Aura's Queue drawer plays the queue
@@ -416,8 +418,8 @@ static void descend(const String& id, const String& title) {
     listOpen(id, title);
 }
 
-// The tap. A faithful copy of the legacy browse handler
-// (ui_settings_screens.cpp browsePopulate): every branch is a speaker quirk.
+// The tap. A faithful copy of the legacy browse handler (browsePopulate in
+// ui_settings_screens.cpp, deleted in 2.5.0): every branch is a speaker quirk.
 static void rowClick(lv_event_t* e) {
     lv_obj_t* row = (lv_obj_t*)lv_event_get_current_target(e);
     LibItem* data = (LibItem*)lv_obj_get_user_data(row);
@@ -1012,9 +1014,8 @@ static void barBuild(void) {
 // Screen lifecycle
 // ============================================================================
 
-// Every arrival starts at the home grid: from auraOpenLibrary(), and from any
-// legacy caller that still loads scr_sources. The screen is already active
-// here, so the whole of it is invalidated before the first paint - otherwise
+// Every arrival starts at the home grid (auraOpenLibrary). The screen is
+// already active here, so the whole of it is invalidated before the first paint - otherwise
 // lv_refr_now() would redraw only what changed, over the player's pixels.
 static void libLoaded(lv_event_t* e) {
     (void)e;
@@ -1045,7 +1046,6 @@ static void libDeleted(lv_event_t* e) {
         lv_timer_delete(bar_timer);
         bar_timer = nullptr;
     }
-    if (scr_sources == lib_scr) scr_sources = nullptr;
     lib_scr = hdr_crumb = hdr_title = hdr_right = nullptr;
     lib_body = lib_more = lib_more_lbl = lib_more_count = nullptr;
     bar_cover = bar_note = bar_art = bar_title = bar_artist = nullptr;
@@ -1081,12 +1081,6 @@ void createAuraLibrary(void) {
     lv_obj_add_event_cb(lib_scr, libLoaded,   LV_EVENT_SCREEN_LOADED,   NULL);
     lv_obj_add_event_cb(lib_scr, libUnloaded, LV_EVENT_SCREEN_UNLOADED, NULL);
     lv_obj_add_event_cb(lib_scr, libDeleted,  LV_EVENT_DELETE,          NULL);
-
-    // The Classic player's Sources button and the legacy settings rail still
-    // load scr_sources; they land here. scr_browse is NOT assigned: only the
-    // legacy Browse code loads it, and createBrowseScreen() deletes whatever
-    // scr_browse points at.
-    scr_sources = lib_scr;
 }
 
 void auraOpenLibrary(void) {

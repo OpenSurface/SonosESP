@@ -74,17 +74,18 @@ for how to bring the question back.
 - **Same layout, bigger.** Every screen is laid out once and scaled to fit,
   so the 7-inch looks like the 4-inch with more room. Text is set a size
   larger to match.
-- **The dimmest setting is 5%.** **Dimmed brightness** goes down to 5% on the
-  7-inch, against 1% on the 4-inch. The 7-inch display driver raises any
-  level above 0 to 5%, so lower numbers would change nothing.
+- **The dimmest setting is 5%.** **Dim to** (in **Settings → Screen**) goes
+  down to 5% on the 7-inch, against 1% on the 4-inch. The 7-inch display
+  driver raises any level above 0 to 5%, so lower numbers would change
+  nothing.
 - **The screen check above** only happens on the 7-inch. Its restarts show up
   in **Recent restarts** as **Screen setup**.
 - **Its own builds.** The 7-inch and 4-inch builds aren't interchangeable.
-  The top of the Settings list shows which you're running, for example
-  `v2.4.1 · 7"`.
+  **Settings → System → About** shows which you're running: the row reads
+  **ESP32-P4 · 7 inch**, and **Panel** says **7 inch · 1024 x 600**.
 - **No Ethernet.** The port is there, but the panel connects over Wi-Fi only.
 
-Everything else, from themes and clock faces to sources, the sleep timer,
+Everything else, from themes and clock faces to the Library, the sleep timer,
 battery levels and updates, works the same on both sizes.
 
 ## If something's wrong

@@ -17,12 +17,12 @@ the MusicBrainz cover-art project, by release-group:
 
 ## Rights
 
-**These images are NOT covered by this repository's MIT licence.** Album cover
+**These images are NOT covered by this repository's licence (GPL-3.0).** Album cover
 art remains the property of its respective copyright holders — the artists and
 their labels — and is reproduced here only to illustrate what the controller
 looks like in use, in the same way a screenshot of the running device would.
 
-The MIT licence in the repository root applies to the source code. If you fork
+The licence in the repository root applies to the source code. If you fork
 this project and publish it, that distinction is yours to honour; if you are a
 rights holder and would rather a sleeve were not shown here, open an issue and
 it will be removed.

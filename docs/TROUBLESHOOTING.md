@@ -99,10 +99,10 @@ damaged.
   - **Backlight never comes on at all after a first install:** your board
     probably needs the other build. See
     [The backlight never comes on](#black-screen-from-the-very-first-install-esp32-p4-rev-3-x).
-- **Is it night-time?** If **Night hours** is on and **Night brightness** is
+- **Is it night-time?** If **Night mode** is on and **Night brightness** is
   0, the screen switches off at night. Touch it and it wakes.
 - **Has it just dimmed?** After a while without a touch the screen dims to
-  your **Dimmed brightness**. Touch it to wake. See
+  your **Dim to** level. Touch it to wake. See
   [Dim or dark screen](#the-screen-is-dim-or-goes-dark).
 - **Did it go black right after an update?** See
   [Blank screen after an update](#blank-screen-after-an-update).
@@ -215,8 +215,8 @@ setting, when the panel restarted, and while an update was being written.
 
 **Quick checks**
 
-- Check your version in **Settings → Update** (the INSTALLED card). If it's
-  older than 2.4.1, update.
+- Check your version at the top of **Settings → System** (for example
+  **SonosESP 2.5.0**). If it's older than 2.4.1, update.
 - The update **to** 2.4.1 is installed by 2.4.0, so you may see blue one last
   time during that install. From then on the fix applies.
 
@@ -253,18 +253,18 @@ proven for so far.
 
 **Quick checks**
 
-All of these live in **Settings → Display**:
+All of these live in **Settings → Screen**:
 
-- **Auto-dim after**: after this many seconds without a touch (30 by default),
-  the screen dims. Set it to 0 to turn auto-dim off.
-- **Dimmed brightness**: how bright it is once dimmed (20% by default). The
-  lowest you can set is 1% on the 4-inch and 5% on the 7-inch.
-- **Night**: if **Night hours** is on, the screen rests at **Night
-  brightness** between the times you set, and 0 means fully off. A touch at
-  night brightens it to **Touch at night wakes to**.
-- **Screen brightness**: the normal level when you're using it.
+- **Auto-dim after**: Off, 15 s, 30 s, 1 min, 2 min or 5 min without a touch
+  (30 s by default), then the screen dims. Choose **Off** to turn auto-dim off.
+- **Dim to**: how bright it is once dimmed (20% by default). The lowest you
+  can set is 1% on the 4-inch and 5% on the 7-inch.
+- **Night mode**: if it's on, the screen rests at **Night brightness** between
+  the **Hours** you set, and 0 means fully off. A touch at night brightens it
+  to **A touch at night wakes to**.
+- **Brightness**: the normal level when you're using it.
 
-Night hours here are only about the screen. They have nothing to do with the
+Night mode here is only about the screen. It has nothing to do with the
 Night Sound setting on a Sonos soundbar.
 
 ---
@@ -272,17 +272,19 @@ Night Sound setting on a Sonos soundbar.
 ## The clock never appears
 
 The clock screensaver is **off until you turn it on**. Go to
-**Settings → Clock** and set **Activate clock** to **On inactivity**, **When
-paused** or **When stopped**. It then appears after the **Inactivity timeout**
+**Settings → Clock** and set **Show the clock** to **On inactivity**, **When
+paused** or **When stopped**. It then appears after the time set by **After**
 (5 minutes by default) without a touch. With **When paused** it only appears
 while nothing is playing, and with **When stopped** only when nothing is
-loaded at all. More in [Themes and clock faces](./guide/themes.md).
+loaded at all. Or make the clock the home screen with
+**Settings → Appearance → Home screen → Clock with player**. More in
+[Themes and clock faces](./guide/themes.md).
 
 ## The time is wrong
 
 The clock starts on UTC. Pick your time zone in
-**Settings → Clock → Time Zone**. Turn on **12-hour format** in the same
-screen if you prefer it. The panel sets its clock from the internet, so it
+**Settings → Clock → Time zone**. Turn off **24-hour time** in the same
+section if you prefer a 12-hour clock. The panel sets its clock from the internet, so it
 needs to be online first.
 
 ---
@@ -292,18 +294,20 @@ needs to be online first.
 ## Wi-Fi won't connect
 
 **First: nothing asks you for Wi-Fi.** On a fresh install, the start-up screen
-shows **Wi-Fi: Not configured** and then goes to the player. That's expected.
-To connect, tap the **gear**, choose **WiFi** in the left-hand list, tap
-**Scan**, pick your network, type the password and tap **Connect**.
+shows **Wi-Fi: Not configured** and then **No speakers found**. That's
+expected. To connect, tap **Wi-Fi settings** (or the **gear**, then
+**Network**), tap **Change**, then **Scan**, pick your network, type the
+password and tap **Connect**.
 
 **What the messages mean**
 
 | Message | What to do |
 |---|---|
-| `Failed: Authentication failed - check password` | Wrong password. Type it again carefully; it's case-sensitive |
-| `Failed: Network not found` | The network wasn't seen. Check it's in range and is a 2.4 GHz network |
-| `Failed: Connection timeout - check password and try again` | The router didn't finish connecting. Often a wrong password too |
-| `Failed: Connection lost` | It connected, then dropped. Move closer to the router and try again |
+| `Authentication failed. Check the password and try again.` | Wrong password. Type it again carefully; it's case-sensitive |
+| `Network not found. Move closer or scan again.` | The network wasn't seen. Check it's in range and is a 2.4 GHz network |
+| `Timed out. Check the password and try again.` | The router didn't finish connecting. Often a wrong password too |
+| `Connection lost. Try again.` | It connected, then dropped. Move closer to the router and try again |
+| `Could not connect. Try again.` | Something else went wrong. Try again, and restart the router if it keeps happening |
 
 **Quick checks**
 
@@ -317,7 +321,7 @@ To connect, tap the **gear**, choose **WiFi** in the left-hand list, tap
   keyboard entered exactly what you meant.
 
 Once connected, your Wi-Fi details are saved and survive restarts and updates.
-The WiFi screen shows the live signal strength in dBm; the closer to zero,
+**Settings → Network** shows the live **Signal** in dBm; the closer to zero,
 the stronger the signal.
 
 **Mesh networks**
@@ -343,11 +347,12 @@ all. For a real connection problem, a serial log is far more useful.
 
 **Quick checks**
 
-1. **Scan for them.** The panel doesn't search by itself on a fresh install.
-   Go to **Settings → Speakers**, tap **Scan**, wait a few seconds, then
-   **tap a room** to choose it.
-2. **Check the panel is on Wi-Fi.** The start-up screen's Wi-Fi line, or the
-   WiFi screen in Settings, shows it.
+1. **Search for them.** The panel doesn't search by itself on a fresh install.
+   Tap **Search again**, on the **No speakers found** screen or in
+   **Settings → Network**. Wait about 20 seconds while the button fills, then
+   **tap a room** in Rooms to choose it.
+2. **Check the panel is on Wi-Fi.** The start-up screen's Wi-Fi line, or
+   **Settings → Network**, shows it.
 3. **Same network.** The panel and your speakers must be on the same network.
    Guest networks, VLANs (a router feature that splits one network into
    separate segments) and some mesh setups block the traffic used to find
@@ -359,7 +364,8 @@ all. For a real connection problem, a serial log is far more useful.
 
 The panel remembers the speaker you chose, and its address, and reconnects to
 it at start-up. If that speaker was off, or your router gave it a new address,
-the panel can't reach it. Just scan again and tap the room. Reserving a fixed
+the panel can't reach it. Tap the room name on the player to open Rooms, tap
+**Find my other speakers** (or **Search again**), and tap the room. Reserving a fixed
 address for the speaker in your router's settings stops this happening.
 
 **A speaker is missing from the list**
@@ -376,9 +382,10 @@ be controlled on its own. Choose the room they belong to.
 - The panel finds speakers with SSDP, the discovery method Sonos uses: a
   multicast message (one sent to every device at once) on UDP port 1900. It
   then controls them over HTTP on port 1400. A network that blocks
-  multicast or broadcast traffic can stop the scan finding anything.
-- If **Scan** says `No Sonos devices found on network`, a
-  [serial log](#how-to-get-a-serial-log) taken while scanning shows what the
+  multicast or broadcast traffic can stop the search finding anything.
+- If the search says `No speakers found on this network` (in Settings) or
+  `No speakers found` (in Rooms), a
+  [serial log](#how-to-get-a-serial-log) taken while searching shows what the
   panel heard. Look for `[SONOS]` lines.
 
 ---
@@ -391,7 +398,7 @@ be controlled on its own. Choose the room they belong to.
 - A placeholder music note means "no artwork available", not a fault.
 - Very large images are skipped on purpose, to protect memory.
 - Occasional misses after a long time running are usually memory pressure. A
-  restart (**Settings → General → Device → Restart**) brings it back.
+  restart (**Settings → System → Restart**) brings it back.
 
 ---
 
@@ -401,9 +408,9 @@ be controlled on its own. Choose the room they belong to.
 
 **Quick checks**
 
-- Make sure **Show synced lyrics** is on, in
-  **Settings → General → Lyrics & clock**. It takes turns with **Show a clock
-  on the player**: turning the clock on turns lyrics off.
+- Make sure **Synced lyrics** is on, in **Settings → Appearance**, or with
+  the lyrics button on the player. On the Amber theme it takes turns with
+  **Clock on the player**: turning the clock on turns lyrics off.
 - Lyrics come from [LRCLIB](https://lrclib.net/) and **only time-synced
   lyrics are shown**. Many songs don't have them, and that's the usual reason.
 
@@ -427,7 +434,7 @@ The progress bar stops, or the update needs several tries.
   stopped, within 10 minutes in total.
 - **Move the panel closer to the router**, or the router closer to the panel.
   The download is long, and a weak signal is the usual culprit.
-- **Try again** from **Settings → Update**. If it gave up, the panel restarts
+- **Try again** from **Settings → System**. If it gave up, the panel restarts
   on the version you already had, so nothing is lost.
 
 **What the messages mean**
@@ -442,7 +449,7 @@ The progress bar stops, or the update needs several tries.
 | `Download corrupted - try again` | The file didn't match the fingerprint GitHub publishes, so it wasn't installed |
 | `Update failed: Could Not Activate The Firmware` | The image was refused, usually because it's for the other chip revision. Nothing was installed |
 | `Finishing last update - try in a minute` | The last update is still in its first-minute trial. Wait a moment and try again |
-| `No firmware URL - check for updates first` | Tap **Check for Updates** before **Install Update** |
+| `No firmware URL - check for updates first` | Tap **Check now** before **Install update** |
 | `v… available, no build for this screen` | That release has no file for your panel. Wait for the next one |
 | `Network busy, try again` | The panel was busy with other network traffic. Try again |
 | `Flash write failed: …` | The panel couldn't write to its memory. Use the web installer |
@@ -480,9 +487,9 @@ by themselves.
 
 ## The panel restarted on its own
 
-The panel keeps a record of its restarts. **Settings → General → Device →
+The panel keeps a record of its restarts. **Settings → System →
 Recent restarts** lists the last eight, newest first, with when each happened
-and how long the panel had been running. **The gold ones are worth
+and how long the panel had been running. **The amber ones are worth
 reporting:**
 
 | Shown as | What happened |
@@ -501,7 +508,7 @@ monitor looks like.
 
 **What to do**
 
-- One gold entry now and then is worth noting but not worrying about.
+- One amber entry now and then is worth noting but not worrying about.
 - If they keep appearing, make sure you're on the latest version. 2.4.1, for
   example, stopped one Wi-Fi driver fault from restarting the panel.
 - Still happening? [Open an issue](https://github.com/OpenSurface/SonosESP/issues)
@@ -529,9 +536,9 @@ To wipe everything (Wi-Fi, speaker choice, theme, clock and display settings):
 2. Pick your panel, then your chip revision (4-inch) or board version
    (7-inch).
 3. When it asks, choose to **erase the device**.
-4. After installing, set up Wi-Fi again (**Settings → WiFi → Scan**), then choose
-   your speaker (**Settings → Speakers → Scan**). On a 7-inch, the screen check
-   runs again first.
+4. After installing, set up Wi-Fi again (**Wi-Fi settings → Change → Scan**),
+   then tap **Search again** and pick your room in Rooms. On a 7-inch, the
+   screen check runs again first.
 
 There's no reset button in the panel's own settings, so this is also the way
 to clear a panel before you give it away.
@@ -566,9 +573,8 @@ Useful tags to look for: `[OTA]`, `[WIFI]`, `[SONOS]`, `[ART]`, `[CLOCK]`,
 - what you were doing and what happened;
 - your screen size (4-inch or 7-inch), and on a 7-inch the board sticker
   (V1/V2 or V3) if you know it;
-- your firmware version, shown at the top of the Settings list and in
-  **Settings → Update**;
+- your firmware version, shown at the top of **Settings → System**;
 - a serial log if you can get one;
-- if it restarted by itself, a photo of **Settings → General → Device →
+- if it restarted by itself, a photo of **Settings → System →
   Recent restarts**;
 - a photo of the screen, if the problem is visual.

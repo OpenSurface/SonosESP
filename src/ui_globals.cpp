@@ -18,9 +18,7 @@ lv_color_t COL_CARD = lv_color_hex(0x2A2A2A);
 lv_color_t COL_CARD2 = lv_color_hex(0x252525);
 lv_color_t COL_MENU = lv_color_hex(0x222222);
 lv_color_t COL_BTN = lv_color_hex(0x3A3A3A);
-lv_color_t COL_BTN_PRESSED = lv_color_hex(0x4A4A4A);
 lv_color_t COL_SELECTED = lv_color_hex(0x333333);
-lv_color_t COL_BORDER = lv_color_hex(0x555555);
 lv_color_t COL_TEXT = lv_color_hex(0xFFFFFF);
 lv_color_t COL_TEXT2 = lv_color_hex(0x888888);
 lv_color_t COL_TEXT3 = lv_color_hex(0xAAAAAA);
@@ -77,16 +75,7 @@ volatile bool screen_dimmed = false;
 // Screen Objects
 // ============================================================================
 lv_obj_t *scr_main = nullptr;
-lv_obj_t *scr_devices = nullptr;
-lv_obj_t *scr_queue = nullptr;
-lv_obj_t *scr_settings = nullptr;
-lv_obj_t *scr_wifi = nullptr;
-lv_obj_t *scr_sources = nullptr;
-lv_obj_t *scr_browse = nullptr;
-lv_obj_t *scr_display = nullptr;
 lv_obj_t *scr_ota = nullptr;
-lv_obj_t *scr_groups = nullptr;
-lv_obj_t *scr_general = nullptr;
 
 // ============================================================================
 // Main Screen UI Elements
@@ -117,33 +106,9 @@ lv_obj_t *lbl_next_header = nullptr;
 lv_obj_t *lbl_device_name = nullptr;
 
 // ============================================================================
-// Lists and Status Labels
-// ============================================================================
-lv_obj_t *list_devices = nullptr;
-lv_obj_t *list_queue = nullptr;
-lv_obj_t *lbl_status = nullptr;
-lv_obj_t *lbl_queue_status = nullptr;
-lv_obj_t *list_groups = nullptr;
-lv_obj_t *lbl_groups_status = nullptr;
-
-// ============================================================================
-// WiFi Screen Elements
+// Artwork placeholder
 // ============================================================================
 lv_obj_t *art_placeholder = nullptr;
-lv_obj_t *list_wifi = nullptr;
-lv_obj_t *lbl_wifi_status = nullptr;
-lv_obj_t *ta_password = nullptr;
-lv_obj_t *kb = nullptr;
-lv_obj_t *btn_wifi_scan = nullptr;
-lv_obj_t *btn_wifi_connect = nullptr;
-lv_obj_t *lbl_scan_text = nullptr;
-lv_obj_t *pw_strip = nullptr;
-lv_obj_t *lbl_pw_ssid = nullptr;
-lv_obj_t *spinner_wifi_scan = nullptr;
-lv_obj_t *btn_sonos_scan = nullptr;
-lv_obj_t *spinner_scan = nullptr;
-lv_obj_t *btn_groups_scan = nullptr;
-lv_obj_t *spinner_groups_scan = nullptr;
 
 // ============================================================================
 // Album Art — Rendering State
@@ -244,17 +209,6 @@ String wifiNetworks[20];
 int wifiNetworkCount = 0;
 
 // ============================================================================
-// Browse State
-// ============================================================================
-String current_browse_id = "";
-String current_browse_title = "";
-
-// ============================================================================
-// Groups State
-// ============================================================================
-int selected_group_coordinator = -1;
-
-// ============================================================================
 // Clock / Screensaver State
 // ============================================================================
 #include "clock_screen.h"
@@ -311,7 +265,6 @@ uint16_t*            clock_bg_buffer            = nullptr;
 lv_img_dsc_t         clock_bg_dsc;
 
 lv_obj_t* scr_clock          = nullptr;
-lv_obj_t* scr_clock_settings = nullptr;
 lv_obj_t* clock_bg_img       = nullptr;
 
 // ============================================================================
@@ -324,7 +277,6 @@ lv_obj_t* lbl_latest_version = nullptr;
 lv_obj_t* btn_check_update = nullptr;
 lv_obj_t* btn_install_update = nullptr;
 lv_obj_t* bar_ota_progress = nullptr;
-lv_obj_t* dd_ota_channel = nullptr;
 String latest_version = "";
 // True once a background check has found a release newer than this build.
 // Written by checkForUpdates(), read by the toast scheduler in mainAppTask.

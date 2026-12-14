@@ -3,7 +3,7 @@
  *
  * Mirrors the player theme registry in ui_theme.h: a face is ONE row in
  * CLOCK_FACES[] in clock_face.cpp. Adding one is a single entry — the settings
- * dropdown, NVS clamping and the render path all iterate the registry, so
+ * face list, NVS clamping and the render path all iterate the registry, so
  * nothing else needs editing.
  *
  * Faces: Aura, Duo, Dial, Quiet (src/aura/aura_face*.cpp) and Amber
@@ -59,10 +59,6 @@ extern const uint8_t      CLOCK_FACE_COUNT;
 
 const ClockFaceDef* clockFaceCurrent(void);
 
-// Newline-separated option list for lv_dropdown, built from the registry so a
-// new face appears in Settings automatically. Valid until the next call.
-const char* clockFaceOptions(void);
-
 // Clamps clock_style into range. Call after loading it from NVS — the saved
 // index may name a face that no longer exists after a downgrade.
 void clockFaceClampStyle(void);
@@ -70,9 +66,6 @@ void clockFaceClampStyle(void);
 // True when the current face wants the downloaded photo backdrop. Gates the
 // background image fetch in clockBgTask().
 bool clockFaceUsesPhotoBg(void);
-
-// Root of the active face (NULL only before it is built).
-lv_obj_t* clockFaceActiveRoot(void);
 
 // One-time rewrite of persisted face indices after the list changed.
 void clockFaceMigrate(void);

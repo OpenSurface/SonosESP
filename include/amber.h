@@ -4,11 +4,11 @@
  *
  * One place for the palette so the boot sequence, the Amber player theme and
  * the Amber screensaver face stay in step and a retune lands everywhere at once
- * — the same job nocturne.h does for the cool Nocturne faces.
+ * — the same job aura.h does for Aura.
  *
- * These are DELIBERATELY not the COL_* globals. COL_* is the shipped SonosESP
- * palette that Classic/Ambient/Immersive and every settings screen render with;
- * Amber is a second, self-contained look that opts in by naming these tokens.
+ * These are DELIBERATELY not the COL_* globals. COL_* is the original SonosESP
+ * palette that Immersive and a few shared widgets still render with; Amber is
+ * a second, self-contained look that opts in by naming these tokens.
  * Nothing here changes what an existing theme draws.
  *
  * The canvas names eight swatches. The extra entries below are the intermediate
@@ -32,7 +32,6 @@ const char* amberSky(int wmo);
 #define AMB_HEX_BG          0x0B0A09   // the page itself
 #define AMB_HEX_BG_ART      0x0E0D0C   // artwork column
 #define AMB_HEX_BG_DRAWER   0x100F0E   // queue drawer
-#define AMB_HEX_PANEL       0x131211   // settings rail, now-playing dock
 #define AMB_HEX_MODAL       0x151311   // rooms dialog
 #define AMB_HEX_CARD        0x171513   // card, chip, header button
 #define AMB_HEX_RAISED      0x1C1A18   // dropdown, round icon button
@@ -66,13 +65,11 @@ const char* amberSky(int wmo);
 
 // ── Semantic: green means "this speaker is live" and nothing else ───────────
 #define AMB_HEX_LIVE        0x6FCF8E
-#define AMB_HEX_LIVE_DIM    0x2C4A35   // its hairline border
 
 // lv_color_t forms — what the builders actually pass to LVGL.
 #define AMB_BG          lv_color_hex(AMB_HEX_BG)
 #define AMB_BG_ART      lv_color_hex(AMB_HEX_BG_ART)
 #define AMB_BG_DRAWER   lv_color_hex(AMB_HEX_BG_DRAWER)
-#define AMB_PANEL       lv_color_hex(AMB_HEX_PANEL)
 #define AMB_MODAL       lv_color_hex(AMB_HEX_MODAL)
 #define AMB_CARD        lv_color_hex(AMB_HEX_CARD)
 #define AMB_RAISED      lv_color_hex(AMB_HEX_RAISED)
@@ -92,7 +89,6 @@ const char* amberSky(int wmo);
 #define AMB_TEXT3       lv_color_hex(AMB_HEX_TEXT3)
 #define AMB_FAINT       lv_color_hex(AMB_HEX_FAINT)
 #define AMB_LIVE        lv_color_hex(AMB_HEX_LIVE)
-#define AMB_LIVE_DIM    lv_color_hex(AMB_HEX_LIVE_DIM)
 
 // ── Shared primitives ───────────────────────────────────────────────────────
 // A plain filled rectangle: no border, no radius, not clickable, not scrollable.
@@ -104,7 +100,7 @@ lv_obj_t* ambRect(lv_obj_t* parent, int w, int h, lv_color_t col);
 // ambRect() plus a corner radius, for pills and progress fills.
 lv_obj_t* ambRoundRect(lv_obj_t* parent, int w, int h, int radius, lv_color_t col);
 
-// Label helper, mirroring nocLabel().
+// Label helper.
 lv_obj_t* ambLabel(lv_obj_t* parent, const lv_font_t* font, lv_color_t col,
                   const char* txt);
 

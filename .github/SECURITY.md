@@ -15,7 +15,7 @@ in practice the supported version is whatever is current on the Stable channel.
 | 2.4.x   | :white_check_mark: |
 | < 2.4   | :x:                |
 
-If you are on something older, **Settings → Update** will bring you up to date;
+If you are on something older, **Settings → System** will bring you up to date;
 there is no back-porting.
 
 ## Reporting a Vulnerability

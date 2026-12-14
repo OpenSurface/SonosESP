@@ -596,16 +596,10 @@ void setup() {
     playbackPositionInit();   // the timer that keeps the progress bar moving
     bootScreenProgress(35);
 
-    // All five Settings sections, scr_ota (System) and scr_wifi (Network)
-    // among them. Before the boot-install block below: it loads scr_ota.
+    // All six Settings sections, scr_ota (System) among them. Before the
+    // boot-install block below: it loads scr_ota.
     createAuraSettings();
     bootScreenProgress(80);
-
-    // Hand the wordmark over to the check list here rather than at the first
-    // check. The display check resolves within milliseconds of the panel coming
-    // up, so revealing on it meant the wordmark flashed past; the screens above
-    // take long enough to build that it now gets a proper couple of seconds.
-    bootScreenReveal();
 
     // =========================================================================
     // BOOT OTA FAST PATH — before any background tasks start
@@ -694,7 +688,7 @@ void setup() {
             sonos_started = true;
         } else {
             // Cache miss or unreachable - skip SSDP at boot (device may not be ready yet)
-            // User can trigger discovery manually via Settings > Scan
+            // User can trigger discovery manually via Settings > Speakers (Search again)
             Serial.println("[SONOS] Cached device unreachable at boot - use Settings to scan");
         }
     }

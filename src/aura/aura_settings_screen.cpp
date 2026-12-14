@@ -1,6 +1,7 @@
 /**
  * Aura settings - Screen: brightness, auto-dim, and night mode.
- * Design: screens/SettingsScreen.py. Semantics: legacy ui_display_screen.cpp.
+ * Design: screens/SettingsScreen.py. Semantics: legacy ui_display_screen.cpp
+ * (deleted in 2.5.0; see git history).
  *
  * Sliders preview on VALUE_CHANGED and persist once on release (the NVS storm
  * the legacy screen documents), selections persist once per pick.

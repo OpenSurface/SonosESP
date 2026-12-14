@@ -76,9 +76,7 @@ extern lv_color_t COL_MENU;          // open dropdown list
 
 // Controls
 extern lv_color_t COL_BTN;
-extern lv_color_t COL_BTN_PRESSED;
 extern lv_color_t COL_SELECTED;      // selection highlight, and the slider/bar groove
-extern lv_color_t COL_BORDER;
 
 // Text
 extern lv_color_t COL_TEXT;          // primary
@@ -144,16 +142,14 @@ extern volatile uint32_t last_touch_time;
 extern volatile bool screen_dimmed;
 
 // Screen objects
-extern lv_obj_t *scr_main, *scr_devices, *scr_queue, *scr_settings;
-extern lv_obj_t *scr_wifi, *scr_sources, *scr_browse, *scr_display, *scr_ota, *scr_groups, *scr_general;
-extern lv_obj_t *scr_clock, *scr_clock_settings;
+extern lv_obj_t *scr_main, *scr_ota, *scr_clock;
 
 // Main screen UI elements
 extern lv_obj_t *img_album, *lbl_title, *lbl_artist, *lbl_album, *lbl_time, *lbl_time_remaining;
 extern lv_obj_t *lbl_lyrics_status;  // Lyrics status indicator (top of album art)
 // The "LRC" chip in the player header. An INDICATOR, not a control: it lights
 // when the current track actually has synced lyrics. Turning lyrics on and off
-// belongs in Settings > General and having two places to do it invites them to
+// belongs in Settings > Appearance and having two places to do it invites them to
 // disagree. NULL for a theme that has no such chip.
 extern lv_obj_t *btn_lyrics;
 extern lv_obj_t *btn_play, *btn_prev, *btn_next, *btn_mute, *btn_shuffle, *btn_repeat, *btn_queue;
@@ -162,16 +158,8 @@ extern lv_obj_t *panel_right, *panel_art;
 extern lv_obj_t *img_next_album, *lbl_next_title, *lbl_next_artist, *lbl_next_header;
 extern lv_obj_t *lbl_device_name;
 
-// Lists and status labels
-extern lv_obj_t *list_devices, *list_queue, *lbl_status, *lbl_queue_status;
-extern lv_obj_t *list_groups, *lbl_groups_status;
-
-// WiFi screen elements
-extern lv_obj_t *art_placeholder, *list_wifi, *lbl_wifi_status, *ta_password, *kb;
-extern lv_obj_t *btn_wifi_scan, *btn_wifi_connect, *lbl_scan_text;
-extern lv_obj_t *pw_strip, *lbl_pw_ssid, *spinner_wifi_scan;
-extern lv_obj_t *btn_sonos_scan, *spinner_scan;
-extern lv_obj_t *btn_groups_scan, *spinner_groups_scan;
+// Artwork placeholder
+extern lv_obj_t *art_placeholder;
 
 // Album art — rendering state
 extern lv_img_dsc_t art_dsc;
@@ -235,13 +223,6 @@ extern String selectedSSID;
 extern String wifiNetworks[20];
 extern int wifiNetworkCount;
 
-// Browse state
-extern String current_browse_id;
-extern String current_browse_title;
-
-// Groups state
-extern int selected_group_coordinator;
-
 // OTA update state
 extern lv_obj_t *lbl_ota_status;
 extern lv_obj_t *lbl_ota_progress;
@@ -250,7 +231,6 @@ extern lv_obj_t *lbl_latest_version;
 extern lv_obj_t *btn_check_update;
 extern lv_obj_t *btn_install_update;
 extern lv_obj_t *bar_ota_progress;
-extern lv_obj_t *dd_ota_channel;
 extern String latest_version;
 extern String download_url;
 extern String download_sha256;  // download_url's asset digest, 64 lowercase hex or ""
@@ -312,8 +292,8 @@ void updateToastHide(void);
 extern volatile bool ota_update_available;
 
 // One-shot: suppresses the Updates screen's on-load reset for the next load.
-// Set only by the toast, which arrives at that screen carrying a result the
-// reset would immediately throw away. See ui_ota_screen.cpp.
+// Set by auraOpenUpdate() (the toast's way in), which arrives carrying a result
+// the reset would immediately throw away. See aura_settings_system.cpp.
 extern bool ota_skip_load_reset;
 
 // Periodic "is there a newer release" check. Call once per mainAppTask

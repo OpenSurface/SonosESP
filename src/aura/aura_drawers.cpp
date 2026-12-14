@@ -49,7 +49,7 @@
 // corners fall outside the scrim (which clips it) and only the left ones round.
 #define DR_OVERHANG 48
 
-#define DR_LOCK_MS          150    // one-shot list builds, as ui_devices_screen.cpp
+#define DR_LOCK_MS          150    // one-shot list builds, as the legacy ui_devices_screen.cpp (deleted in 2.5.0)
 #define DR_TICK_MS          1000
 #define RM_VOL_HOLD_MS      3000   // after a release, until the poll has caught up
 #define Q_CLEAR_ARM_MS      4000

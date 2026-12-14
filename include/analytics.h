@@ -46,7 +46,7 @@
 //     playing.
 //
 // Off is a first-class state: ANALYTICS_ENABLED below is the build default and
-// Settings > General carries a switch that persists to NVS. When it is off this
+// Settings > System carries a switch that persists to NVS. When it is off this
 // code makes no network call at all, and a rollback seen while it is off is
 // recorded as handled rather than saved up: switching it back on later does
 // not send it.

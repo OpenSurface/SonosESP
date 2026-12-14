@@ -29,9 +29,6 @@ typedef enum {
 // their waiting state.
 void bootScreenCreate(void);
 
-// No-op: the Aura screen is a single stage. Kept for the call in setup().
-void bootScreenReveal(void);
-
 // Pumps one LVGL frame (setup() has no free-running tick). The design has no
 // progress bar - the checks are the progress - so the percent is unused.
 void bootScreenProgress(int percent);

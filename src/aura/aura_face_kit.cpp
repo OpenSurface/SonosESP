@@ -321,7 +321,8 @@ void afCoverBuild(AfCover* c, lv_obj_t* parent, int x, int y, int size, const lv
     c->note = auraIcon(c->box, note_font, AU_TEXT3, AU_IC_MUSIC);
     lv_obj_center(c->note);
     // No src yet: art_dsc is all zeroes until the first cover is decoded, and
-    // binding it then makes LVGL cache an unusable descriptor (ui_sidebar.cpp).
+    // binding it then makes LVGL cache an unusable descriptor (found in the
+    // legacy ui_sidebar.cpp, deleted in 2.5.0).
     // A scaled image has no rounded clip, which is why the design keeps these
     // covers square.
     c->img = lv_image_create(c->box);

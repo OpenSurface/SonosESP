@@ -92,10 +92,11 @@ back in.
 - **The start-up screen** shows three checks: **Display**, **Wi-Fi** and
   **Speakers**. On a fresh install Wi-Fi says **Not configured**. That's
   expected.
-- Then the **player** appears, showing **Not Playing**.
+- Then the panel shows **No speakers found**, with **Search again** and
+  **Wi-Fi settings** buttons.
 
 There is no Wi-Fi screen that pops up by itself. You connect to Wi-Fi and pick
-your speaker from Settings, which takes a couple of minutes:
+your speaker from the panel, which takes a couple of minutes:
 **[First-time setup](/guide/setup)**.
 
 ## If the browser doesn't see the panel
@@ -129,7 +130,7 @@ get a log from the panel.
 ## Updating later
 
 You only need this page once. After that the panel updates itself over Wi-Fi
-from **Settings → Update**, and picks the right build for its own screen and
+from **Settings → System**, and picks the right build for its own screen and
 chip. See [Updating](/guide/updates).
 
 ## Flashing manually (advanced)

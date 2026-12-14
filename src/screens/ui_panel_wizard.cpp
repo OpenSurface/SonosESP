@@ -133,8 +133,9 @@ void runPanelWizard() {
     int next = panel_variant + 1;
     if (next >= (int)JD9165_PANEL_COUNT) {
         // Cycled through everything with no answer — most likely nobody is
-        // watching. Settle on the default rather than boot-looping forever;
-        // Settings > Display can re-run this.
+        // watching. Settle on the default rather than boot-looping forever.
+        // Nothing in Settings re-runs this: it asks again only if panel_ok is
+        // cleared from NVS.
         Serial.println("[PANEL] No confirmation after a full cycle - settling on default");
         wifiPrefs.putInt(NVS_KEY_PANEL_VAR, PANEL_VARIANT_DEFAULT);
         wifiPrefs.putBool(NVS_KEY_PANEL_OK, true);

@@ -124,9 +124,9 @@ void buildAmberPlayer(void);      // ui_theme_amber.cpp
 
 // ── Amber overlays (ui_amber_overlays.cpp) ────────────────────────────────
 // The canvas draws Queue and Rooms OVER the player rather than as their own
-// screens. These are built by buildAmberPlayer() and are inert for every other
-// theme: the show functions return false when the Amber player is not built,
-// so ev_queue()/ev_devices() fall through to their original screen loads.
+// screens. They are built by buildAmberPlayer() and buildImmersivePlayer(); the
+// show functions return false when no overlays are built (the Aura player), so
+// ev_queue()/ev_devices() open the Aura drawers instead.
 void amberBuildOverlays(lv_obj_t* screen);
 bool amberShowQueue(void);
 bool amberShowRooms(void);

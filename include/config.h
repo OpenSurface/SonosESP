@@ -190,10 +190,6 @@
 // exists to prevent, 45 seconds in.
 #define CLOCK_PHOTO_FLAG_MAX_HOLD_MS 60000
 
-// How long the Settings > General > Restart button stays armed after the first
-// tap (issue #159). Matches the queue Clear button's OV_CLEAR_ARM_MS.
-#define RESTART_ARM_MS          4000
-
 // The coredump summary and reboot history print this long after boot, from
 // mainAppTask, not in setup() (issue #164). Attaching a console resets the chip
 // over USB, and boot output written while the CDC link was still settling has
@@ -202,7 +198,7 @@
 
 // ── Update notice ────────────────────────────────────────────────────────────
 // A toast at the top of the screen when a newer release exists, tapped to open
-// Settings > Updates. Until now nothing checked in the background at all:
+// Settings > System. Until now nothing checked in the background at all:
 // checkForUpdates() ran only from that screen's own button, so the only way to
 // learn about a release was to go looking for it.
 //
@@ -478,7 +474,7 @@
 // their own demo package has separate "New_Panel" and "Old_Panel" projects with
 // different init sequences AND different DSI timings. Nothing in the firmware
 // can tell them apart: same JD9165 controller, same 1024x600, same chip ID. So
-// the user picks it in Settings > Display. Newer stock is the New panel.
+// the boot wizard asks the user. Newer stock is the New panel.
 // =============================================================================
 #define PANEL_VARIANT_DEFAULT  0     // index into JD9165_PANELS[] (jd9165_panels.h)
 

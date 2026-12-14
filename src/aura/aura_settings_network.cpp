@@ -1,13 +1,12 @@
 /**
  * Aura settings - Network: the Wi-Fi connection, its address and signal, and
  * the speaker search. Sub-page: Wi-Fi networks, then the password entry.
- * Design: screens/SettingsNet.py. Semantics: legacy ev_wifi_scan,
- * ev_wifi_connect and ev_discover (ui_handlers.cpp), reproduced here because
- * those write into the legacy screens' widgets.
+ * Design: screens/SettingsNet.py. Semantics: the legacy ev_wifi_scan,
+ * ev_wifi_connect and ev_discover handlers (ui_handlers.cpp, removed in 2.5.0).
  *
- * This section's screen is scr_wifi. The scan and the connect block the LVGL
- * thread exactly as the legacy ones did, repainting with lv_refr_now() (a
- * nested lv_timer_handler() would be a no-op inside an event callback).
+ * The scan and the connect block the LVGL thread exactly as the legacy ones
+ * did, repainting with lv_refr_now() (a nested lv_timer_handler() would be a
+ * no-op inside an event callback).
  */
 #include "aura_settings_int.h"
 #include "ui_common.h"
@@ -21,7 +20,7 @@
 #define RSSI_GOOD         (-60)
 #define RSSI_FAIR         (-75)
 
-static lv_obj_t*   s_scr = nullptr;            // == scr_wifi
+static lv_obj_t*   s_scr = nullptr;
 static lv_obj_t*   s_wifi_name = nullptr;
 static lv_obj_t*   s_wifi_state = nullptr;
 static lv_obj_t*   s_wifi_icon = nullptr;
@@ -347,7 +346,6 @@ static void buildWifiList(void) {
 // ── build ───────────────────────────────────────────────────────────────────
 void asBuildNetwork(void) {
     s_scr = asScreen(AURA_SET_NETWORK, "Network", false, nullptr);
-    scr_wifi = s_scr;
     lv_obj_t* list = asList(s_scr);
 
     lv_obj_t* card = asCard(list);
