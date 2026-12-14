@@ -390,14 +390,17 @@ static void onRoomVol(lv_event_t* e) {
     }
 }
 
-static void onRoomScan(lv_event_t*) {
+static void onRoomScan(lv_event_t* e) {
     if (justWoke() || sonos.isDiscovering()) return;
     setText(rm_scan_lbl, "Searching...");
     roomsStatus("Searching for speakers...");
+    // Blocks for ~20 s and renders its own progress with lv_refr_now(); the
+    // pill fills as it goes. It re-indexes devices[], so every row (each holds
+    // an index) is rebuilt, the pill with them.
+    auraBusyPill((lv_obj_t*)lv_event_get_current_target(e));
     lv_refr_now(NULL);
-    // Blocks for ~20 s and renders its own progress with lv_refr_now(). It
-    // re-indexes devices[], so every row (each holds an index) is rebuilt.
     const int found = sonos.discoverDevices();
+    auraBusyPill(nullptr);
     if (!rm_host.list) return;
     roomsFill();
     if (found < 0)       roomsStatus("Search failed - check Wi-Fi");
@@ -1172,3 +1175,11 @@ void auraDrawersNotify(uint32_t what) {
         else                                       roomsFill();
     }
 }
+
+#if AURA_DEV_NAV
+// `nav bar rooms N` (aura_devnav.cpp): freeze the search pill at N% so it can
+// be screenshotted; the real search blocks the thread the capture runs on.
+void auraRoomsDevBar(int pct) {
+    if (rm_scan_lbl) auraPillProgress(lv_obj_get_parent(rm_scan_lbl), pct);
+}
+#endif

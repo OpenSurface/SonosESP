@@ -44,25 +44,13 @@ static void afInit(void) {
 }
 
 // ── session ─────────────────────────────────────────────────────────────────
-// Two kinds of session (clock_art_live, set when the clock triggers):
-//  - live (no photo background): the art task keeps running, so the face shows
-//    whatever cover the player holds and re-binds each time it changes;
-//  - frozen (photo background): the art task is stopped (SDIO defence), so the
-//    cover in art_dsc is the one that was up when the clock came on. Remember
-//    which track that was; the face shows it only while it is still that track.
+// A session is one clock visit. The art task keeps running through it (photo
+// background or not), so the face shows whatever cover the player holds and
+// re-binds each time it changes; the session number forces a re-bind on entry.
 static uint32_t s_sess_gen = 1;
-static char     s_sess_title[160];
-static bool     s_sess_art = false;
-static bool     s_sess_live = false;
 
 static void afSessionStart(void) {
     s_sess_gen++;
-    // ui_title is updateUI()'s copy of the track, written on this thread.
-    strlcpy(s_sess_title, ui_title.c_str(), sizeof(s_sess_title));
-    // The player shows img_album only while it holds this track's cover; when
-    // the track has no art, art_dsc still holds the PREVIOUS cover's pixels.
-    s_sess_art = art_dsc.data != nullptr && img_album && !lv_obj_is_hidden(img_album);
-    s_sess_live = clock_art_live;
 }
 
 // ── text ────────────────────────────────────────────────────────────────────
@@ -348,16 +336,10 @@ void afCoverSync(AfCover* c, const AfNow* np) {
     if (!c->img) return;
     bool show;
     uint32_t gen;
-    if (s_sess_live) {
-        // The player's own rule: img_album is visible only while it holds the
-        // current track's cover.
-        show = art_dsc.data != nullptr && img_album && !lv_obj_is_hidden(img_album) && np->track;
-        gen  = (s_sess_gen << 16) ^ aura_art_gen;
-    } else {
-        show = s_sess_art && art_dsc.data != nullptr && np->track &&
-               strcmp(np->title, s_sess_title) == 0;
-        gen  = s_sess_gen << 16;
-    }
+    // The player's own rule: img_album is visible only while it holds the
+    // current track's cover.
+    show = art_dsc.data != nullptr && img_album && !lv_obj_is_hidden(img_album) && np->track;
+    gen  = (s_sess_gen << 16) ^ aura_art_gen;
     if (show && c->bound_gen != gen) {
         // displayCompletedArt() rewrites art_dsc in place and only re-points
         // img_album; re-binding is what makes this view notice new pixels.

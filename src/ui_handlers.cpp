@@ -340,6 +340,16 @@ static void checkForUpdates() {
         return;
     }
 
+    // The check's progress bar (ui_common.h). The GET is one blocking call, so
+    // it moves in steps: link held, each attempt, done. Display only.
+    auto checkStep = [](int pct) {
+        if (!ui_busy_progress) return;
+        ui_busy_progress(pct);
+        lv_tick_inc(10);
+        lv_refr_now(NULL);
+    };
+    checkStep(20);
+
     // CRITICAL: Wait for general SDIO cooldown (200ms since last network op)
     now = millis();
     unsigned long elapsed = now - last_network_end_ms;
@@ -368,6 +378,7 @@ static void checkForUpdates() {
             Serial.printf("[OTA] Free DMA before check: %d bytes\n",
                           heap_caps_get_free_size(MALLOC_CAP_DMA));
         }
+        checkStep(attempt == 1 ? 35 : 60);
 
         http.begin(client, apiUrl);
         http.addHeader("Accept", "application/vnd.github.v3+json");
@@ -394,6 +405,7 @@ static void checkForUpdates() {
         client.stop();
         vTaskDelay(pdMS_TO_TICKS(OTA_CHECK_CLEANUP_MS));
     }
+    checkStep(90);
 
     // Update timestamps before releasing mutex
     last_network_end_ms = millis();
@@ -1481,19 +1493,15 @@ static void performOTAUpdate() {
             // image fail its trial (analytics.h). Local NVS only.
             analyticsNoteInstall(download_url.c_str());
 
-            // INSTALL COMPLETE - Clean screen and show reboot message
-            lv_obj_clean(lv_screen_active());
-            lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(0x000000), 0);
-
-            lv_obj_t *reboot_label = lv_label_create(lv_screen_active());
-            lv_label_set_text(reboot_label, "REBOOTING...");
-            lv_obj_set_style_text_color(reboot_label, COL_TEXT, 0);
-            lv_obj_set_style_text_font(reboot_label, &font_text_24, 0);
-            lv_obj_center(reboot_label);
-
+            // Install complete. The install overlay lights its Restart step from
+            // this text (aura_settings_system.cpp); one frame of it, then go.
+            // There used to be a black "REBOOTING..." screen and a 1s hold here,
+            // from before display_prepare_for_restart() blanked the panel and
+            // ended the blue flash; it no longer does anything.
+            if (lbl_ota_status) lv_label_set_text(lbl_ota_status, MDI_REFRESH " Update installed, restarting");
             lv_tick_inc(10);
             lv_refr_now(NULL);
-            vTaskDelay(pdMS_TO_TICKS(1000));
+            vTaskDelay(pdMS_TO_TICKS(300));
 
             rebootNoteCause(reboot_log::CAUSE_OTA);
             display_prepare_for_restart();

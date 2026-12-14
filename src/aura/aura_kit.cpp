@@ -8,6 +8,7 @@
  */
 #include "aura.h"
 #include "ui_fonts.h"
+#include "ui_common.h"   // ui_busy_progress
 #include <string.h>
 
 static lv_style_t* fillStyle(AuraFill f) {
@@ -147,6 +148,66 @@ lv_obj_t* auraSlider(lv_obj_t* parent, int x, int y, int w, int h, int knob, Aur
     lv_obj_set_ext_click_area(s, SMIN(16));
     lv_obj_remove_flag(s, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
     return s;
+}
+
+// ── progress inside a pill ───────────────────────────────────────────────────
+// The fill is the pill's child marked by this tag in its user data, kept at
+// index 0 so the pill's icon and label draw over it. Floating and outside the
+// layout, so the pill's flex row does not see it; the parent's padding is
+// subtracted because LVGL adds it to every child's position, floating or not.
+static const char s_prog_tag = 0;
+
+static lv_obj_t* pillFill(lv_obj_t* pill) {
+    const uint32_t n = lv_obj_get_child_count(pill);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t* c = lv_obj_get_child(pill, (int32_t)i);
+        if (lv_obj_get_user_data(c) == (void*)&s_prog_tag) return c;
+    }
+    return nullptr;
+}
+
+void auraPillProgress(lv_obj_t* pill, int pct) {
+    if (!pill) return;
+    lv_obj_t* f = pillFill(pill);
+    if (pct < 0) {
+        if (f) lv_obj_delete(f);
+        return;
+    }
+    if (pct > 100) pct = 100;
+    if (!f) {
+        const bool on_accent = lv_color_eq(lv_obj_get_style_bg_color(pill, LV_PART_MAIN),
+                                           lv_color_hex(aura_pal.accent));
+        f = auraBox(pill, -1, -1, -1, -1, on_accent ? AU_FILL_BG : AU_FILL_ACCENT, 999);
+        lv_obj_set_style_bg_opa(f, on_accent ? LV_OPA_30 : LV_OPA_40, LV_PART_MAIN);
+        lv_obj_add_flag(f, (lv_obj_flag_t)(LV_OBJ_FLAG_IGNORE_LAYOUT | LV_OBJ_FLAG_FLOATING));
+        lv_obj_set_user_data(f, (void*)&s_prog_tag);
+        lv_obj_move_to_index(f, 0);
+        const int32_t bw = lv_obj_get_style_border_width(pill, LV_PART_MAIN);
+        lv_obj_set_pos(f, -lv_obj_get_style_pad_left(pill, LV_PART_MAIN) - bw,
+                       -lv_obj_get_style_pad_top(pill, LV_PART_MAIN) - bw);
+    }
+    const int32_t w = lv_obj_get_width(pill), h = lv_obj_get_height(pill);
+    // Never narrower than it is tall, so the rounded ends stay a capsule.
+    const int32_t fw = h + (w > h ? (w - h) * pct / 100 : 0);
+    if (lv_obj_get_width(f) != fw || lv_obj_get_height(f) != h) lv_obj_set_size(f, fw, h);
+}
+
+static lv_obj_t* s_busy_pill = nullptr;
+
+static void busyPillHook(int pct) {
+    if (s_busy_pill && lv_obj_is_valid(s_busy_pill)) auraPillProgress(s_busy_pill, pct);
+}
+
+void auraBusyPill(lv_obj_t* pill) {
+    if (s_busy_pill && s_busy_pill != pill && lv_obj_is_valid(s_busy_pill)) auraPillProgress(s_busy_pill, -1);
+    s_busy_pill = pill;
+    if (pill) {
+        lv_obj_update_layout(pill);
+        auraPillProgress(pill, 0);
+        ui_busy_progress = busyPillHook;
+    } else {
+        ui_busy_progress = nullptr;
+    }
 }
 
 lv_obj_t* auraSwitch(lv_obj_t* parent, int x, int y) {

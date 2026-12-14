@@ -221,9 +221,13 @@ static void ovlDraw(lv_event_t* e) {
     // Install begins when the OTA code writes "Installing & verifying..." and
     // restarts the bar from 0; until then everything is the download.
     const char* status = lbl_ota_status ? lv_label_get_text(lbl_ota_status) : "";
-    const bool installing = strstr(status, "Installing") != nullptr;
+    // "Update installed, restarting" is the last thing it writes before the reset.
+    const bool restarting = strstr(status, "Update installed") != nullptr;
+    const bool installing = restarting || strstr(status, "Installing") != nullptr;
     const char* names[3] = { "Download", "Install", "Restart" };
-    const StepState st[3] = { installing ? STEP_DONE : STEP_NOW, installing ? STEP_NOW : STEP_TODO, STEP_TODO };
+    const StepState st[3] = { installing ? STEP_DONE : STEP_NOW,
+                              restarting ? STEP_DONE : (installing ? STEP_NOW : STEP_TODO),
+                              restarting ? STEP_NOW : STEP_TODO };
     const int32_t link = SX(40), gap = SX(16);
     int32_t total = 2 * (link + 2 * gap);
     for (int i = 0; i < 3; i++) total += stepWidth(names[i]);
@@ -358,8 +362,10 @@ static void sysCheck(lv_event_t* e) {
     setTextIfChanged(s_idle_status, "Checking for updates...");
     asSetTone(s_idle_status, AS_TONE_TEXT3);
     asPillBusy(btn_check_update, true);
+    auraBusyPill(btn_check_update);
     lv_refr_now(NULL);
     ev_check_update(e);
+    auraBusyPill(nullptr);
     sysSync();
 }
 

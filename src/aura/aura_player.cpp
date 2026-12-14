@@ -82,12 +82,18 @@
 #define AP_NEXT_X    696          // 622 + 44 + 30
 #define AP_SKIP_Y    270
 #define AP_SKIP_D    64
+// The volume row sits on the progress row's grid: the speaker glyph's ink
+// starts at AP_CX like the title and the track, the track is the progress
+// track's 6px with its 14px knob, centred in the column (504..736, centre 620),
+// and the number ends flush at AP_CX + AP_CW. Row centre y 388 for all three.
 #define AP_VOL_Y     366
-#define AP_MUTE_X    456
+#define AP_MUTE_X    449          // 44px tap; the 22px glyph's ink lands at 460
 #define AP_MUTE_D    44
-#define AP_VSL_X     512          // AP_CX + 52
-#define AP_VSL_Y     384
-#define AP_VSL_W     228
+#define AP_VSL_X     504
+#define AP_VSL_Y     385
+#define AP_VSL_W     232
+#define AP_VSL_H     6            // = the progress track
+#define AP_VSL_KNOB  14
 #define AP_VNUM_X    740
 #define AP_VNUM_Y    375
 #define AP_VNUM_W    44
@@ -315,7 +321,7 @@ static void onCaption(lv_event_t*) {
 // The Search again pill on the NoSpeakers layer. discoverDevices() blocks for
 // ~17 s and must run on the LVGL thread (it renders its own progress), so the
 // status is painted and flushed first, exactly as the Speakers screen does.
-static void onScan(lv_event_t*) {
+static void onScan(lv_event_t* e) {
     if (sonos.isDiscovering()) return;
     if (WiFi.status() != WL_CONNECTED) {
         setText(s_empty_sub, "Wi-Fi is not connected. Check Wi-Fi settings first.");
@@ -323,8 +329,10 @@ static void onScan(lv_event_t*) {
     }
     setText(s_empty_scan_txt, "Searching...");
     setText(s_empty_sub, "Looking for Sonos speakers. This takes about 20 seconds.");
+    auraBusyPill((lv_obj_t*)lv_event_get_current_target(e));
     lv_refr_now(NULL);
     const int n = sonos.discoverDevices();
+    auraBusyPill(nullptr);
     setText(s_empty_scan_txt, "Search again");
     if (n > 0) {
         setText(s_empty_sub, "The panel and your Sonos must be on the same network.");
@@ -628,7 +636,7 @@ static void buildTransport(void) {
 static void buildVolume(void) {
     s_mute = auraIconBtn(panel_right, AP_MUTE_X, AP_VOL_Y, AP_MUTE_D, AU_FILL_NONE, &font_aura_24, AU_TEXT2,
                          AU_IC_VOL, onMute, nullptr);
-    slider_vol = auraSlider(panel_right, AP_VSL_X, AP_VSL_Y, AP_VSL_W, 8, 22, AU_FILL_TEXT2);
+    slider_vol = auraSlider(panel_right, AP_VSL_X, AP_VSL_Y, AP_VSL_W, AP_VSL_H, AP_VSL_KNOB, AU_FILL_TEXT2);
     lv_slider_set_range(slider_vol, 0, 100);
     lv_obj_set_style_anim_duration(slider_vol, VOL_GLIDE_MS, LV_PART_MAIN);   // remote changes glide
     lv_obj_add_event_cb(slider_vol, ev_vol_slider, LV_EVENT_ALL, nullptr);

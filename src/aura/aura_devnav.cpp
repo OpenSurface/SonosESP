@@ -6,6 +6,7 @@
  *
  *   nav player | rooms | queue | sleep | library | update | set <0-5> | clock
  *       | boot | theme N | lyrics (a made-up song over the cover, now) | scan (find speakers)
+ *       | bar rooms|check N (a search / check pill frozen at N%, for a capture)
  *
  * Runs on the LVGL thread (screenshotPoll), so screen loads are legal here.
  */
@@ -20,6 +21,7 @@
 #include "aura_ui.h"
 #include "ui_theme.h"
 #include "ui_boot_screen.h"
+#include "aura.h"
 #include <WiFi.h>
 
 volatile bool aura_dev_force_clock = false;
@@ -58,6 +60,13 @@ bool auraDevNavCommand(const char* cmd) {
         bootScreenCheck(BOOT_CHECK_DISPLAY, "Ready");
         bootScreenCheck(BOOT_CHECK_WIFI, WiFi.SSID().c_str());
         s_boot_up = true;
+    }
+    else if (!strncmp(a, "bar rooms ", 10)) {
+        extern void auraRoomsDevBar(int pct);
+        auraRoomsDevBar(atoi(a + 10));
+    }
+    else if (!strncmp(a, "bar check ", 10)) {
+        if (btn_check_update) auraPillProgress(btn_check_update, atoi(a + 10));
     }
     else if (!strncmp(a, "theme ", 6)) {
         int t = atoi(a + 6);

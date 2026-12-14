@@ -103,8 +103,12 @@ int SonosController::discoverDevices() {
 
         Serial.printf("[SONOS] Sent discovery burst %d/5 (multicast + broadcast)\n", burst + 1);
 
+        // Progress, for the search bar (ui_common.h): the five bursts are the
+        // first 10%, the 15s listen up to 80, room names to 92, states to 100.
+        uiBusyProgress((burst + 1) * 2);
         if (burst < 4) {
             vTaskDelay(pdMS_TO_TICKS(500));  // 500ms between bursts - balance between coverage and speed
+            if (ui_busy_progress) { lv_tick_inc(10); lv_refr_now(NULL); }
         }
     }
 
@@ -180,6 +184,7 @@ int SonosController::discoverDevices() {
 
         // Update UI periodically to keep spinner animating
         if (millis() - lastUIUpdate > 20) {
+            uiBusyProgress(10 + (int)((millis() - start) * 70UL / 15000UL));
             lv_tick_inc(20);
             lv_refr_now(NULL);  // Force display refresh
             lastUIUpdate = millis();
@@ -245,6 +250,7 @@ int SonosController::discoverDevices() {
         Serial.printf("[SONOS]   -> Room name: '%s'\n", devices[i].roomName.c_str());
 
         // Update UI while fetching room names
+        uiBusyProgress(80 + (i + 1) * 12 / deviceCount);
         lv_tick_inc(10);
         lv_refr_now(NULL);
     }
@@ -539,6 +545,7 @@ int SonosController::discoverDevices() {
             devices[i].roomName.c_str(), devices[i].ip.toString().c_str(),
             devices[i].isPlaying ? "PLAYING" : "stopped");
         // Keep UI alive during the SOAP calls
+        uiBusyProgress(92 + (i + 1) * 8 / deviceCount);
         lv_tick_inc(10);
         lv_refr_now(NULL);
     }

@@ -318,9 +318,6 @@ extern volatile bool clock_weather_needs_refetch;  // Set by settings; bg task r
 // Clock Runtime State
 // ============================================================================
 extern ClockState clock_state;
-// True for a clock session without a photo background: the art task keeps
-// running, so the faces' cover follows the music (ui_clock_screen.cpp).
-extern bool clock_art_live;
 extern uint32_t   clock_entering_start_ms;   // When CLOCK_ENTERING began
 extern uint32_t   clock_exiting_start_ms;    // When CLOCK_EXITING began
 extern uint32_t   last_clock_exit_ms;        // Last time clock was dismissed

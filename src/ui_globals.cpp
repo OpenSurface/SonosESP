@@ -194,6 +194,7 @@ lv_obj_t*    lbl_tv_subtitle     = nullptr;  // "TV AUDIO" label below icon
 TaskHandle_t albumArtTaskHandle = nullptr;
 StaticTask_t albumArtTaskTCB;               // TCB in internal SRAM (tiny, ~88 bytes)
 StackType_t* art_task_stack = nullptr;      // Stack in PSRAM — allocated once in createArtTask()
+void (*ui_busy_progress)(int pct) = nullptr;   // see ui_common.h
 volatile bool art_shutdown_requested = false;  // Signal album art task to stop gracefully
 volatile bool art_abort_download = false;      // Signal to abort current download (source changed)
 TaskHandle_t lyricsTaskHandle = nullptr;
@@ -291,7 +292,6 @@ volatile bool clock_weather_updated       = false;
 volatile bool clock_weather_needs_refetch = false;
 
 ClockState clock_state             = CLOCK_IDLE;
-bool       clock_art_live          = false;   // see clock_screen.h
 uint32_t   clock_entering_start_ms = 0;
 uint32_t   clock_exiting_start_ms  = 0;
 uint32_t   last_clock_exit_ms      = 0;

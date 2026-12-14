@@ -162,6 +162,13 @@ lv_obj_t* auraIconBtn(lv_obj_t* parent, int x, int y, int size, AuraFill fill,
 // Slider in Aura colours: track raised, indicator `ind` fill, white knob of
 // `knob` px (0 = no knob, a bar). h is the track thickness.
 lv_obj_t* auraSlider(lv_obj_t* parent, int x, int y, int w, int h, int knob, AuraFill ind);
+// Progress shown inside a pill-shaped button: a capsule grows from its left
+// edge, behind its label (accent on a plain pill, darker on an accent one).
+// pct 0..100; pct < 0 removes it. The pill must already have its size.
+void auraPillProgress(lv_obj_t* pill, int pct);
+// Route ui_busy_progress (ui_common.h) into `pill` for one blocking job:
+// call with the pill before the job, with nullptr after it. Starts at 0.
+void auraBusyPill(lv_obj_t* pill);
 // Switch 56x32.
 lv_obj_t* auraSwitch(lv_obj_t* parent, int x, int y);
 // Hairline (1 px, line colour), horizontal.

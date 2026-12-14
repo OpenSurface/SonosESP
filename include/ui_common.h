@@ -345,6 +345,16 @@ extern TaskHandle_t albumArtTaskHandle;
 extern StaticTask_t albumArtTaskTCB;
 extern StackType_t* art_task_stack;
 extern volatile bool art_shutdown_requested;
+
+// Progress of the blocking search or check the user is waiting on, 0..100.
+// The long jobs that run on the LVGL thread (discoverDevices, checkForUpdates)
+// report through it at the points where they already flush the screen; the UI
+// that started the job sets it for the length of the call and clears it after.
+// nullptr (the default) costs one compare. LVGL thread only.
+extern void (*ui_busy_progress)(int pct);
+static inline void uiBusyProgress(int pct) {
+    if (ui_busy_progress) ui_busy_progress(pct);
+}
 extern volatile bool art_abort_download;
 void albumArtTask(void *param);
 void createArtTask();   // PSRAM-stack wrapper — use instead of xTaskCreatePinnedToCore directly

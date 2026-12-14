@@ -95,10 +95,12 @@ static void speakersSearch(lv_event_t*) {
     asPillBusy(s_spk_btn, true);
     lv_label_set_text(s_spk_desc, "Searching for speakers...");
     asSetTone(s_spk_desc, AS_TONE_ACCENT);
+    auraBusyPill(s_spk_btn);
     lv_refr_now(NULL);
 
     const int cnt = sonos.discoverDevices();
 
+    auraBusyPill(nullptr);
     asPillBusy(s_spk_btn, false);
     if (cnt == 0) {
         lv_label_set_text(s_spk_desc, "No speakers found on this network");
@@ -171,6 +173,31 @@ static void wlFill(void) {
     }
 }
 
+// A scan of every channel takes 2-4 s here; the bar is paced on the upper end
+// and holds at 95% until the scan says it is done.
+#define WL_SCAN_EST_MS     4000
+#define WL_SCAN_TIMEOUT_MS 15000
+
+// Starts the scan in the background and waits for it here, flushing the screen
+// so the pill's bar moves (the old blocking scan froze it for seconds). Falls
+// back to the blocking scan if the background one will not start.
+static int wifiScanWithBar(void) {
+    int n = WiFi.scanNetworks(true);
+    if (n == WIFI_SCAN_FAILED) return WiFi.scanNetworks();
+    const uint32_t t0 = millis();
+    while ((n = WiFi.scanComplete()) == WIFI_SCAN_RUNNING && millis() - t0 < WL_SCAN_TIMEOUT_MS) {
+        vTaskDelay(pdMS_TO_TICKS(30));
+        const uint32_t pct = (millis() - t0) * 100UL / WL_SCAN_EST_MS;
+        auraPillProgress(s_wl_scan, pct > 95 ? 95 : (int)pct);
+        lv_refr_now(NULL);
+    }
+    if (n == WIFI_SCAN_RUNNING) {   // never finished
+        WiFi.scanDelete();
+        n = WIFI_SCAN_FAILED;
+    }
+    return n;
+}
+
 // Legacy ev_wifi_scan(): disconnect first, scan, keep the strongest of each
 // SSID (mesh networks), at most 20, then free the scan results.
 static void wifiScan(lv_event_t*) {
@@ -181,13 +208,16 @@ static void wifiScan(lv_event_t*) {
     wifiNetworkCount = 0;
     lv_obj_clean(s_wl_card);
     lv_obj_set_hidden(s_wl_card, true);
+    lv_obj_update_layout(s_wl_scan);
+    auraPillProgress(s_wl_scan, 0);
     lv_refr_now(NULL);
 
     WiFi.disconnect();
     vTaskDelay(pdMS_TO_TICKS(100));
-    const int n = WiFi.scanNetworks();
+    const int n = wifiScanWithBar();
     int count = n < NET_MAX ? n : NET_MAX;
 
+    auraPillProgress(s_wl_scan, -1);
     asPillBusy(s_wl_scan, false);
     lv_label_set_text(asPillLabel(s_wl_scan), "Scan");
 

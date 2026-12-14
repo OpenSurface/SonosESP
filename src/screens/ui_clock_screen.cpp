@@ -932,17 +932,21 @@ void exitClockScreen() {
     lv_screen_load_anim(scr_main, LV_SCR_LOAD_ANIM_FADE_IN, 300, 0, false);
 }
 
-// Starts CLOCK_ENTERING: asks lyrics to stop, and the art task too unless this
-// session has no photo background. The faces are players (cover, track,
-// transport) and the clock stays up while music plays, so the cover has to
-// follow the music. Without a photo the network load is the player's own (art
-// + weather, both behind the SDIO guards); with one, the photo download keeps
-// the radio to itself as before.
+// Starts CLOCK_ENTERING: asks lyrics to stop. The art task keeps running, photo
+// background or not. The faces are players (cover, track, transport) and the
+// clock stays up while music plays, so the cover has to follow the music.
+//
+// It used to stop when a photo background was on, so the photo download had the
+// radio to itself, and the face froze on the cover that was up when the clock
+// came on. That was never needed for safety: the photo and the art download both
+// hold network_mutex for their whole transfer, and sdioPreWait's inter-download
+// gate (last_art_download_end_ms, set by both) spaces them in either order,
+// 3s before the photo's HTTPS and 1s before art's HTTP. It is the same pairing
+// the player runs all day with lyrics.
 static void beginClockEntry(void) {
     clock_state             = CLOCK_ENTERING;
     clock_entering_start_ms = millis();
-    clock_art_live = !(clock_picsum_enabled && clockFaceUsesPhotoBg());
-    art_shutdown_requested    = !clock_art_live;
+    art_shutdown_requested    = false;
     lyrics_shutdown_requested = true;
 }
 
@@ -1054,12 +1058,11 @@ void checkClockTrigger() {
 
         // ------------------------------------------------------------------
         case CLOCK_ENTERING: {
-            bool art_done    = clock_art_live || (albumArtTaskHandle == nullptr);
             bool lyrics_done = (lyricsTaskHandle   == nullptr);
             bool timed_out   = (millis() - clock_entering_start_ms > CLOCK_ENTER_TIMEOUT_MS);
 
             // Wait until both tasks have exited, or until the timeout expires
-            if ((!art_done || !lyrics_done) && !timed_out) return;
+            if (!lyrics_done && !timed_out) return;
 
             // Apply timezone via POSIX TZ string
             setenv("TZ", CLOCK_ZONES[clock_tz_idx].posix, 1);
