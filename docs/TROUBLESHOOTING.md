@@ -264,7 +264,7 @@ All of these live in **Settings → Screen**:
   to **A touch at night wakes to**.
 - **Brightness**: the normal level when you're using it.
 
-Night mode here is only about the screen. They have nothing to do with the
+Night mode here is only about the screen. It has nothing to do with the
 Night Sound setting on a Sonos soundbar.
 
 ---
