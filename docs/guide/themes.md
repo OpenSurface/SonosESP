@@ -104,6 +104,8 @@ in reach. Tap outside one, or its **×**, to close it.
 
 ![The Sleep timer drawer with presets from 15 to 90 minutes](/aura/sleep-timer.webp)
 
+![Settings, Speakers: the same rooms list as the Rooms drawer, with Find my other speakers](/aura/settings-speakers.webp)
+
 On Amber, Rooms, the queue and the sleep timer are Amber's own versions. Its
 sleep timer also has **+15** to add time. Immersive has no Rooms button, so
 switch speakers in **Settings → Speakers** there.

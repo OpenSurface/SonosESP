@@ -152,6 +152,8 @@ here, check [what it does not do](#what-it-does-not-do) at the bottom.
   not throw you back into the player. This is about the screen; it is not
   Sonos's Night Sound setting.
 
+![Settings, Screen: Brightness, Auto-dim after with steps from Off to 5 min, Dim to, and Night mode](/aura/settings-screen.webp)
+
 ## Looking after itself
 
 - **OTA (over-the-air) updates.** The panel updates itself over Wi-Fi from

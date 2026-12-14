@@ -99,10 +99,10 @@ damaged.
   - **Backlight never comes on at all after a first install:** your board
     probably needs the other build. See
     [The backlight never comes on](#black-screen-from-the-very-first-install-esp32-p4-rev-3-x).
-- **Is it night-time?** If **Night hours** is on and **Night brightness** is
+- **Is it night-time?** If **Night mode** is on and **Night brightness** is
   0, the screen switches off at night. Touch it and it wakes.
 - **Has it just dimmed?** After a while without a touch the screen dims to
-  your **Dimmed brightness**. Touch it to wake. See
+  your **Dim to** level. Touch it to wake. See
   [Dim or dark screen](#the-screen-is-dim-or-goes-dark).
 - **Did it go black right after an update?** See
   [Blank screen after an update](#blank-screen-after-an-update).
