@@ -1,9 +1,7 @@
 /**
  * Player theme registry + application (issue #87).
  *
- * To add a theme: append ONE row to THEMES[] below. If it only changes the
- * backdrop, reuse buildClassicPlayer. If it needs a different layout, add a
- * builder and point at it. Nothing else in the project needs editing — the
+ * To add a theme: append ONE row to THEMES[] below, with its own builder. Nothing else in the project needs editing — the
  * settings dropdown builds its option list from this array, NVS values are
  * clamped against THEME_COUNT, and the backdrop switch is driven by `bg`.
  */
@@ -12,13 +10,19 @@
 #include "config.h"
 #include "lyrics.h"
 #include "amber.h"
+#include "aura.h"
+#include "aura_ui.h"
 
 // ── Registry ────────────────────────────────────────────────────────────────
 //                                                                   art:  size   x                     y
 const ThemeDef THEMES[] = {
-    { "SonosESP",
-      "The original - blurred album art fills the screen",
-      THEME_BG_BLUR_ART,      ART_SIZE, THEME_ART_CENTRED, THEME_ART_CENTRED, buildClassicPlayer },
+    // Row 0 was "SonosESP" (Classic, blurred art). Aura replaces it IN PLACE, so
+    // a panel that had Classic saved opens on Aura and no index has to move. The
+    // art is the full 420 square, unscaled and centred in its panel, which is the
+    // one geometry where lv_image can round its corners.
+    { "Aura",
+      "One colour from the cover repaints the whole screen",
+      THEME_BG_AURA,          ART_SIZE, THEME_ART_CENTRED, THEME_ART_CENTRED, buildAuraPlayer },
 
     { "Immersive",
       "Full-bleed colour, oversized title and large lyrics",
@@ -64,6 +68,12 @@ void themeMigrate(void) {
     wifiPrefs.putInt(NVS_KEY_THEME_VER, THEME_SCHEMA);
 }
 
+// Entry point at boot: hands off to the active theme's builder, which creates
+// scr_main and every player widget global.
+void createMainScreen() {
+    themeCurrent()->build();
+}
+
 const ThemeDef* themeCurrent(void) {
     return &THEMES[active_theme < THEME_COUNT ? active_theme : 0];
 }
@@ -75,25 +85,31 @@ void themeRestoreTrackLabels(void) {
     ThemeBuildFn b = themeCurrent()->build;
     if      (b == buildAmberPlayer)     amberRestoreTrackLabels();
     else if (b == buildImmersivePlayer) immersiveRestoreTrackLabels();
-    else                                classicRestoreTrackLabels();
+    else                                auraRestoreTrackLabels();
 }
 
-void themeApplyRadioArtist(bool radio) {
-    // Only Classic has the row height for a second line. The others keep their
-    // single scrolling line, which is also what a long programme name needs.
-    if (themeCurrent()->build == buildClassicPlayer) classicApplyRadioArtist(radio);
-}
-
+// Aura repaints itself from its own palette styles (aura_palette.cpp), so the
+// legacy art-colour animation must keep its hands off Aura widgets: a LOCAL
+// style write would freeze that widget's colour for good.
 bool themeUsesArtAccent(void) {
-    return themeCurrent()->bg != THEME_BG_FLAT;
+    ThemeBgMode bg = themeCurrent()->bg;
+    return bg != THEME_BG_FLAT && bg != THEME_BG_AURA;
 }
 
 lv_color_t themeAccentColor(void) {
-    return themeCurrent()->bg == THEME_BG_FLAT ? AMB_ACCENT : COL_ACCENT;
+    switch (themeCurrent()->bg) {
+        case THEME_BG_FLAT: return AMB_ACCENT;
+        case THEME_BG_AURA: return lv_color_hex(aura_pal.accent);
+        default:            return COL_ACCENT;
+    }
 }
 
 lv_color_t themeMutedColor(void) {
-    return themeCurrent()->bg == THEME_BG_FLAT ? AMB_TEXT3 : COL_TEXT2;
+    switch (themeCurrent()->bg) {
+        case THEME_BG_FLAT: return AMB_TEXT3;
+        case THEME_BG_AURA: return lv_color_hex(aura_pal.text3);
+        default:            return COL_TEXT2;
+    }
 }
 
 bool themeUsesBlurBg(void) {
@@ -157,6 +173,10 @@ void themeApplyBackdrop(uint32_t rgb) {
             // The blurred art image IS the backdrop — leave the screen colour alone.
             break;
 
+        case THEME_BG_AURA:
+            // Aura's ground is a palette style; auraOnCoverColour() moves it.
+            break;
+
         case THEME_BG_FLAT:
             // Fixed palette ground. Amber's whole point is that the panel does
             // not change colour with the album, so there is nothing to apply.
@@ -187,7 +207,7 @@ void themeApplyArtGeometry(lv_obj_t* img) {
 
     if (t->art_x == THEME_ART_CENTRED && t->art_y == THEME_ART_CENTRED &&
         t->art_size == ART_SIZE) {
-        // Classic: full size, centred in the art panel.
+        // Aura: full size, centred in the art panel.
         //
         // Explicitly UNSCALED. The art is decoded at ART_PX, which is exactly this
         // box, so the image must not be transformed — lv_image builds its rounded

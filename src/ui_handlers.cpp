@@ -8,6 +8,8 @@
 #include "ui_icons.h"
 #include <vector>
 #include "config.h"
+#include "aura.h"
+#include "aura_ui.h"
 #include "ui_theme.h"
 #include "lyrics.h"
 #include "position_estimate.h"
@@ -203,10 +205,10 @@ void ev_queue_item(lv_event_t* e) {
 // Navigation Event Handlers
 // ============================================================================
 void ev_devices(lv_event_t* e) {
-    // Amber draws Rooms as a modal over the player. Returns false for every
-    // other theme, which then loads the Speakers screen as before.
+    // Amber draws Rooms as its own modal over its player. Every other theme gets
+    // the Aura Rooms drawer, which builds itself over whatever screen is up.
     if (amberShowRooms()) return;
-    lv_screen_load(scr_devices);
+    auraShowRooms();
 }
 
 void ev_queue(lv_event_t* e) {
@@ -224,20 +226,16 @@ void ev_queue(lv_event_t* e) {
     }
     queue_fetch_start_index = start;
     queue_fetch_requested   = true;
-    refreshQueueList();
-    // Amber draws the queue as a drawer over the player. The windowed fetch above
-    // is requested either way, so the drawer and the screen show the same data.
+    // Amber draws its own queue drawer over its player; every other theme gets
+    // the Aura one. The windowed fetch above is requested either way.
     if (amberShowQueue()) return;
-    lv_screen_load(scr_queue);
+    auraShowQueue();
 }
 
 void ev_settings(lv_event_t* e) {
-    // General, not Speakers. createSettingsScreen() aliases scr_settings to
-    // scr_devices because it runs BEFORE createGeneralScreen() and needs a screen
-    // that already exists; by the time anyone taps the gear, General is built.
-    // The design canvas opens Settings on General, and it is the page whose
-    // controls are least likely to need a network round-trip to be meaningful.
-    lv_screen_load(scr_general ? scr_general : scr_settings);
+    // Every theme's gear opens the Aura settings on Appearance: the section
+    // whose controls never need a network round-trip to mean something.
+    auraOpenSettings(AURA_SET_APPEARANCE);
 }
 
 void ev_back_main(lv_event_t* e) {
@@ -2282,6 +2280,9 @@ static void displayCompletedArt() {
         // Panel bg changes in setBackgroundColor are invisible (panels are transparent)
         // but slider_progress indicator/knob + button pressed highlights still update.
         setBackgroundColor(dominant_color);
+        // Aura's palette (player, drawers, Library, Settings, faces) follows the
+        // cover for every theme; the legacy animation above skips Aura widgets.
+        auraOnCoverColour(dominant_color);
         color_ready = false;
     }
     xSemaphoreGive(art_mutex);
@@ -2944,17 +2945,21 @@ void processUpdates() {
     UIUpdate_t upd;
     bool need = false;
     bool queue_updated = false;
+    bool groups_updated = false;
     while (xQueueReceive(sonos.getUIUpdateQueue(), &upd, 0)) {
         need = true;
-        if (upd.type == UPDATE_QUEUE) queue_updated = true;
+        if (upd.type == UPDATE_QUEUE)  queue_updated = true;
+        if (upd.type == UPDATE_GROUPS) groups_updated = true;
     }
     if (need && (millis() - lastUpdate > 200)) { updateUI(); lastUpdate = millis(); }
     else displayCompletedArt();  // Run even without Sonos events (e.g. art ready while polling suppressed)
     // Auto-refresh queue list if the queue screen is visible when new data arrives
-    if (queue_updated) {
-        if (lv_screen_active() == scr_queue) refreshQueueList();
-        // The Amber drawer floats over scr_main, so the screen check above can
-        // never be true for it.
-        amberRefreshQueue();
-    }
+    if (queue_updated) amberRefreshQueue();   // no-op unless Amber's drawer is open
+    // Latched from the drained events, not keyed on whether updateUI() ran: an
+    // event inside the 200 ms window must still reach an open drawer.
+    uint32_t aura_what = (queue_updated ? AURA_UPD_QUEUE : 0) | (groups_updated ? AURA_UPD_GROUPS : 0);
+    if (aura_what) auraDrawersNotify(aura_what);
+    // updateUI() returns early on several paths (line-in, TV, no device), so the
+    // Aura player is synced here, after it, on every pass. Cheap when unchanged.
+    auraPlayerSync();
 }

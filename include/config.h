@@ -509,13 +509,13 @@
 #define NVS_KEY_REBOOT_LOG      "reboot_log"     // restart history blob, reboot_log.h (<=15 chars)
 #define NVS_KEY_THEME           "theme"         // player theme index (see ui_theme.h)
 #define NVS_KEY_THEME_VER       "theme_v"       // theme-index schema version (<=15 chars)
-// Index into THEMES[] (ui_theme.cpp): 0 SonosESP, 1 Immersive, 2 Amber.
+// Index into THEMES[] (ui_theme.cpp): 0 Aura (replaced SonosESP in place), 1 Immersive, 2 Amber.
 //
 // ONLY applies to a device with no saved choice — themeLoad() passes this as the
 // getInt() fallback, so anyone who has ever picked a theme keeps it. A fresh
 // flash does not erase NVS either, so this changes what NEW installs look like,
 // not what existing users wake up to.
-#define DEFAULT_THEME           2               // Amber
+#define DEFAULT_THEME           0               // Aura
 #define NVS_KEY_OTA_CHANNEL     "ota_channel"
 #define NVS_KEY_LYRICS          "lyrics"
 #define NVS_KEY_SHELF_CLOCK     "shelf_clock"    // Amber: clock in the player shelf (#199)

@@ -11,6 +11,8 @@
 #include "lyrics.h"
 #include "clock_screen.h"
 #include "clock_face.h"
+#include "aura.h"
+#include "aura_ui.h"
 #include "ui_theme.h"
 #include "ui_boot_screen.h"
 #include <esp_flash.h>
@@ -586,6 +588,10 @@ void setup() {
     // dispatches to the active theme's builder. Clamps stale/invalid indices.
     themeMigrate();   // rewrite pre-1.16 indices (Ambient was removed)
     themeLoad();
+    // Aura's shared palette styles must exist before ANY screen is built: the
+    // drawers, Library and Settings use them under every theme, not just Aura.
+    auraInit();
+    auraPrefsLoad();
 
     createMainScreen();
     playbackPositionInit();   // the timer that keeps the progress bar moving

@@ -2,6 +2,7 @@
 #include "battery.h"
 #include "scanout_diag.h"
 #include "config.h"
+#include "aura_devnav.h"
 #include <esp_heap_caps.h>
 #include <esp_task_wdt.h>
 
@@ -188,6 +189,11 @@ void screenshotPoll(void) {
                 } else if (scanoutSerialCommand(cmd)) {
                     // "scanout" / "scanout nvs" / "scanout erase" - display scan-out counters
                 }
+#if AURA_DEV_NAV
+                else if (auraDevNavCommand(cmd)) {
+                    // "nav ..." - dev builds only, see aura_devnav.cpp
+                }
+#endif
             }
             n = 0;
         } else if (n < sizeof(cmd) - 1) {
