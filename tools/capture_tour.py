@@ -4,14 +4,17 @@
     python tools/capture_tour.py COM9
     python tools/capture_tour.py COM9 --gif docs/public/sonosESP.gif
     python tools/capture_tour.py COM9 --only player,queue,rooms
+    python tools/capture_tour.py COM9 --nav          # AURA_DEV_NAV builds only
 
 Prompts for each screen, waits for you to navigate there, then captures it over
 the serial port using the same protocol as tools/screenshot.py. Press Enter to
 shoot, 's' to skip a screen, 'r' to retake the last one.
 
-Why it prompts rather than driving the UI: the firmware has no remote-navigation
-command, and adding one would mean a serial control surface in production
-firmware plus a reflash, to save a few minutes of tapping. Not worth it.
+With --nav the tour drives itself: before each shot it sends the screen's
+`nav ...` command (src/aura/aura_devnav.cpp) and waits for it to settle. That
+command is COMPILED OUT of release firmware, so --nav needs a dev build:
+    PLATFORMIO_BUILD_FLAGS="-DAURA_DEV_NAV=1" pio run -e esp32_4inch
+On a release build, leave --nav off and tap through the prompts.
 
 Requires: pyserial, Pillow.  (pip install pyserial pillow)
 """
@@ -19,6 +22,7 @@ Requires: pyserial, Pillow.  (pip install pyserial pillow)
 import argparse
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
@@ -27,41 +31,73 @@ except ImportError:
     sys.exit("cannot import tools/screenshot.py - run this from the repo root")
 
 try:
+    import serial
+except ImportError:
+    sys.exit("pyserial missing:  pip install pyserial")
+
+try:
     from PIL import Image
 except ImportError:
     sys.exit("Pillow missing:  pip install pillow")
 
 
-# name, filename stem, what to do before shooting, how long it holds in the GIF
+# name, filename stem, what to do before shooting, the --nav commands, seconds to
+# let them settle, how long the frame holds in the GIF (ms).
+# Settings sections are `nav set N` in AuraSection order (include/aura_ui.h):
+# 0 Appearance, 1 Screen, 2 Clock, 3 Speakers, 4 Network, 5 System.
 TOUR = [
-    ("player",   "01-player",
-     "The player, with a track playing and its artwork loaded", 2600),
-    ("lyrics",   "02-lyrics",
-     "Same screen, once synced lyrics appear in the shelf (LRC chip lights)", 2200),
-    ("queue",    "03-queue",
-     "Tap the queue chip - the drawer slides in from the right", 2000),
-    ("rooms",    "04-rooms",
-     "Dismiss the drawer, then tap the room pill - the Rooms card", 2000),
-    ("general",  "05-settings-general",
-     "Dismiss, tap the gear - Settings opens on General", 1800),
-    ("speakers", "06-settings-speakers",
-     "Settings > Speakers", 1600),
-    ("groups",   "07-settings-groups",
-     "Settings > Groups", 1600),
-    ("sources",  "08-settings-sources",
-     "Settings > Sources", 1600),
-    ("display",  "09-settings-display",
-     "Settings > Display", 1600),
-    ("wifi",     "10-settings-wifi",
-     "Settings > WiFi", 1600),
-    ("clock",    "11-settings-clock",
-     "Settings > Clock", 1600),
-    ("update",   "12-settings-update",
-     "Settings > Update", 1600),
-    ("saver",    "13-screensaver",
-     "Leave the panel idle until the clock face appears "
-     "(Settings > Clock > Inactivity timeout = 1 min makes this quick)", 2600),
+    ("player",     "01-player",
+     "The player, with a track playing and its artwork loaded",
+     ["nav player"], 1.5, 2600),
+    ("lyrics",     "02-lyrics",
+     "Same screen, once synced lyrics appear over the cover",
+     ["nav lyrics"], 2.0, 2200),
+    ("queue",      "03-queue",
+     "Tap the queue button - the Queue drawer slides in",
+     ["nav queue"], 1.5, 2000),
+    ("rooms",      "04-rooms",
+     "Dismiss the drawer, then tap the room name - the Rooms drawer",
+     ["nav rooms"], 1.5, 2000),
+    ("library",    "05-library",
+     "Dismiss the drawer, then tap the library button",
+     ["nav library"], 2.0, 2000),
+    ("appearance", "06-settings-appearance",
+     "Back to the player, tap the gear - Settings opens on Appearance",
+     ["nav set 0"], 1.0, 1800),
+    ("screen",     "07-settings-screen",
+     "Settings > Screen",
+     ["nav set 1"], 1.0, 1600),
+    ("clockset",   "08-settings-clock",
+     "Settings > Clock",
+     ["nav set 2"], 1.0, 1600),
+    ("speakers",   "09-settings-speakers",
+     "Settings > Speakers",
+     ["nav set 3"], 1.0, 1600),
+    ("network",    "10-settings-network",
+     "Settings > Network",
+     ["nav set 4"], 1.0, 1600),
+    ("system",     "11-settings-system",
+     "Settings > System",
+     ["nav set 5"], 1.0, 1600),
+    # The photo backdrop downloads on every clock entry and takes ~10 s or more;
+    # until it lands the face sits on black. Hence the long settle.
+    ("clock",      "12-clock",
+     "Leave the panel idle until the clock face appears, then wait for the photo "
+     "(Settings > Clock > inactivity timeout = 1 min makes this quick)",
+     ["nav clock"], 20.0, 2600),
 ]
+
+
+def send_nav(port_name, baud, cmds, settle):
+    """Send the dev-build `nav ...` commands, then give the screen time to draw."""
+    with serial.Serial(port_name, baud, timeout=0.1) as port:
+        time.sleep(0.2)
+        port.reset_input_buffer()
+        for c in cmds:
+            port.write((c + "\n").encode("ascii"))
+            port.flush()
+            time.sleep(0.3)
+    time.sleep(settle)
 
 
 def shoot(port, baud, timeout, path, scale):
@@ -97,7 +133,7 @@ def build_gif(frames, out, loop=0):
 
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     # ADAPTIVE palette per frame, not a shared web palette: these screens are
-    # mostly one warm ramp plus a gold accent, and the 216-colour web palette
+    # mostly one colour ramp plus an accent, and the 216-colour web palette
     # visibly banded the artwork and the progress fill.
     imgs[0].save(
         out,
@@ -128,6 +164,9 @@ def main():
                     help="also build a GIF here, e.g. docs/public/sonosESP.gif")
     ap.add_argument("--only", default=None,
                     help="comma-separated screen names to capture, e.g. player,queue")
+    ap.add_argument("--nav", action="store_true",
+                    help="drive the panel with `nav` commands instead of prompting "
+                         "(AURA_DEV_NAV builds only)")
     args = ap.parse_args()
 
     tour = TOUR
@@ -141,14 +180,31 @@ def main():
 
     os.makedirs(args.shots, exist_ok=True)
     print("Capturing %d screen(s) from %s" % (len(tour), args.port))
-    print("Enter = shoot, s = skip, r = retake the one just taken, q = stop\n")
+    if not args.nav:
+        print("Enter = shoot, s = skip, r = retake the one just taken, q = stop\n")
 
     frames = []
     i = 0
     while i < len(tour):
-        name, stem, instruction, hold = tour[i]
+        name, stem, instruction, nav, settle, hold = tour[i]
         path = os.path.join(args.shots, stem + ".png")
         print("[%d/%d] %s" % (i + 1, len(tour), name))
+
+        if args.nav:
+            print("    %s" % ", ".join(nav))
+            try:
+                send_nav(args.port, args.baud, nav, settle)
+            except Exception as e:
+                print("    nav failed: %s - stopping" % e)
+                break
+            if shoot(args.port, args.baud, args.timeout, path, args.scale):
+                frames.append((path, hold))
+            else:
+                print("    not counted")
+            i += 1
+            print()
+            continue
+
         print("    %s" % instruction)
         try:
             key = input("    > ").strip().lower()
@@ -174,6 +230,12 @@ def main():
         else:
             print("    not counted - fix and press Enter to retry, or s to skip")
         print()
+
+    if args.nav:
+        try:
+            send_nav(args.port, args.baud, ["nav player"], 0)   # leave the clock
+        except Exception:
+            pass
 
     print("captured %d screen(s)" % len(frames))
     if args.gif:
