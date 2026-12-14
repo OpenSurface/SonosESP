@@ -18,13 +18,13 @@ No soldering and no code: you plug a GUITION 4-inch or 7-inch touchscreen into y
 
 ### [Install in your browser — no toolchain required](https://opensurface.github.io/SonosESP/)
 
-[Features](#features) · [Hardware](#hardware) · [Install](#installation) · [Setup](#first-time-setup) · [Music sources](#music-sources) · [Themes](#player-themes) · [Screensaver](#screensaver-themes) · [Updating](#updating) · [FAQ](#faq) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Contributing](#contributing)
+[Features](#features) · [Hardware](#hardware) · [Install](#installation) · [Setup](#first-time-setup) · [Library](#music-sources) · [Themes](#player-themes) · [Clock](#clock-faces) · [Updating](#updating) · [FAQ](#faq) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Contributing](#contributing)
 
 </div>
 
 ---
 
-![SonosESP Sonos touchscreen controller on a 4-inch ESP32-P4 panel: the Amber now-playing screen with album art, the next track, playback controls and volume](docs/public/sonosESP.gif)
+![SonosESP on a 4-inch ESP32-P4 panel: the Aura player, which takes its colours from the album cover, with the cover on the left and the track, playback controls and volume on the right](docs/public/aura/hero.webp)
 
 **Getting started takes a few minutes:** [install it from your browser](#installation), [join your Wi-Fi and pick a speaker](#first-time-setup) on the panel, and press play. Everything after that, including updates, happens on the screen.
 
@@ -35,32 +35,51 @@ SonosESP is a dedicated Sonos remote that sits on a shelf, a desk or a bedside t
 **Playing music**
 
 - Play and pause, skip, go back, shuffle, repeat, volume and mute. Drag the progress bar to jump around in a track.
-- Browse everything your system offers: your music library and shares, Sonos Playlists, Favorites, internet radio and the queue. See [Music sources](#music-sources).
+- Browse everything your system offers in the **Library**: Favorites, Sonos Playlists, internet radio, your music library and shares, and Line-In. See [Music sources](#music-sources).
 - Favorites and playlists from Spotify, Apple Music and other services play straight from the panel, because your speakers already hold the logins.
-- A queue you can open over the player, with Shuffle and Clear.
-- A sleep timer with 15, 30, 45, 60 and 90 minute presets, plus +15 and Turn off. It uses the speaker's own timer, so one you set by voice or in the Sonos app shows up here too.
-- Dedicated screens for TV audio from a soundbar and for line-in.
+- A queue drawer: tap the queue icon at the end of the line under the cover. It has Shuffle and Clear, and Clear asks "Sure?" first.
+- A sleep timer (the timer button under the volume) with 15, 30, 45, 60 and 90 minute presets. While it runs it shows the minutes left and when the music stops, with presets to change it and Turn off. It uses the speaker's own timer, so one you set by voice or in the Sonos app shows up here too.
+- TV audio from a soundbar and line-in get their own look, with the input named over the cover.
 
 **Rooms and speakers**
 
-- Switch between rooms from the player, and set each room's volume.
-- Create and break speaker groups, and set group volume.
+- Tap the room name at the top of the player to open **Rooms**: switch rooms, and set the volume of the group you control.
+- Group speakers from the same list: **+** adds a room to your group, **−** takes it out, and **Ungroup** splits the group. **Settings → Speakers** has the same list.
 - Battery levels for portables such as Move and Roam: green from 50%, yellow from 20%, red and blinking below that.
 - Bonded Subs, surrounds and the hidden half of a stereo pair stay out of the speaker list, so you pick rooms rather than individual boxes.
 
 **On the screen**
 
-- Album art. On the SonosESP and Immersive themes the screen takes its colour from the cover; Amber keeps its own warm palette.
-- Synced lyrics from [LRCLIB](https://lrclib.net/) that follow the song line by line. No API key needed.
-- Three player themes and five clock faces. See [Player themes](#player-themes) and [Screensaver themes](#screensaver-themes).
-- An optional clock screensaver with weather from [Open-Meteo](https://open-meteo.com/) and a daily photo background from Bing.
-- Auto-dim after a quiet spell, and night hours when the screen rests darker or switches off.
+- Album art, and since 2.5.0 the **Aura** look: one colour from the cover repaints the whole screen (the player, the drawers, the clock and Settings) and fades to the next on a track change. Immersive fills the screen with the cover's colour; Amber keeps its own warm palette.
+- Synced lyrics from [LRCLIB](https://lrclib.net/), shown on Aura as a reel over the cover that slides line by line. No API key needed.
+- Three player themes (Aura, Immersive and Amber) and five clock faces (Aura, Duo, Dial, Quiet and Amber). See [Player themes](#player-themes) and [Clock faces](#clock-faces).
+- A clock with weather from [Open-Meteo](https://open-meteo.com/) and a daily photo background from Bing. It can come up when the panel is resting, or be the home screen.
+- Auto-dim after a quiet spell, and a night mode that keeps the screen darker or off between two times.
 - Accented titles and artists display properly (Beyoncé, Björk, Sigur Rós).
 
 **Looking after itself**
 
 - OTA (over-the-air) updates from the panel, on a Stable or Nightly channel. Interrupted downloads pick up where they stopped, and a bad update rolls itself back.
-- A restart history in **Settings → General** that lists the last eight restarts and why each happened. See [Troubleshooting](docs/TROUBLESHOOTING.md#the-panel-restarted-on-its-own).
+- A restart history in **Settings → System → Recent restarts** that lists the last eight restarts and why each happened. See [Troubleshooting](docs/TROUBLESHOOTING.md#the-panel-restarted-on-its-own).
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/public/aura/lyrics.webp" alt="Synced lyrics as a reel over the album cover, with the current line bright and the next lines dimmed"/></td>
+    <td width="50%"><img src="docs/public/aura/rooms.webp" alt="The Rooms drawer: the room this panel controls with its volume, and a button to find the other speakers"/></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Lyrics over the cover</sub></td>
+    <td align="center"><sub>Rooms and grouping</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/public/aura/library.webp" alt="The Library: tiles for Favorites, Sonos Playlists, Internet Radio, Music Library, Music Shares and Line-In"/></td>
+    <td width="50%"><img src="docs/public/aura/clock-duo.webp" alt="The Duo clock face: the album cover beside a large clock, the weather and an hourly forecast, with play controls"/></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>The Library</sub></td>
+    <td align="center"><sub>The Duo clock face</sub></td>
+  </tr>
+</table>
 
 The [full feature list](https://opensurface.github.io/SonosESP/guide/features) on the docs site goes into more detail.
 
@@ -168,16 +187,16 @@ Do not leave out `boot_app0.bin`: without it, a board that was updated over the 
 
 ## First-time setup
 
-On a 7-inch you may see the colour-bar screen first (see [Hardware](#hardware)). After that, a boot screen checks **Display**, **Wi-Fi** and **Speakers**. On a fresh install Wi-Fi says *Not configured*, which is expected, and then the player opens showing *Not Playing*.
+On a 7-inch you may see the colour-bar screen first (see [Hardware](#hardware)). After that, a boot screen checks **Display**, **Wi-Fi** and **Speakers**. On a fresh install Wi-Fi says *Not configured*, which is expected, and then the panel shows *No speakers found*, with **Search again** and **Wi-Fi settings** buttons.
 
-1. **Join your Wi-Fi.** Tap the **gear** on the player to open Settings. Choose **WiFi** in the left-hand menu and tap **Scan**. Pick your network, type the password on the on-screen keyboard and tap **Connect**.
-2. **Find your speakers.** Choose **Speakers** in the menu, tap **Scan**, then tap the room you want to control.
-3. **Play something.** Head back to the player and you are done.
+1. **Join your Wi-Fi.** Tap **Wi-Fi settings** (or the **gear**, then **Network**). Tap **Change**, then **Scan**. Pick your network, type the password on the on-screen keyboard and tap **Connect**.
+2. **Find your speakers.** Tap **Search again**, on the *No speakers found* screen or in **Settings → Network**. The search takes about 20 seconds and fills its button as it goes. When it finds speakers, **Rooms** opens: tap the room you want to control.
+3. **Play something.** Tap **Open library** or **Favorites** on the player, pick something, and you are done.
 
 Two things worth setting while you are in there:
 
-- **Your time zone.** The clock starts on UTC. Change it in **Settings → Clock → Time Zone**.
-- **The clock screensaver.** It is off until you turn it on in **Settings → Clock → Activate clock**: choose *On inactivity*, *When paused* or *When stopped*.
+- **Your time zone.** The clock starts on UTC. Change it in **Settings → Clock → Time zone**.
+- **The clock.** It is off until you set **Settings → Clock → Show the clock** to *On inactivity*, *When paused* or *When stopped* (the default is *Never*). Or make the clock your home screen in **Settings → Appearance → Home screen**.
 
 Your Wi-Fi details and settings are saved on the panel and survive restarts and updates. Next time it starts, it reconnects to the speaker you picked by itself.
 
@@ -185,57 +204,70 @@ If Wi-Fi will not connect or no speakers appear, the usual reasons are a 5 GHz-o
 
 ## Music sources
 
-The Sources screen shows what your household actually has. It asks your speaker what it has rather than using a fixed list, so what you see matches your system.
+The **Library** shows what your household actually has. Open it with the Library button beside the room name on the player, or with **Open library** or **Favorites** when nothing is playing. It asks your speaker what it has rather than using a fixed list, so what you see matches your system.
 
 | Source | What is in it |
 |---|---|
+| **Favorites** | Everything saved in the Sonos app, including streaming-service playlists and mixes |
+| **Sonos Playlists** | Your saved queues |
+| **Internet Radio** | Radio stations and shows |
 | **Music Library** | Artists, albums, genres, composers, tracks and imported playlists from your network share |
 | **Music Shares** | The network (SMB/NAS) shares Sonos has indexed |
-| **Sonos Playlists** | Your saved queues |
-| **Favorites** | Everything saved in the Sonos app, including streaming-service playlists and mixes |
-| **Internet Radio** | Radio stations and shows |
-| **Queue** | What is queued right now |
 | **Line-In** | The analogue input, on players that have one |
 
-Folders nest as deep as they go, with a back arrow and a breadcrumb so you know where you are. Long lists load in pages with **Load more**, so even a very long queue is reachable.
+Folders nest as deep as they go, with a back arrow so you can always step out. Long lists load in pages with **Load more**. The queue is not in the Library: it has its own drawer on the player.
+
+The Library button is on the Aura player. On Immersive and Amber, switch to Aura in **Settings → Appearance** to browse.
 
 **Streaming services:** anything you have saved in the Sonos app plays from the panel, with no sign-in on the device. You cannot search a service's whole catalogue from the panel; add what you want in the Sonos app and it shows up here. More in the [music sources guide](https://opensurface.github.io/SonosESP/guide/sources).
 
 ## Player themes
 
-Pick one in **Settings → General → Theme**.
+Pick one in **Settings → Appearance**: tap one of the three tiles at the top.
 
 | Theme | Look |
 |---|---|
-| **Amber** *(default)* | A flat, warm panel. Artwork down the left with a shelf underneath for the next track, the current lyric or an optional clock; every control always visible on the right |
-| **SonosESP** | The original: blurred album art fills the screen behind the player. You can turn the blur off in **Settings → Display** |
-| **Immersive** | Full-bleed colour, an oversized title and large lyrics |
+| **Aura** *(default)* | Colour from the cover. One colour from the album art repaints the whole screen. The cover sits on the left with the clock or the next track under it; the controls are on the right |
+| **Immersive** | The cover fills the room: full-bleed colour, an oversized title and large lyrics |
+| **Amber** | Warm and flat. Artwork down the left with a shelf underneath for the next track, the current lyric or an optional clock; every control always visible on the right |
 
-All three have the sleep timer and the battery indicator. The old Ambient theme was removed in v2.0.0; panels that used it moved to Amber automatically.
+![Settings, Appearance: the three theme tiles, Aura, Immersive and Amber, with the Home screen choice under them](docs/public/aura/settings-appearance.webp)
 
-## Screensaver themes
+All three have the sleep timer and the battery indicator. Aura replaced the old SonosESP theme in 2.5.0, and a panel that used it opens on Aura after the update. The Ambient theme was removed in v2.0.0; panels that used it moved to Amber automatically.
 
-The clock screensaver is off by default. Turn it on in **Settings → Clock → Activate clock**, and choose a look in the **Face** setting just below. Every face can show the daily photo background and the weather.
+## Clock faces
+
+The clock is off by default. Turn it on in **Settings → Clock → Show the clock**, and choose a look under **Face**, which shows a preview of each. Every face can show the daily photo background and the weather. You can also make the clock your home screen: **Settings → Appearance → Home screen → Clock with player**. Tap it for the player, and it comes back 15 seconds after your last touch.
 
 | Face | Look |
 |---|---|
-| **StandBy** | Oversized overlapping digits, tinted from the album art |
-| **Orbit** | A light clock with a live sun-path arc and a temperature curve |
-| **Monolith** | Hours stacked over minutes, with a details column |
-| **Horizon** | Centred clock over an ambient glow, with a 6-hour forecast |
-| **Amber** *(default)* | Warm flat clock with weather, a forecast and the paused track. Matches the Amber player |
+| **Aura** | Big digits, the forecast and the player |
+| **Duo** *(default)* | The cover beside the clock, with play controls |
+| **Dial** | Hands, with the track around the rim |
+| **Quiet** | Just the time |
+| **Amber** | Warm flat clock with weather, a forecast and the paused track. Matches the Amber player |
 
-With a sleep timer running, the Amber face shows when the music stops, for example **UNTIL 22:15**. Touch the screen to go back to the player. Screenshots and more in the [themes guide](https://opensurface.github.io/SonosESP/guide/themes).
+<table>
+  <tr>
+    <td width="50%"><img src="docs/public/aura/clock-aura.webp" alt="The Aura clock face: large digits, the date, the weather and a six-hour forecast, with the playing track at the bottom"/></td>
+    <td width="50%"><img src="docs/public/aura/clock-dial.webp" alt="The Dial clock face: an analogue clock beside the date, the weather and the playing track"/></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Aura</sub></td>
+    <td align="center"><sub>Dial</sub></td>
+  </tr>
+</table>
+
+With a sleep timer running, the Aura face shows when the music stops, for example **Until 22:15** (Amber shows **UNTIL 22:15**). The play controls on the faces work without leaving the clock; tap anywhere else to go back to the player. Panels on the StandBy, Orbit, Monolith or Horizon faces, which were removed in 2.5.0, move to Duo. More in the [themes guide](https://opensurface.github.io/SonosESP/guide/themes).
 
 ## Updating
 
-Once SonosESP is installed you never need to plug the panel into a computer again. Open **Settings → Update** and tap **Check for Updates**, then **Install Update**. The panel also shows a small notice when a new version is out.
+Once SonosESP is installed you never need to plug the panel into a computer again. Open **Settings → System** and tap **Check now**, then **Install update**. When a new version is out, the panel also shows a small popup, *Version X is ready*; tap **Update** on it to go straight to Settings → System.
 
-- **Channels:** choose **Stable** or **Nightly** in the **Channel** setting. Nightly gets changes first and can break.
+- **Channels:** choose **Stable** or **Nightly** in **Settings → System → Channel**. Nightly gets changes first and can break.
 - **The right build, automatically:** the panel downloads the build for its own screen size and chip revision. A build for the wrong chip revision is refused at the end of the download and never activated, so your panel keeps running its current version.
 - **Interrupted downloads resume** from where they stopped, so `Resuming from 47%…` means it is working. The finished download is checked against the SHA-256 checksum GitHub publishes for it.
 - **A safety net:** after an update the new version runs on trial for its first minute. If it crashes or hangs in that time, the panel goes back to the version it had.
-- **No blue flashes:** the screen no longer flashes blue when you save a setting or the panel restarts. The same fix should cover updates, but you can only see that from the update after 2.4.1: an update is written by the version you are upgrading from, so the install of 2.4.1 itself may still flash.
 
 If an update fails, see [Troubleshooting](docs/TROUBLESHOOTING.md#updates-fail-or-stop-partway). More in the [updating guide](https://opensurface.github.io/SonosESP/guide/updates).
 
@@ -246,9 +278,9 @@ SonosESP has no account and no cloud of its own. What it does send is small:
 - **A start-up count.** About 90 seconds after it starts, the panel sends one anonymous "panel started" count carrying only the firmware version and screen size.
 - **A rollback report.** If an update ever fails and rolls back, it sends one more count saying which version failed.
 
-No device ID, Wi-Fi name or music information is sent. You can switch both counts off in **Settings → General → Anonymous stats → Count this panel**.
+No device ID, Wi-Fi name or music information is sent. You can switch both counts off in **Settings → System → Count this panel**.
 
-Everything else the panel fetches (lyrics, weather, clock photos, album art and updates) it asks for directly from those services. If weather is set to auto-detect your location, it looks that up from your IP address. [PRIVACY.md](PRIVACY.md) lists every request in plain English.
+Everything else the panel fetches (lyrics, weather, clock photos, album art and updates) it asks for directly from those services. If the weather location is left on **Where I am** (the default), it looks that up from your IP address. [PRIVACY.md](PRIVACY.md) lists every request in plain English.
 
 ## FAQ
 
@@ -285,7 +317,7 @@ The two that catch people out most often:
 - **The board has two USB-C ports** and only one talks to a computer. If nothing appears, try the other port first.
 - **Wi-Fi is 2.4 GHz only.** If your router uses one name for both 2.4 and 5 GHz, that is a common reason setup fails.
 
-Still stuck? [Open an issue](https://github.com/OpenSurface/SonosESP/issues) and say which panel you have and which version it runs (it is shown under **Settings** at the top of the menu).
+Still stuck? [Open an issue](https://github.com/OpenSurface/SonosESP/issues) and say which panel you have and which version it runs (it is shown at the top of **Settings → System**, and **About** there shows the screen size).
 
 ## Building from source
 
