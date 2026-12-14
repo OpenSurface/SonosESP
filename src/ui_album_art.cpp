@@ -304,7 +304,8 @@ static void color_anim_cb(void* var, int32_t t) {
     if (btn_queue) lv_obj_set_style_bg_color(btn_queue, bright, LV_STATE_PRESSED);
 
     // Theme backdrop rides the same interpolation, so an ambient background
-    // cross-fades between tracks instead of snapping. No-op for the Classic theme.
+    // cross-fades between tracks instead of snapping. Never reached for Aura and
+    // Amber: color_anim_cb returns early when themeUsesArtAccent() is false.
     themeApplyBackdrop(((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b);
 }
 

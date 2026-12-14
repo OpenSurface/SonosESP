@@ -1977,7 +1977,7 @@ static void displayCompletedArt() {
         art_dsc.data_size   = ART_PX * ART_PX * 2;
         art_dsc.data        = (const uint8_t*)art_buffer;
         lv_image_set_src(img_album, &art_dsc);
-        themeApplyArtGeometry(img_album);   // HERO (Classic) vs THUMB (Immersive)
+        themeApplyArtGeometry(img_album);   // centred full size (Aura) vs scaled (Immersive/Amber)
         artFadeIn(img_album);               // fade up; see the note on artFadeIn
         lv_obj_set_hidden(img_album, false);
         lv_obj_set_hidden(art_placeholder, true);

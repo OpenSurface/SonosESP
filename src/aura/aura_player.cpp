@@ -22,7 +22,8 @@
  * The globals that ARE shown - lbl_title/artist/album, lbl_time(_remaining),
  * slider_progress, slider_vol, lbl_device_name, img_album, art_placeholder and
  * the line-in / TV heroes - only ever receive text, values and HIDDEN flags from
- * shared code, never colours (THEME_BG_FLAT keeps color_anim_cb out).
+ * shared code, never colours (themeUsesArtAccent() is false for THEME_BG_AURA,
+ * which keeps color_anim_cb out).
  *
  * auraPlayerSync() re-asserts the whole layout for the current mode on every
  * call, because the mode handlers hide, unhide and restyle the shared globals
@@ -1157,7 +1158,7 @@ void buildAuraPlayer(void) {
     lv_obj_add_event_cb(s_scr, onScreenLoad, LV_EVENT_SCREEN_LOAD_START, nullptr);
 
     // Created for the contract (shared code hides/unhides it); never given a
-    // source, because THEME_BG_FLAT keeps the blurred art off.
+    // source: nothing generates a blurred backdrop any more.
     img_blur_bg = lv_image_create(s_scr);
     park(img_blur_bg);
 
