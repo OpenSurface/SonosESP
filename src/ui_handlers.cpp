@@ -2282,7 +2282,7 @@ static void displayCompletedArt() {
         setBackgroundColor(dominant_color);
         // Aura's palette (player, drawers, Library, Settings, faces) follows the
         // cover for every theme; the legacy animation above skips Aura widgets.
-        auraOnCoverColour(dominant_color);
+        auraOnCoverColour(aura_cover_rgb);
         color_ready = false;
     }
     xSemaphoreGive(art_mutex);
