@@ -43,8 +43,6 @@ network's name and **Connected · good signal** (or fair, or weak), with the
 panel's **IP address** and its **Signal** in dBm underneath. That is handy when
 you're choosing where to put the panel.
 
-![Settings, Network: the Wi-Fi card with Change, the IP address and signal, and Speakers with Search again](/aura/settings-network.webp)
-
 If it doesn't connect, a line under the password box says why:
 
 | Message | What to do |
