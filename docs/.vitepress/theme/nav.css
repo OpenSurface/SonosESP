@@ -1,0 +1,102 @@
+/* ═════════════════════════════════════════════════════════════════════════
+   The top bar and the phone menu. Everything about them lives in this file
+   and nowhere else (custom.css is the rest of the site).
+
+   VitePress paints the bar as ONE surface, .VPNavBar::before, which on guide
+   pages starts after the sidebar column. Here it spans the window, so the
+   band never stops short of an edge, and nothing else in the bar carries a
+   background of its own.
+   ═════════════════════════════════════════════════════════════════════════ */
+
+:root, .dark, .home-page {
+  --vp-nav-height: 64px;
+  --vp-nav-logo-height: 28px;
+  --vp-nav-bg-color: var(--au-nav-bg);
+  --vp-nav-backdrop-filter: blur(20px) saturate(1.5);
+  --vp-nav-divider-color: var(--au-line);
+  --vp-nav-screen-bg-color: var(--au-ground);
+  --vp-local-nav-bg-color: var(--au-nav-bg);
+}
+
+/* One full-width surface with one hairline under it. */
+.VPNavBar.has-sidebar { --vp-nav-col-offset: 0px; }
+.VPNavBar::before { box-shadow: 0 1px 0 var(--au-line); }
+.VPNavBar .divider { display: none; }
+@media (min-width: 960px) {
+  /* The sidebar's own strip behind the bar would double the band there. */
+  .VPSidebar .curtain { display: none; }
+}
+
+/* ── title ── */
+.VPNavBarTitle .title { font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
+.VPNavBarTitle .title .logo { margin-inline-end: 10px; border-radius: 8px; }
+
+/* ── links ── */
+.VPNavBarMenuLink.VPNavMenuLink { font-size: 14px; font-weight: 500; color: var(--au-ink2); }
+.VPNavBarMenuLink.VPNavMenuLink:hover,
+.VPNavBarMenuLink.VPNavMenuLink.active { color: var(--au-ink); }
+/* "Install" is the capsule at the end of the bar, so the menu does not say it
+   twice. It stays in the phone menu. */
+.VPNavBarMenu li:has(> .VPNavBarMenuLink[href$='/guide/install']) { display: none; }
+
+/* ── search ── */
+.VPNavBarSearchButton {
+  border-radius: 999px !important; background: var(--au-fill2) !important;
+  border: 1px solid var(--au-line) !important;
+}
+/* Below tablet width the search button is only its icon. */
+@media (max-width: 767px) {
+  .VPNavBarSearchButton { background: transparent !important; border-color: transparent !important; }
+}
+
+/* ── Support and Install ── */
+.nav-cta, .nav-support {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none;
+  height: 36px; padding: 0 16px; border-radius: 999px;
+  font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap;
+  transition: background-color .2s ease, border-color .2s ease, color .2s ease;
+}
+/* --nav-acc is the home page's moving accent (HomePage.vue sets it on <html>);
+   everywhere else the capsule is the site's own accent. */
+.nav-cta {
+  margin-inline-start: 10px;
+  background: var(--nav-acc, var(--au-accent-fill)); color: var(--au-on-accent);
+  transition: background-color 1.1s cubic-bezier(.4, 0, .2, 1), filter .2s ease;
+}
+.nav-cta:hover { filter: brightness(1.08); }
+.nav-support {
+  margin-inline-start: 14px;
+  border: 1px solid var(--au-line2); color: var(--au-ink); background: transparent;
+}
+.nav-support:hover { border-color: var(--au-ink3); background: var(--au-fill2); }
+.nav-support .cup { flex: none; }
+
+/* Narrow bars: the cup alone, then (on phones) only in the menu. */
+@media (max-width: 1180px) {
+  .VPNavBar .nav-support { width: 36px; padding: 0; }
+  .VPNavBar .nav-support span { display: none; }
+}
+@media (max-width: 767px) {
+  .VPNavBar .nav-support { display: none; }
+  .VPNavBar .nav-cta { height: 32px; padding: 0 14px; font-size: 13px; margin-inline: 6px 2px; }
+}
+
+/* ── phone menu ── */
+.VPNavScreen { border-top: 1px solid var(--au-line); }
+.VPNavScreenMenuLink.VPNavMenuLink { font-size: 16px; font-weight: 500; color: var(--au-ink); border-bottom-color: var(--au-line); }
+.nav-screen-actions { display: grid; gap: 10px; margin-top: 28px; }
+.nav-screen-actions .nav-cta,
+.nav-screen-actions .nav-support { height: 48px; margin: 0; font-size: 15px; }
+
+/* ── the bar under the top bar on narrow guide pages (Menu / On this page) ── */
+.VPLocalNav { border-bottom: 1px solid var(--au-line); }
+.VPLocalNav .menu, .VPLocalNavOutlineDropdown > button { font-size: 13px; font-weight: 500; color: var(--au-ink2); }
+.VPLocalNavOutlineDropdown .items {
+  border-radius: 16px !important; border: 1px solid var(--au-line2) !important;
+  background: var(--au-raised) !important;
+}
+
+/* ── home page: the bar sits over the hero's light until the page scrolls ── */
+@media (min-width: 960px) {
+  .home-page .VPNavBar.top::before { background-color: transparent; backdrop-filter: none; box-shadow: none; }
+}

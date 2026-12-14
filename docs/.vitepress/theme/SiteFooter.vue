@@ -1,19 +1,30 @@
 <script setup lang="ts">
 import { withBase } from 'vitepress'
+import { useLayout } from 'vitepress/theme'
+import CupIcon from './CupIcon.vue'
+
+/* On guide pages the sidebar is fixed down the left edge, so the footer
+   starts where the content does. */
+const { hasSidebar } = useLayout()
 </script>
 
 <template>
-  <footer class="site-ft">
+  <footer class="site-ft" :class="{ 'has-sidebar': hasSidebar }">
     <div class="site-ft-in">
-      <div class="site-ft-brand">
-        <a class="site-ft-logo" :href="withBase('/')">
-          <img :src="withBase('/logo.svg')" alt="" width="30" height="30" />
-          <span>Sonos<span class="site-esp">ESP</span></span>
-        </a>
-        <p>
-          Free and open source, GPL-3.0 licensed. An independent project, not
-          affiliated with or endorsed by Sonos, Inc.
-        </p>
+      <div class="site-ft-top">
+        <div class="site-ft-brand">
+          <a class="site-ft-logo" :href="withBase('/')">
+            <img :src="withBase('/logo.svg')" alt="" width="32" height="32" />
+            <span>Sonos<span class="site-esp">ESP</span></span>
+          </a>
+          <p>A touchscreen controller for Sonos, on the ESP32-P4. Free and open source.</p>
+        </div>
+        <div class="site-ft-support">
+          <p>SonosESP is free. If you use it, you can support its development on Ko-fi.</p>
+          <a class="au-btn" href="https://ko-fi.com/pizzapasta" target="_blank" rel="noopener">
+            <CupIcon /><span>Buy me a coffee</span>
+          </a>
+        </div>
       </div>
       <nav class="site-ft-links" aria-label="Footer">
         <div>
@@ -40,10 +51,17 @@ import { withBase } from 'vitepress'
           <p>Project</p>
           <a href="https://github.com/OpenSurface/SonosESP" target="_blank" rel="noopener">GitHub</a>
           <a href="https://github.com/OpenSurface/SonosESP/releases" target="_blank" rel="noopener">Releases</a>
-          <a href="https://github.com/OpenSurface/SonosESP/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
+          <a href="https://github.com/OpenSurface/SonosESP/issues" target="_blank" rel="noopener">Issues</a>
           <a href="https://ko-fi.com/pizzapasta" target="_blank" rel="noopener">Ko-fi</a>
         </div>
       </nav>
+      <div class="site-ft-base">
+        <p>
+          <a href="https://github.com/OpenSurface/SonosESP/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>
+          licensed.
+        </p>
+        <p>An independent project, not affiliated with or endorsed by Sonos, Inc.</p>
+      </div>
     </div>
   </footer>
 </template>

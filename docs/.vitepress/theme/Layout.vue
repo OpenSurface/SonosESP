@@ -1,20 +1,60 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import DefaultTheme from 'vitepress/theme'
-import { withBase } from 'vitepress'
+import { useData, withBase } from 'vitepress'
 import SiteFooter from './SiteFooter.vue'
+import CupIcon from './CupIcon.vue'
 
-/* The default layout with two additions that every page shares: the Install
-   capsule at the end of the bar (the "Install" nav item itself is hidden in
-   the bar by custom.css and kept in the phone menu), and the site footer.
-   VitePress's own footer is not used: it is hidden on pages with a sidebar,
-   which is every guide page. */
+/* The default layout, plus what every page shares:
+   - the Support and Install capsules at the end of the bar, and again in the
+     phone menu (nav.css styles both);
+   - a section label above each guide page's title, taken from the sidebar;
+   - the 404 page;
+   - the site footer. VitePress's own footer is not used: it is hidden on
+     pages with a sidebar, which is every guide page. */
 const { Layout } = DefaultTheme
+const { page, theme } = useData()
+
+const KOFI = 'https://ko-fi.com/pizzapasta'
+
+/* "Getting started", "Using it" or "Help": the sidebar group the page is in. */
+const section = computed(() => {
+  const here = '/' + page.value.relativePath.replace(/\.md$/, '')
+  const groups = (theme.value.sidebar ?? []) as { text: string; items: { link: string }[] }[]
+  return groups.find((g) => g.items?.some((i) => i.link === here))?.text ?? ''
+})
 </script>
 
 <template>
   <Layout>
     <template #nav-bar-content-after>
+      <a class="nav-support" :href="KOFI" target="_blank" rel="noopener" aria-label="Support SonosESP on Ko-fi">
+        <CupIcon /><span>Support</span>
+      </a>
       <a class="nav-cta" :href="withBase('/guide/install')">Install</a>
+    </template>
+    <template #nav-screen-content-after>
+      <div class="nav-screen-actions">
+        <a class="nav-cta" :href="withBase('/guide/install')">Install</a>
+        <a class="nav-support" :href="KOFI" target="_blank" rel="noopener">
+          <CupIcon /><span>Support on Ko-fi</span>
+        </a>
+      </div>
+    </template>
+    <template #doc-before>
+      <p v-if="section" class="doc-section">{{ section }}</p>
+    </template>
+    <template #not-found>
+      <div class="nf">
+        <div class="nf-screen" aria-hidden="true"><span>4<i>:</i>04</span></div>
+        <h1>Page not found</h1>
+        <p>This address does not match a page on the site.</p>
+        <div class="nf-actions">
+          <a class="au-btn acc" :href="withBase('/')">Home</a>
+          <a class="au-btn" :href="withBase('/guide/features')">Documentation</a>
+          <a class="au-btn" :href="withBase('/guide/install')">Install</a>
+        </div>
+      </div>
     </template>
     <template #layout-bottom>
       <SiteFooter />

@@ -9,6 +9,8 @@ import '@fontsource/montserrat/700.css'
 // is a specificity tie that source order decides. Imported first, every token
 // below would lose to VitePress's own palette.
 import './custom.css'
+// The top bar and the phone menu, on their own.
+import './nav.css'
 import type { Theme } from 'vitepress'
 import InstallPanel from './InstallPanel.vue'
 import HomePage from './HomePage.vue'
