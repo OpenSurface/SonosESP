@@ -690,3 +690,12 @@ void auraOpenUpdate(void) {
         asLoad(scr_ota);
     }
 }
+
+#if AURA_DEV_NAV
+// `nav do check` (aura_devnav.cpp): the Check now button, pressed from serial.
+void auraSysDevCheck(void) {
+    if (lv_screen_active() != s_scr) asLoad(s_scr);
+    lv_refr_now(NULL);
+    sysCheck(nullptr);
+}
+#endif

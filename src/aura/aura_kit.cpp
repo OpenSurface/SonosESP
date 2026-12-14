@@ -174,6 +174,12 @@ void auraPillProgress(lv_obj_t* pill, int pct) {
         return;
     }
     if (pct > 100) pct = 100;
+#if AURA_DEV_NAV
+    // Bench check: one line per 10% step, so the bar's progress shows in the log.
+    static int s_last_dec = -1;
+    if (!f) s_last_dec = -1;
+    if (pct / 10 != s_last_dec) { s_last_dec = pct / 10; Serial.printf("[BUSY] %d%%\n", pct); }
+#endif
     if (!f) {
         const bool on_accent = lv_color_eq(lv_obj_get_style_bg_color(pill, LV_PART_MAIN),
                                            lv_color_hex(aura_pal.accent));

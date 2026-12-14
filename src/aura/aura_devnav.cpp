@@ -7,6 +7,8 @@
  *   nav player | rooms | queue | sleep | library | update | set <0-5> | clock
  *       | boot | theme N | lyrics (a made-up song over the cover, now) | scan (find speakers)
  *       | bar rooms|check N (a search / check pill frozen at N%, for a capture)
+ *       | toast (the "new version" popup, as a background check would raise it)
+ *       | do wifiscan | do check (run the real Wi-Fi scan / update check)
  *
  * Runs on the LVGL thread (screenshotPoll), so screen loads are legal here.
  */
@@ -65,6 +67,9 @@ bool auraDevNavCommand(const char* cmd) {
         extern void auraRoomsDevBar(int pct);
         auraRoomsDevBar(atoi(a + 10));
     }
+    else if (!strcmp(a, "do wifiscan")) { extern void auraNetDevScan(void); toPlayer(); auraNetDevScan(); }
+    else if (!strcmp(a, "do check"))    { extern void auraSysDevCheck(void); toPlayer(); auraSysDevCheck(); }
+    else if (!strcmp(a, "toast"))   { updateToastHide(); updateToastShow("2.5.0"); }
     else if (!strncmp(a, "bar check ", 10)) {
         if (btn_check_update) auraPillProgress(btn_check_update, atoi(a + 10));
     }
