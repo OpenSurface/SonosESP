@@ -93,27 +93,6 @@ void clockFaceClampStyle(void) {
         clock_style = CLOCK_DEFAULT_STYLE;
 }
 
-lv_obj_t* clockFaceActiveRoot(void) {
-    const ClockFaceDef* f = clockFaceCurrent();
-    return f->root ? f->root() : nullptr;
-}
-
 bool clockFaceUsesPhotoBg(void) {
     return clockFaceCurrent()->photo_bg;
-}
-
-const char* clockFaceOptions(void) {
-    // lv_dropdown copies the string it is given, but the options are also read
-    // back while the dropdown is alive, so keep it in a static buffer rather
-    // than a temporary.
-    static char buf[256];
-    buf[0] = '\0';
-    size_t used = 0;
-    for (uint8_t i = 0; i < CLOCK_FACE_COUNT; i++) {
-        int n = snprintf(buf + used, sizeof(buf) - used, "%s%s",
-                         i ? "\n" : "", CLOCK_FACES[i].name);
-        if (n < 0 || (size_t)n >= sizeof(buf) - used) break;   // truncate, don't overrun
-        used += (size_t)n;
-    }
-    return buf;
 }
