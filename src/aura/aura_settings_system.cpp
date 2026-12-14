@@ -665,7 +665,6 @@ void asBuildSystem(void) {
     buildSoftwareCard(list);
     buildPanelCard(list);
     buildOverlay(s_scr);
-    dd_ota_channel = nullptr;   // no dropdown: the channel is a segmented pick
 
     lv_obj_add_event_cb(s_scr, otaLoaded, LV_EVENT_SCREEN_LOADED, nullptr);
     lv_obj_add_event_cb(s_scr, otaUnloaded, LV_EVENT_SCREEN_UNLOADED, nullptr);

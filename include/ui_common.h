@@ -160,16 +160,8 @@ extern lv_obj_t *panel_right, *panel_art;
 extern lv_obj_t *img_next_album, *lbl_next_title, *lbl_next_artist, *lbl_next_header;
 extern lv_obj_t *lbl_device_name;
 
-// Lists and status labels
-extern lv_obj_t *list_devices, *list_queue, *lbl_status, *lbl_queue_status;
-extern lv_obj_t *list_groups, *lbl_groups_status;
-
-// WiFi screen elements
-extern lv_obj_t *art_placeholder, *list_wifi, *lbl_wifi_status, *ta_password, *kb;
-extern lv_obj_t *btn_wifi_scan, *btn_wifi_connect, *lbl_scan_text;
-extern lv_obj_t *pw_strip, *lbl_pw_ssid, *spinner_wifi_scan;
-extern lv_obj_t *btn_sonos_scan, *spinner_scan;
-extern lv_obj_t *btn_groups_scan, *spinner_groups_scan;
+// Artwork placeholder
+extern lv_obj_t *art_placeholder;
 
 // Album art — rendering state
 extern lv_img_dsc_t art_dsc;
@@ -233,13 +225,6 @@ extern String selectedSSID;
 extern String wifiNetworks[20];
 extern int wifiNetworkCount;
 
-// Browse state
-extern String current_browse_id;
-extern String current_browse_title;
-
-// Groups state
-extern int selected_group_coordinator;
-
 // OTA update state
 extern lv_obj_t *lbl_ota_status;
 extern lv_obj_t *lbl_ota_progress;
@@ -248,7 +233,6 @@ extern lv_obj_t *lbl_latest_version;
 extern lv_obj_t *btn_check_update;
 extern lv_obj_t *btn_install_update;
 extern lv_obj_t *bar_ota_progress;
-extern lv_obj_t *dd_ota_channel;
 extern String latest_version;
 extern String download_url;
 extern String download_sha256;  // download_url's asset digest, 64 lowercase hex or ""

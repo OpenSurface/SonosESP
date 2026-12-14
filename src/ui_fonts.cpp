@@ -67,9 +67,9 @@ static lv_font_t mdi_fb_40;
 //     would render the icon and then four tofu boxes.
 //   - A handful of glyphs have no counterpart in the design canvas (MDI_ALERT,
 //     MDI_ARROW_LEFT, the line-in/TV heroes). They stay on MDI and still resolve.
-//   - ui_handlers.cpp writes MDI glyphs into lbl_wifi_status and lbl_ota_status,
-//     which the screens now build with an icon font. Those keep working without
-//     ui_handlers.cpp having to be rewritten in step.
+//   - ui_handlers.cpp writes MDI glyphs into lbl_ota_status, which Aura builds
+//     with font_aura_16; the chain keeps them rendering without ui_handlers.cpp
+//     having to be rewritten in step.
 //
 // ORDER MATTERS, twice over: WIRE copies the struct BY VALUE, so every link must
 // be wired before whatever points at it. Text first, then the MDI links, then
