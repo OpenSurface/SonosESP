@@ -77,16 +77,7 @@ volatile bool screen_dimmed = false;
 // Screen Objects
 // ============================================================================
 lv_obj_t *scr_main = nullptr;
-lv_obj_t *scr_devices = nullptr;
-lv_obj_t *scr_queue = nullptr;
-lv_obj_t *scr_settings = nullptr;
-lv_obj_t *scr_wifi = nullptr;
-lv_obj_t *scr_sources = nullptr;
-lv_obj_t *scr_browse = nullptr;
-lv_obj_t *scr_display = nullptr;
 lv_obj_t *scr_ota = nullptr;
-lv_obj_t *scr_groups = nullptr;
-lv_obj_t *scr_general = nullptr;
 
 // ============================================================================
 // Main Screen UI Elements
@@ -311,7 +302,6 @@ uint16_t*            clock_bg_buffer            = nullptr;
 lv_img_dsc_t         clock_bg_dsc;
 
 lv_obj_t* scr_clock          = nullptr;
-lv_obj_t* scr_clock_settings = nullptr;
 lv_obj_t* clock_bg_img       = nullptr;
 
 // ============================================================================

@@ -144,9 +144,7 @@ extern volatile uint32_t last_touch_time;
 extern volatile bool screen_dimmed;
 
 // Screen objects
-extern lv_obj_t *scr_main, *scr_devices, *scr_queue, *scr_settings;
-extern lv_obj_t *scr_wifi, *scr_sources, *scr_browse, *scr_display, *scr_ota, *scr_groups, *scr_general;
-extern lv_obj_t *scr_clock, *scr_clock_settings;
+extern lv_obj_t *scr_main, *scr_ota, *scr_clock;
 
 // Main screen UI elements
 extern lv_obj_t *img_album, *lbl_title, *lbl_artist, *lbl_album, *lbl_time, *lbl_time_remaining;

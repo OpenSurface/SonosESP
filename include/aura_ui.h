@@ -14,7 +14,7 @@
  *   drawers                src/aura/aura_drawers.cpp       Rooms, Queue, Sleep timer
  *   library                src/aura/aura_library.cpp       what to play (replaces Sources)
  *   clock faces            src/aura/aura_faces.cpp         Aura, Duo, Dial, Quiet
- *   settings               src/aura/aura_settings*.cpp     five sections + sub-pages
+ *   settings               src/aura/aura_settings*.cpp     six sections + sub-pages
  */
 #ifndef AURA_UI_H
 #define AURA_UI_H
@@ -101,7 +101,7 @@ bool auraDrawerOpen(void);
 void auraDrawersNotify(uint32_t what);
 
 // ── Library (aura_library.cpp) ──────────────────────────────────────────────
-void createAuraLibrary(void);        // once at boot (assigns scr_sources/scr_browse)
+void createAuraLibrary(void);        // once at boot
 void auraOpenLibrary(void);
 
 // ── Settings (aura_settings*.cpp) ───────────────────────────────────────────
@@ -115,8 +115,8 @@ typedef enum {
     AURA_SET_COUNT
 } AuraSection;
 // Once at boot, in place of every legacy create*Screen() for settings. MUST run
-// before the boot-OTA block in setup(): it assigns scr_ota, scr_wifi and every
-// global the OTA and Wi-Fi code writes into, and loads ota_channel from NVS.
+// before the boot-OTA block in setup(): it assigns scr_ota and every global the
+// OTA and Wi-Fi code writes into, and loads ota_channel from NVS.
 void createAuraSettings(void);
 void auraOpenSettings(AuraSection s);
 void auraOpenUpdate(void);           // the update page (toast tap, boot OTA)

@@ -854,14 +854,6 @@ void createAuraSettings(void) {
     asBuildClock();
     asBuildSpeakers();
     asBuildNetwork();
-    // The legacy entry points keep landing somewhere sensible: ev_settings
-    // loads scr_general (falling back to scr_settings).
-    scr_general  = asSectionScreen(AURA_SET_APPEARANCE);
-    scr_settings = scr_general;
-    scr_display  = asSectionScreen(AURA_SET_SCREEN);
-    scr_clock_settings = asSectionScreen(AURA_SET_CLOCK);
-    // ev_devices loads scr_devices: the rooms and groups, as it always did.
-    if (!scr_devices) scr_devices = asSectionScreen(AURA_SET_SPEAKERS);
 }
 
 void auraOpenSettings(AuraSection s) {

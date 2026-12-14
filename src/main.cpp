@@ -596,8 +596,8 @@ void setup() {
     playbackPositionInit();   // the timer that keeps the progress bar moving
     bootScreenProgress(35);
 
-    // All five Settings sections, scr_ota (System) and scr_wifi (Network)
-    // among them. Before the boot-install block below: it loads scr_ota.
+    // All six Settings sections, scr_ota (System) among them. Before the
+    // boot-install block below: it loads scr_ota.
     createAuraSettings();
     bootScreenProgress(80);
 

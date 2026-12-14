@@ -704,8 +704,8 @@ bool amberShowRooms(void) {
 void amberRefreshQueue(void) {
     // ev_queue() requests a windowed fetch and opens the drawer immediately, so
     // the drawer is filled from whatever was cached at that moment. The fetch
-    // lands asynchronously on the Sonos task; the only existing refresh hook is
-    // gated on scr_queue being the ACTIVE screen, which it never is under Amber
+    // lands asynchronously on the Sonos task; the old refresh hook was gated on
+    // the queue screen being the ACTIVE screen, which it never is under Amber
     // because the drawer floats over scr_main. Without this the drawer showed
     // "Queue is empty" until it was closed and reopened.
     if (!ov_queue || lv_obj_is_hidden(ov_queue)) return;

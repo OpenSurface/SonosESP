@@ -1012,9 +1012,8 @@ static void barBuild(void) {
 // Screen lifecycle
 // ============================================================================
 
-// Every arrival starts at the home grid: from auraOpenLibrary(), and from any
-// legacy caller that still loads scr_sources. The screen is already active
-// here, so the whole of it is invalidated before the first paint - otherwise
+// Every arrival starts at the home grid (auraOpenLibrary). The screen is
+// already active here, so the whole of it is invalidated before the first paint - otherwise
 // lv_refr_now() would redraw only what changed, over the player's pixels.
 static void libLoaded(lv_event_t* e) {
     (void)e;
@@ -1045,7 +1044,6 @@ static void libDeleted(lv_event_t* e) {
         lv_timer_delete(bar_timer);
         bar_timer = nullptr;
     }
-    if (scr_sources == lib_scr) scr_sources = nullptr;
     lib_scr = hdr_crumb = hdr_title = hdr_right = nullptr;
     lib_body = lib_more = lib_more_lbl = lib_more_count = nullptr;
     bar_cover = bar_note = bar_art = bar_title = bar_artist = nullptr;
@@ -1081,12 +1079,6 @@ void createAuraLibrary(void) {
     lv_obj_add_event_cb(lib_scr, libLoaded,   LV_EVENT_SCREEN_LOADED,   NULL);
     lv_obj_add_event_cb(lib_scr, libUnloaded, LV_EVENT_SCREEN_UNLOADED, NULL);
     lv_obj_add_event_cb(lib_scr, libDeleted,  LV_EVENT_DELETE,          NULL);
-
-    // The Classic player's Sources button and the legacy settings rail still
-    // load scr_sources; they land here. scr_browse is NOT assigned: only the
-    // legacy Browse code loads it, and createBrowseScreen() deletes whatever
-    // scr_browse points at.
-    scr_sources = lib_scr;
 }
 
 void auraOpenLibrary(void) {
