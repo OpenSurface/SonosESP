@@ -216,10 +216,12 @@ void auraPalAnimateTo(uint32_t dom) {
 extern Preferences wifiPrefs;
 bool aura_colour_from_cover = true;
 bool aura_player_clock = true;
+bool aura_home_clock = false;
 
 void auraPrefsLoad(void) {
     aura_colour_from_cover = wifiPrefs.getBool("au_cover", true);
     aura_player_clock      = wifiPrefs.getBool("au_pclock", true);
+    aura_home_clock        = wifiPrefs.getBool("au_home", false);
 }
 
 static uint32_t s_last_cover = AURA_HEX_NEUTRAL;
@@ -234,6 +236,12 @@ void auraSetColourFromCover(bool on) {
     aura_colour_from_cover = on;
     wifiPrefs.putBool("au_cover", on);
     auraPalAnimateTo(on ? s_last_cover : AURA_HEX_NEUTRAL);
+}
+
+void auraSetHomeClock(bool on) {
+    if (on == aura_home_clock) return;
+    aura_home_clock = on;
+    wifiPrefs.putBool("au_home", on);
 }
 
 void auraSetPlayerClock(bool on) {

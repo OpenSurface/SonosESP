@@ -16,6 +16,7 @@
 #include "ui_network_guard.h"
 #include "clock_screen.h"
 #include "aura_devnav.h"
+#include "aura_ui.h"
 #include "clock_face.h"
 
 #include <WiFiClientSecure.h>
@@ -931,6 +932,20 @@ void exitClockScreen() {
     lv_screen_load_anim(scr_main, LV_SCR_LOAD_ANIM_FADE_IN, 300, 0, false);
 }
 
+// Starts CLOCK_ENTERING: asks lyrics to stop, and the art task too unless this
+// session has no photo background. The faces are players (cover, track,
+// transport) and the clock stays up while music plays, so the cover has to
+// follow the music. Without a photo the network load is the player's own (art
+// + weather, both behind the SDIO guards); with one, the photo download keeps
+// the radio to itself as before.
+static void beginClockEntry(void) {
+    clock_state             = CLOCK_ENTERING;
+    clock_entering_start_ms = millis();
+    clock_art_live = !(clock_picsum_enabled && clockFaceUsesPhotoBg());
+    art_shutdown_requested    = !clock_art_live;
+    lyrics_shutdown_requested = true;
+}
+
 // ============================================================================
 // checkClockTrigger — call every loop() iteration.
 // Drives the clock state machine without blocking the main thread.
@@ -947,6 +962,19 @@ void checkClockTrigger() {
 #else
             const bool dev_force = false;
 #endif
+            // Appearance > Home screen: Clock. The clock is home, so it comes
+            // back a short while after the player was last touched - playing or
+            // not, whatever "Show the clock" says - but only from the player
+            // itself: never over Settings, the Library or an open drawer.
+            if (aura_home_clock && !dev_force) {
+                if (ota_in_progress) return;
+                if (millis() - last_touch_time    < AURA_HOME_CLOCK_IDLE_MS) return;
+                if (millis() - last_clock_exit_ms < AURA_HOME_CLOCK_IDLE_MS) return;
+                if (!scr_main || lv_screen_active() != scr_main || auraDrawerOpen()) return;
+                Serial.println("[CLOCK] Home screen is the clock - entering");
+                beginClockEntry();
+                break;
+            }
             // Not re-triggering soon after a manual dismiss
             if (!dev_force && millis() - last_clock_exit_ms < CLOCK_EXIT_COOLDOWN_MS) return;
             if (!dev_force && clock_mode == CLOCK_MODE_DISABLED) return;
@@ -1020,18 +1048,7 @@ void checkClockTrigger() {
             if (!trigger && !dev_force) return;
 
             Serial.println("[CLOCK] Trigger — entering clock screen");
-            clock_state            = CLOCK_ENTERING;
-            clock_entering_start_ms = millis();
-
-            // Signal lyrics to stop, and the art task too - unless this session
-            // has no photo background. The faces are players (cover, track,
-            // transport) and the clock stays up while music plays, so the cover
-            // has to follow the music. Without a photo the network load is the
-            // player's own (art + weather, both behind the SDIO guards); with
-            // one, the photo download keeps the radio to itself as before.
-            clock_art_live = !(clock_picsum_enabled && clockFaceUsesPhotoBg());
-            art_shutdown_requested    = !clock_art_live;
-            lyrics_shutdown_requested = true;
+            beginClockEntry();
             break;
         }
 
