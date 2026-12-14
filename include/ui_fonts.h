@@ -48,7 +48,7 @@ extern lv_font_t font_text_32;
 extern lv_font_t font_text_48;
 
 // Amber icon faces — the design canvas's own SVG icons, rasterised into LVGL
-// fonts (see scripts/gen_amber_icons.h and include/amber_icons.h).
+// fonts (see scripts/gen_amber_icons.js and include/amber_icons.h).
 //
 // Same DESIGN-SIZE convention as font_text_*: font_icon_24 means "the icon face
 // for design size 24", which resolves to a larger face on the 7".
