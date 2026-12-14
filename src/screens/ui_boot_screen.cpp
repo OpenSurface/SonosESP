@@ -149,9 +149,6 @@ void bootScreenCreate(void) {
     lv_refr_now(NULL);
 }
 
-// One screen now, so there is nothing to reveal. Kept for the call in setup().
-void bootScreenReveal(void) {}
-
 // No progress bar in this design: the three checks are the progress. Still
 // pumps a frame, which is what setup() relies on it for.
 void bootScreenProgress(int percent) {

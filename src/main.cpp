@@ -601,12 +601,6 @@ void setup() {
     createAuraSettings();
     bootScreenProgress(80);
 
-    // Hand the wordmark over to the check list here rather than at the first
-    // check. The display check resolves within milliseconds of the panel coming
-    // up, so revealing on it meant the wordmark flashed past; the screens above
-    // take long enough to build that it now gets a proper couple of seconds.
-    bootScreenReveal();
-
     // =========================================================================
     // BOOT OTA FAST PATH — before any background tasks start
     // =========================================================================
