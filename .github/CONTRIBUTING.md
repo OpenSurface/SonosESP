@@ -202,7 +202,8 @@ Firmware changes need testing on a real panel. If you only have one size, test
 on that and say so in the PR; CI covers the build for the others.
 
 1. **Basic functionality**
-   - Speaker discovery (Settings → Speakers → Scan)
+   - Speaker discovery (Search again in Settings → Network, and Find my other
+     speakers / Search again in Rooms and Settings → Speakers)
    - Playback control (play/pause/skip)
    - Volume control
    - Album art loading (Spotify, Deezer, TuneIn, local library)
@@ -253,7 +254,10 @@ SonosESP/
 │   ├── sonos_controller.cpp     # Sonos SOAP API
 │   ├── ui_album_art.cpp         # Album art download & decode
 │   ├── lyrics.cpp               # Synced lyrics from lrclib.net
-│   ├── screens/                 # Every LVGL screen lives here
+│   ├── aura/                    # Aura UI: player, drawers, Library, lyrics,
+│   │                            #   clock faces and the six Settings sections
+│   ├── screens/                 # Immersive and Amber players, boot screen,
+│   │                            #   panel wizard, clock host, update popup
 │   └── ...
 ├── include/
 │   ├── config.h                 # Build configuration

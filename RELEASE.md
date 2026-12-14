@@ -219,12 +219,12 @@ The workflow stamps the tag into `FIRMWARE_VERSION` before building, so the bina
 
 ### Step 8: Test OTA Update
 
-1. On your device, go to **Settings → Update**
-2. Set the **Channel** dropdown to **Nightly**
-3. Tap **Check for Updates**
-4. The **AVAILABLE** card should show `v2.4.1-nightly.abc1234 (pre)`, and the
-   status line `Update available: v2.4.1-nightly.abc1234`
-5. Tap **Install Update** to test OTA
+1. On your device, go to **Settings → System**
+2. Set **Channel** to **Nightly**
+3. Tap **Check now**
+4. The Software card should say **Version 2.4.1-nightly.abc1234 is available**,
+   with **You have … · Nightly channel** under it
+5. Tap **Install update** to test OTA
 
 ---
 
@@ -340,12 +340,12 @@ gh release list
 
 ### Step 6: Test OTA Update
 
-1. On your device, go to **Settings → Update**
-2. Set the **Channel** dropdown to **Stable**
-3. Tap **Check for Updates**
-4. The **AVAILABLE** card should show `v2.5.0`, and the status line
-   `Update available: v2.5.0`
-5. Tap **Install Update**
+1. On your device, go to **Settings → System**
+2. Set **Channel** to **Stable**
+3. Tap **Check now**
+4. The Software card should say **Version 2.5.0 is available**, with
+   **You have … · Stable channel** under it
+5. Tap **Install update**
 
 ---
 
@@ -411,7 +411,7 @@ Common workflow: Test with nightly, then promote to stable.
 
 ### User Experience
 
-Users can switch channels with the **Channel** dropdown in **Settings → Update**:
+Users can switch channels with **Channel** (Stable / Nightly) in **Settings → System**:
 - **Stable** (default): Production releases only
 - **Nightly**: Latest test builds
 
