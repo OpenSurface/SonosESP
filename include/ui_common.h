@@ -76,9 +76,7 @@ extern lv_color_t COL_MENU;          // open dropdown list
 
 // Controls
 extern lv_color_t COL_BTN;
-extern lv_color_t COL_BTN_PRESSED;
 extern lv_color_t COL_SELECTED;      // selection highlight, and the slider/bar groove
-extern lv_color_t COL_BORDER;
 
 // Text
 extern lv_color_t COL_TEXT;          // primary
