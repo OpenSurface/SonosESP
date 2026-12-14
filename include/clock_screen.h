@@ -344,7 +344,6 @@ extern lv_obj_t* clock_bg_img;      // Background image widget
 // Function Declarations
 // ============================================================================
 void createClockScreen();
-void createClockSettingsScreen();
 void checkClockTrigger();
 void exitClockScreen();
 void clockBgTask(void* param);

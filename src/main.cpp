@@ -597,22 +597,9 @@ void setup() {
     playbackPositionInit();   // the timer that keeps the progress bar moving
     bootScreenProgress(35);
 
-    createDevicesScreen();
-    bootScreenProgress(45);
-
-    createQueueScreen();
-    bootScreenProgress(55);
-
-    createSettingsScreen();
-    bootScreenProgress(65);
-
-    createDisplaySettingsScreen();
-    bootScreenProgress(70);
-
-    createWiFiScreen();
-    bootScreenProgress(75);
-
-    createOTAScreen();
+    // All five Settings sections, scr_ota (System) and scr_wifi (Network)
+    // among them. Before the boot-install block below: it loads scr_ota.
+    createAuraSettings();
     bootScreenProgress(80);
 
     // Hand the wordmark over to the check list here rather than at the first
@@ -687,10 +674,7 @@ void setup() {
     createAuraLibrary();
     bootScreenProgress(83);
 
-    createGroupsScreen();
-    createGeneralScreen();
     createClockScreen();
-    createClockSettingsScreen();
     bootScreenProgress(85);
 
     art_mutex = xSemaphoreCreateMutex();

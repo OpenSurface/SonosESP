@@ -262,25 +262,11 @@ extern SemaphoreHandle_t ota_progress_mutex;  // Protects OTA progress updates a
 // Function Declarations - Screen Creation
 // ============================================================================
 void createMainScreen();
-void createDevicesScreen();
-void createQueueScreen();
-void createSettingsScreen();
-void createDisplaySettingsScreen();
-void createWiFiScreen();
-void createOTAScreen();
-void createSourcesScreen();
-void createBrowseScreen();
-void createGroupsScreen();
-void createGeneralScreen();
 void createClockScreen();
-void createClockSettingsScreen();
 
 // ============================================================================
 // Function Declarations - UI Refresh
 // ============================================================================
-void refreshDeviceList();
-void refreshQueueList();
-void refreshGroupsList();
 
 // Starts the timer that advances the progress bar, the two time clocks and the
 // lyric line between Sonos polls (include/position_estimate.h). Call once, after
@@ -303,10 +289,6 @@ void ev_devices(lv_event_t *e);
 void ev_queue(lv_event_t *e);
 void ev_settings(lv_event_t *e);
 void ev_back_main(lv_event_t *e);
-void ev_discover(lv_event_t *e);
-void ev_queue_item(lv_event_t *e);
-void ev_wifi_scan(lv_event_t *e);
-void ev_wifi_connect(lv_event_t *e);
 void ev_check_update(lv_event_t *e);
 void ev_install_update(lv_event_t *e);
 
@@ -345,7 +327,6 @@ void updateUI();
 void processUpdates();
 void triggerPendingOTA();  // Called from setup() if NVS_KEY_OTA_PENDING was saved before reboot — runs OTA at boot before background tasks start (full DMA headroom)
 // (cleanupBrowseData removed — browse rows now free their ItemData via LV_EVENT_DELETE)
-lv_obj_t *createSettingsSidebar(lv_obj_t *screen, int activeIdx);
 
 // HTML entity decoding helper (inline to avoid code duplication)
 inline String decodeHTMLEntities(const String& str) {

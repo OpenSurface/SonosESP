@@ -244,7 +244,7 @@ lv_obj_t* auraSeg(lv_obj_t* parent, int x, int y, int w, int h, const char* opts
         buf[n] = 0;
         lv_obj_t* b = auraTap(seg, -1, -1, -1, -1, AU_FILL_NONE, 999, segClick, NULL);
         lv_obj_set_flex_grow(b, 1);
-        lv_obj_set_height(b, LV_PCT(100));
+        lv_obj_set_height(b, lv_pct(100));
         lv_obj_t* l = auraLabel(b, &font_text_14, AU_TEXT2, buf, 0);
         lv_obj_center(l);
         st->n++;
