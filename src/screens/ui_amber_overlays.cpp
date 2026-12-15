@@ -3,14 +3,14 @@
  *
  * The canvas draws these OVER the player, not as separate screens: a scrim dims
  * the player, a 400px drawer slides against the right edge for the queue, and a
- * 520px card centres for rooms. The firmware had them as full screens
- * (scr_queue, scr_devices), which is why the transport vanished behind them.
+ * 520px card centres for rooms. The firmware had them as full screens (the
+ * old Queue and Speakers screens), which is why the transport vanished behind them.
  *
  * ── How they hook in without disturbing the other themes ───────────────────
- * ev_queue() and ev_devices() are shared by every theme. Each now asks
- * amberShowQueue() / amberShowRooms() first: those return false unless the
- * Amber player is the built theme, in which case the handlers fall through to
- * the original lv_screen_load(). Classic, Ambient and Immersive are untouched.
+ * ev_queue() and ev_devices() are shared by every theme. Each asks
+ * amberShowQueue() / amberShowRooms() first. Only the Amber and Immersive
+ * players build the overlays; when none are built (Aura) those return false
+ * and the handlers open the Aura drawers (auraShowQueue/auraShowRooms).
  *
  * ── Why the overlays live on their own layer ───────────────────────────────
  * They are children of scr_main but are created AFTER panel_art/panel_right, so
@@ -62,11 +62,11 @@ static lv_obj_t* ov_owner = nullptr;
 // (themeSet() deletes the whole screen).
 //
 // The owner check is NOT paranoia. themeSet() builds the NEW player before it
-// deletes the old one, and both Classic and Amber now build overlays — so the
+// deletes the old one, and both Immersive and Amber build overlays — so the
 // old screen's delete callback fires AFTER the new overlays have already been
 // stored here, and without this it would null out the live set. The symptom
 // would be overlays that work until the first theme switch and then silently
-// fall back to full screens.
+// fall back to the Aura drawers.
 static void ov_deleted(lv_event_t* e) {
     if ((lv_obj_t*)lv_event_get_target(e) != ov_owner) return;
     ov_owner = nullptr;
@@ -457,7 +457,7 @@ static void ovFillRooms(void) {
         lv_obj_align(bat, LV_ALIGN_RIGHT_MID, SX(-(OV_SLIDER_W + 14)), 0);
 
         // ── Inline volume ───────────────────────────────────────────────────
-        // Selected speaker only: see the note in ui_devices_screen.cpp. Every
+        // Selected speaker only (as in the legacy ui_devices_screen.cpp, deleted in 2.5.0). Every
         // other device's `volume` is the placeholder written at discovery, and a
         // slider jumps to wherever it is pressed, so an unselected row's control
         // would send a level nobody chose.
@@ -704,8 +704,8 @@ bool amberShowRooms(void) {
 void amberRefreshQueue(void) {
     // ev_queue() requests a windowed fetch and opens the drawer immediately, so
     // the drawer is filled from whatever was cached at that moment. The fetch
-    // lands asynchronously on the Sonos task; the only existing refresh hook is
-    // gated on scr_queue being the ACTIVE screen, which it never is under Amber
+    // lands asynchronously on the Sonos task; the old refresh hook was gated on
+    // the queue screen being the ACTIVE screen, which it never is under Amber
     // because the drawer floats over scr_main. Without this the drawer showed
     // "Queue is empty" until it was closed and reopened.
     if (!ov_queue || lv_obj_is_hidden(ov_queue)) return;
@@ -717,10 +717,6 @@ void amberHideOverlay(void) {
     if (ov_queue) lv_obj_set_hidden(ov_queue, true);
     if (ov_rooms) lv_obj_set_hidden(ov_rooms, true);
     if (ov_sleep) lv_obj_set_hidden(ov_sleep, true);
-}
-
-bool amberOverlayOpen(void) {
-    return ov_scrim && !lv_obj_is_hidden(ov_scrim);
 }
 
 bool amberSleepStopTime(char* out, size_t n, int secs_left) {

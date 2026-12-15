@@ -51,3 +51,4 @@ __pycache__/
 # .dc.html prototypes plus the vendored runtime that renders them. Not project
 # source - the design lives in the components it was rebuilt into.
 design_handoff_*/
+.vscode/settings.json

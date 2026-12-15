@@ -14,6 +14,7 @@
 #include "amber.h"
 #include "amber_battery_icons.h"   // AMB_ST_SLEEP
 #include "sleep_timer.h"
+#include "aura_ui.h"
 
 // Three players exist at most once each, and only one is built at a time; the
 // spare slots cost 16 bytes each and save a resize if a theme ever shows two.
@@ -113,7 +114,7 @@ lv_obj_t* sleepButtonCreate(lv_obj_t* parent, SleepButtonStyle style) {
     // Reached for in the dark, and on Immersive it sits in the bottom strip
     // where a fingertip lands least accurately.
     lv_obj_set_ext_click_area(b, SMIN(8));
-    lv_obj_add_event_cb(b, [](lv_event_t*) { amberShowSleep(); }, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(b, [](lv_event_t*) { if (!amberShowSleep()) auraShowSleep(); }, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(b, onDelete, LV_EVENT_DELETE, NULL);
 
     SleepBtn made = { b, nullptr, nullptr };

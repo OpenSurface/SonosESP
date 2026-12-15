@@ -7,7 +7,7 @@ description: Quick answers about SonosESP, the DIY touchscreen Sonos remote for 
 
 Short answers to the things people ask most about SonosESP, the touchscreen
 Sonos controller for GUITION ESP32-P4 panels. Most answers link to the page
-with the full story. If your question is not here, ask in
+with the details. If your question is not here, ask in
 [Discussions](https://github.com/OpenSurface/SonosESP/discussions).
 
 ## Buying and hardware
@@ -35,7 +35,7 @@ Two things to know about the 7-inch. GUITION have shipped it with two different
 LCDs, so the first boot may ask you to confirm the screen looks right. And the
 build for the newest 7-inch boards (the V3 sticker) has not yet been run on one
 of those boards. See
-[Which size should I get?](/guide/hardware#which-size-should-i-get)
+[Choosing a size](/guide/hardware#choosing-a-size)
 
 ### Does the Ethernet port on the 7-inch work?
 
@@ -55,7 +55,7 @@ There is no wall-mount design in the repo yet.
 
 ### What does it cost?
 
-The firmware is free and open source under the MIT license. You only pay for
+The firmware is free and open source under the GPL-3.0 license. You only pay for
 the board. If you want to say thanks, there is a
 [Ko-fi page](https://ko-fi.com/pizzapasta), but nothing is locked behind it.
 
@@ -109,18 +109,21 @@ which the panel downloads over Wi-Fi, never touch your settings.
 ### Nothing asked me for my Wi-Fi. How do I connect?
 
 That is expected: no Wi-Fi screen opens by itself. On a fresh install the boot
-screen shows Wi-Fi as "Not configured", then the player appears.
+screen shows Wi-Fi as "Not configured", then the panel shows **No speakers
+found**.
 
-1. Tap the **gear** on the player.
-2. Choose **WiFi** in the left rail and tap **Scan**.
+1. Tap **Wi-Fi settings** (or the **gear**, then **Network** in the left rail).
+2. Tap **Change**, then **Scan**.
 3. Pick your network, type the password and tap **Connect**.
 
 The rest is on [First-time setup](/guide/setup).
 
 ### How do I find my speakers?
 
-Go to **Settings → Speakers**, tap **Scan**, then tap a room. The panel
-remembers it and reconnects on its own next time.
+Tap **Search again**, on the **No speakers found** screen or in
+**Settings → Network**. When it finds them, Rooms opens: tap a room. The panel
+remembers it and reconnects on its own next time. Later, tap the room name on
+the player to open Rooms and switch.
 
 The panel has to be on the same network as your speakers. Guest networks,
 VLANs and "client isolation" on the router stop it finding them. See
@@ -128,35 +131,36 @@ VLANs and "client isolation" on the router stop it finding them. See
 
 ### Why is the clock showing the wrong time?
 
-The time zone starts as UTC. Set yours in **Settings → Clock → Time Zone**.
-The clock is 24-hour unless you switch on **12-hour format** in the same
-screen.
+The time zone starts as UTC. Set yours in **Settings → Clock → Time zone**.
+The clock is 24-hour unless you turn off **24-hour time** in the same
+section.
 
 ### How do I turn on the clock screensaver?
 
 It is off until you turn it on. In **Settings → Clock**, set
-**Activate clock** to **On inactivity**, **When paused** or **When stopped**.
-"On inactivity" waits 5 minutes by default, and you can set anything from 1 to
+**Show the clock** to **On inactivity**, **When paused** or **When stopped**.
+The **After** slider sets the wait: 5 minutes by default, anything from 1 to
 60.
 
-Choose the look in the **Face** row. There are five faces: StandBy, Orbit,
-Monolith, Horizon and Amber. Each can sit over a daily photo from Bing. See
-[Themes](/guide/themes).
+Choose the look under **Face**. There are five faces: Aura, Duo (the
+default), Dial, Quiet and Amber. Each can sit over a daily photo from Bing.
+If you want the clock most of the time, set **Settings → Appearance →
+Home screen** to **Clock with player** instead. See [Themes](/guide/themes).
 
 ### Can I change how the player looks?
 
-Yes. There are three player themes: **Amber** (the default), **SonosESP** and
-**Immersive**. Change it in **Settings → General → Theme**. See
-[Themes](/guide/themes).
+Yes. There are three player themes: **Aura** (the default), **Immersive** and
+**Amber**. Change it in **Settings → Appearance**. See
+[Themes](/guide/themes). If your panel was on the old SonosESP theme, it moved
+to Aura in 2.5.0.
 
 ### Where do the lyrics come from?
 
 From [LRCLIB](https://lrclib.net), a free lyrics database. The panel only shows
-lyrics that are time-synced to the song, so some tracks have none. You can switch
-them off with **Show synced lyrics** in **Settings → General → Lyrics & clock**.
-It sits next to
-**Show a clock on the player** (Amber theme only), and only one of the two can
-be on at a time.
+lyrics that are time-synced to the song, so some tracks have none. Switch
+them on or off with the lyrics button on the player, or with **Synced lyrics**
+in **Settings → Appearance**. On Amber they share the shelf with
+**Clock on the player**, so only one of the two can be on there.
 
 ### Can it show song titles in my language?
 
@@ -167,23 +171,25 @@ are not covered.
 
 ### Is there a sleep timer?
 
-Yes, the **Sleep** button on every player theme. Pick 15, 30, 45, 60 or 90
-minutes. While it runs you can add 15 minutes or turn it off. It uses the
+Yes, on every player theme. On Aura it is the timer button, the last one
+under the volume. Pick 15, 30, 45, 60 or 90 minutes. While it runs you can
+change to another preset or turn it off (Amber also has **+15**). It uses the
 speaker's own timer, so a timer you set in the Sonos app shows up on the panel
 too.
 
 ### Can it show the battery level of my Sonos Move or Roam?
 
-Yes. Portable speakers show their battery level in the Speakers, Groups and
-Rooms lists and on the player itself. The colour turns yellow below 50% and red
+Yes. Portable speakers show their battery level in Rooms, in
+**Settings → Speakers** and on the player itself (on Aura, in the line under
+the cover). The colour turns yellow below 50% and red
 below 20%.
 
-### Is "Night" in the Display settings the same as Sonos Night Sound?
+### Is "Night mode" in the Screen settings the same as Sonos Night Sound?
 
-No. **Settings → Display → Night** sets night hours for the screen: between the
-times you choose, the screen rests at a lower brightness, or goes dark if you
-set **Night brightness** to 0. The
-soundbar's Night Sound and speech enhancement are not controlled from the panel.
+No. **Settings → Screen → Night mode** is for the screen: between the
+**Hours** you choose, the screen rests at a lower brightness, or goes dark if
+you set **Night brightness** to 0. The soundbar's Night Sound and speech
+enhancement are not controlled from the panel.
 
 ### Does the screen still flash blue when I save a setting?
 
@@ -193,8 +199,8 @@ installs 2.4.1 is written by 2.4.0, so that one may still flash once.
 
 ### The panel restarted on its own. Should I worry?
 
-Have a look at **Settings → General → Device → Recent restarts**. It lists the last 8
-restarts, newest first. The gold ones are unexpected and worth reporting. See
+Have a look at **Settings → System → Recent restarts**. It lists the last 8
+restarts, newest first. The amber ones are unexpected and worth reporting. See
 [The panel restarted on its own](/TROUBLESHOOTING#the-panel-restarted-on-its-own).
 
 ## Sonos compatibility
@@ -220,7 +226,8 @@ way. If you try it on an S1 system, please tell us how it went in
 
 ### Does it handle groups, soundbars and line-in?
 
-Yes. You can switch rooms, and group and ungroup them in **Settings → Groups**.
+Yes. You can switch rooms, and group and ungroup them in Rooms (tap the room
+name on the player) or **Settings → Speakers**.
 When the room you control is in a group, the volume slider moves the whole
 group. When a soundbar plays TV audio or a speaker plays line-in, the player
 shows that instead of a track. Bonded Subs, surrounds and the second speaker of
@@ -247,23 +254,22 @@ The [Features](/guide/features) page lists everything it does.
 
 The panel updates itself over Wi-Fi:
 
-1. Go to **Settings → Update**.
-2. Tap **Check for Updates**.
-3. Tap **Install Update**.
+1. Go to **Settings → System**.
+2. Tap **Check now**.
+3. Tap **Install update**.
 
 It picks the right build for your board by itself, and your settings are kept.
 If a new version crashes or freezes in its first minute, the panel goes back to
-the previous one on its own. The panel also shows a reminder when a new version
-is out. See [Updating](/guide/updates), or
+the previous one on its own. The panel also shows a small *Version X is ready*
+popup when a new version is out. See [Updating](/guide/updates), or
 [Updates fail or stop partway](/TROUBLESHOOTING#updates-fail-or-stop-partway)
 if one gets stuck.
 
 ### What is the difference between Stable and Nightly?
 
 Stable gets the regular releases and is the default. Nightly gets the newest builds
-first, and as the panel itself warns, nightly builds can break. Switch between
-them with **Channel** in **Settings → Update**. There are only these two
-channels.
+first, and test builds can break. Switch between them with **Channel** in
+**Settings → System**. There are only these two channels.
 
 ### Does the panel send anything about me?
 
@@ -271,13 +277,13 @@ Very little. Once per startup it sends an anonymous count that carries only the
 firmware version and the screen size. If an update ever rolls back, it sends one
 extra count saying so. There is no device ID, no MAC address, no network name,
 no music data and no cookies. Switch it off with **Count this panel** in
-**Settings → General → Anonymous stats**.
+**Settings → System**.
 
 To show lyrics, weather, clock photos and album art, and to check for updates,
 the panel also connects to those services directly. Weather location is looked
-up from your IP address over plain HTTP, but only if you leave it on
-**Auto-detect from IP**. Pick a city or enter coordinates instead and that
-lookup never happens. The full list is in
+up from your IP address over plain HTTP, but only if you leave
+**Settings → Clock → Location** on **Where I am**. Pick a city or enter
+coordinates instead and that lookup never happens. The full list is in
 [PRIVACY.md](https://github.com/OpenSurface/SonosESP/blob/main/PRIVACY.md).
 
 ### How do I reset it completely?

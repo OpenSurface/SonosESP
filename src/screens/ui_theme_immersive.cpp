@@ -32,6 +32,8 @@
 #include "ui_fonts.h"
 #include "ui_battery.h"        // the selected speaker's battery (#165)
 #include "ui_sleep_button.h"   // the sleep timer (#173)
+#include "aura.h"              // the Library glyph (font_aura_24)
+#include "aura_ui.h"           // auraOpenLibrary()
 
 // ── Grid constants (design space) ───────────────────────────────────────────
 #define IM_MARGIN      32
@@ -47,11 +49,11 @@
 
 // ── Header chips ────────────────────────────────────────────────────────────
 // A row of circles at the right of the header, filled from the right edge:
-// settings, queue, LRC, battery. IM_CHIP_X(n) is the nth from that edge.
+// settings, queue, LRC, library, battery. IM_CHIP_X(n) is the nth from that edge.
 #define IM_CHIP        46
 #define IM_CHIP_GAP    12
 #define IM_CHIP_X(n)   (IM_RIGHT - (IM_CHIP + IM_CHIP_GAP) * (n) - IM_CHIP)
-#define IM_CHIPS       4                  // settings, queue, LRC, battery
+#define IM_CHIPS       5                  // settings, queue, LRC, library, battery
 
 #define IM_BAR_Y       386
 #define IM_BAR_H       94                   // 386 + 94 = 480, flush to the bottom
@@ -467,11 +469,19 @@ void buildImmersivePlayer() {
     lv_obj_set_style_text_opa(lbl_device_name, LV_OPA_60, 0);
     lv_obj_set_style_text_font(lbl_device_name, &font_text_14, 0);
 
-    // The selected speaker's battery, as the fourth header chip (#165). It was
-    // a pill on the room line first, which read as a label stuck to the text
-    // rather than part of the header; a circle beside LRC belongs to the row.
+    // The selected speaker's battery, as the outermost header chip (#165). It
+    // was a pill on the room line first, which read as a label stuck to the
+    // text rather than part of the header; a circle in the row belongs to it.
     lv_obj_set_pos(batteryChipCreate(panel_right, BATTERY_BADGE_CURRENT, IM_CHIP),
-                   SX(IM_CHIP_X(3)), SY(IM_HEAD_Y + 6));
+                   SX(IM_CHIP_X(4)), SY(IM_HEAD_Y + 6));
+
+    // The Library: since the Sources screen went with the Aura redesign it is
+    // the only way to pick something to play, and Immersive had no way in. It
+    // takes slot 3 and the battery moves out to slot 4, so a speaker with no
+    // battery leaves its gap at the end of the row, not in the middle. The
+    // glyph is the Aura one, the same as on the Aura player.
+    roundBtn(panel_right, AU_IC_LIBRARY, &font_aura_24, IM_CHIP_X(3), IM_HEAD_Y + 6, IM_CHIP,
+             [](lv_event_t*) { auraOpenLibrary(); }, true);
 
     // Right-aligned header chips: settings hugs the right margin, then queue,
     // the lyrics indicator, and the battery, each 12 left of the last.
@@ -485,7 +495,7 @@ void buildImmersivePlayer() {
     // theme without one, so its header could not tell you whether the track had
     // synced lyrics — on the theme whose whole point is a large lyric stage.
     //
-    // Not a toggle: that setting is in Settings > General, and a second control
+    // Not a toggle: that setting is in Settings > Appearance, and a second control
     // for it only creates a way for the two to disagree. updateLyricsStatus()
     // lights it; see btn_lyrics in ui_common.h.
     btn_lyrics = roundBtn(panel_right, "", &font_text_12,
@@ -589,7 +599,7 @@ void buildImmersivePlayer() {
     lv_obj_set_size(btn_play, SMIN(64), SMIN(64));
     lv_obj_set_pos(btn_play, SX(520), SY(IM_BAR_MID(64)));
     lv_obj_set_ext_click_area(btn_play, 6);
-    lv_obj_set_style_bg_color(btn_play, g_ambient_bright, 0);
+    lv_obj_set_style_bg_color(btn_play, COL_ACCENT, 0);
     lv_obj_set_style_radius(btn_play, SMIN(32), 0);
     lv_obj_set_style_shadow_width(btn_play, 0, 0);
     pressScale(btn_play);
@@ -693,8 +703,8 @@ void buildImmersivePlayer() {
     park(lbl_next_artist);
 
     // ── Overlays ────────────────────────────────────────────────────────────
-    // Queue and Rooms as a drawer and a modal over the player, the same as Amber
-    // and SonosESP. Immersive was still pushing them as full screens, which threw
+    // Queue and Rooms as a drawer and a modal over the player, the same as
+    // Amber. Immersive was still pushing them as full screens, which threw
     // away the transport — on the one theme where the backdrop IS the design.
     //
     // Built LAST so they stack above everything above, and parented to the screen

@@ -29,8 +29,8 @@ once it's posted, so you can leave them in place.
 
 **Your panel**
 <!--
-Firmware version: shown at the top of the Settings menu (for example v2.4.1 · 4")
-and under INSTALLED on Settings → Update.
+Firmware version: shown at the top of Settings → System (for example
+SonosESP 2.5.0). About, at the bottom of that page, shows the screen size.
 
 Which build: the choice you made in the web installer.
   4-inch: "Revision v1.x or older" or "Revision v3.x"
@@ -50,8 +50,8 @@ If you have a serial log, the line starting [CHIP] gives the exact chip revision
 
 **Did the panel restart?**
 <!--
-Settings → General → Device → Recent restarts lists the last 8 restarts,
-newest first. The gold ones are worth reporting: please copy what they say.
+Settings → System → Recent restarts lists the last 8 restarts,
+newest first. The amber ones are worth reporting: please copy what they say.
 -->
 
 

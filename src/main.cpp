@@ -11,6 +11,8 @@
 #include "lyrics.h"
 #include "clock_screen.h"
 #include "clock_face.h"
+#include "aura.h"
+#include "aura_ui.h"
 #include "ui_theme.h"
 #include "ui_boot_screen.h"
 #include <esp_flash.h>
@@ -551,13 +553,13 @@ void setup() {
     setBrightness(brightness_level);
     Serial.printf("[DISPLAY] Initial brightness: %d%%\n", brightness_level);
 
-    // Amber boot sequence (design artboard 1a). Owns the screen, the progress
-    // hairline and the four subsystem check lines; see ui_boot_screen.h.
+    // Aura start-up screen (design board "Boot"): wordmark and the three
+    // subsystem checks; see ui_boot_screen.h.
     bootScreenCreate();
     bootScreenProgress(10);  // Initial display
 
     // The display is up by definition — this is the first thing drawn on it.
-    bootScreenCheck(BOOT_CHECK_DISPLAY, DISPLAY_MODEL);
+    bootScreenCheck(BOOT_CHECK_DISPLAY, "Ready");
 
     // Wi-Fi resolved before the panel existed, so its line can land straight
     // away, carrying the SSID and signal it actually got rather than a tick.
@@ -565,20 +567,16 @@ void setup() {
         char wifi_val[80];
         const bool wifi_ok = (WiFi.status() == WL_CONNECTED);
         if (wifi_ok)
-            snprintf(wifi_val, sizeof(wifi_val), "%s · %d dBm",
-                     WiFi.SSID().c_str(), (int)WiFi.RSSI());
+            snprintf(wifi_val, sizeof(wifi_val), "%s", WiFi.SSID().c_str());
         else
             snprintf(wifi_val, sizeof(wifi_val), "%s",
                      ssid.length() ? "Not connected" : "Not configured");
         bootScreenCheck(BOOT_CHECK_WIFI, wifi_val, wifi_ok);
     }
 
-    // Add global touch callback for screen wake
-    lv_display_add_event_cb(lv_display_get_default(), [](lv_event_t* e) {
-        if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
-            resetScreenTimeout();
-        }
-    }, LV_EVENT_PRESSED, NULL);
+    // (A display LV_EVENT_PRESSED callback for screen wake used to live here. LVGL 9
+    //  never sends PRESSED to a display, so it could not fire; touch wake is
+    //  touch_take_wake_request() in mainAppTask's loop, below.)
 
     bootScreenProgress(20);  // Callbacks ready
 
@@ -589,34 +587,19 @@ void setup() {
     // dispatches to the active theme's builder. Clamps stale/invalid indices.
     themeMigrate();   // rewrite pre-1.16 indices (Ambient was removed)
     themeLoad();
+    // Aura's shared palette styles must exist before ANY screen is built: the
+    // drawers, Library and Settings use them under every theme, not just Aura.
+    auraInit();
+    auraPrefsLoad();
 
     createMainScreen();
     playbackPositionInit();   // the timer that keeps the progress bar moving
     bootScreenProgress(35);
 
-    createDevicesScreen();
-    bootScreenProgress(45);
-
-    createQueueScreen();
-    bootScreenProgress(55);
-
-    createSettingsScreen();
-    bootScreenProgress(65);
-
-    createDisplaySettingsScreen();
-    bootScreenProgress(70);
-
-    createWiFiScreen();
-    bootScreenProgress(75);
-
-    createOTAScreen();
+    // All six Settings sections, scr_ota (System) among them. Before the
+    // boot-install block below: it loads scr_ota.
+    createAuraSettings();
     bootScreenProgress(80);
-
-    // Hand the wordmark over to the check list here rather than at the first
-    // check. The display check resolves within milliseconds of the panel coming
-    // up, so revealing on it meant the wordmark flashed past; the screens above
-    // take long enough to build that it now gets a proper couple of seconds.
-    bootScreenReveal();
 
     // =========================================================================
     // BOOT OTA FAST PATH — before any background tasks start
@@ -681,13 +664,10 @@ void setup() {
         ESP.restart();
     }
 
-    createSourcesScreen();
+    createAuraLibrary();
     bootScreenProgress(83);
 
-    createGroupsScreen();
-    createGeneralScreen();
     createClockScreen();
-    createClockSettingsScreen();
     bootScreenProgress(85);
 
     art_mutex = xSemaphoreCreateMutex();
@@ -708,7 +688,7 @@ void setup() {
             sonos_started = true;
         } else {
             // Cache miss or unreachable - skip SSDP at boot (device may not be ready yet)
-            // User can trigger discovery manually via Settings > Scan
+            // User can trigger discovery manually via Settings > Speakers (Search again)
             Serial.println("[SONOS] Cached device unreachable at boot - use Settings to scan");
         }
     }

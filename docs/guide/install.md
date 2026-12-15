@@ -5,18 +5,10 @@ description: "Flash the SonosESP Sonos controller firmware onto a GUITION ESP32-
 
 # Install
 
-You install SonosESP straight from this page. Plug the screen into your
-computer, pick your board, click install, and about a minute later it restarts
-running SonosESP. Nothing needs installing on your computer.
-
-**Before you start, you need:**
-
-- One of the [two supported GUITION screens](/guide/hardware).
-- A **USB-C cable that carries data**. Charge-only cables look the same and won't
-  work.
-- **Chrome, Edge or Opera on a desktop or laptop.** These browsers can talk to
-  USB devices (a feature called Web Serial). Firefox, Safari and phone browsers
-  can't.
+SonosESP installs from this page onto one of the
+[two supported GUITION screens](/guide/hardware). Connect the screen to a
+computer, choose the board and press install. It takes about a minute, and
+nothing is installed on the computer.
 
 <ClientOnly>
   <InstallPanel />
@@ -51,7 +43,7 @@ answer it.
 [Hardware](/guide/hardware#the-7-inch-board-versions-and-the-sticker)
 explains the versions in more detail.
 
-::: tip Guessing wrong does no harm
+::: tip If you pick the wrong one
 If you pick the older build and the backlight never comes on, you have the newer
 chip. Run the installer again and pick the other option. Nothing is damaged.
 :::
@@ -92,10 +84,11 @@ back in.
 - **The start-up screen** shows three checks: **Display**, **Wi-Fi** and
   **Speakers**. On a fresh install Wi-Fi says **Not configured**. That's
   expected.
-- Then the **player** appears, showing **Not Playing**.
+- Then the panel shows **No speakers found**, with **Search again** and
+  **Wi-Fi settings** buttons.
 
 There is no Wi-Fi screen that pops up by itself. You connect to Wi-Fi and pick
-your speaker from Settings, which takes a couple of minutes:
+your speaker from the panel, which takes a couple of minutes:
 **[First-time setup](/guide/setup)**.
 
 ## If the browser doesn't see the panel
@@ -129,7 +122,7 @@ get a log from the panel.
 ## Updating later
 
 You only need this page once. After that the panel updates itself over Wi-Fi
-from **Settings → Update**, and picks the right build for its own screen and
+from **Settings → System**, and picks the right build for its own screen and
 chip. See [Updating](/guide/updates).
 
 ## Flashing manually (advanced)
@@ -143,16 +136,16 @@ Download these from the
 [latest release](https://github.com/OpenSurface/SonosESP/releases/latest). They
 are the same four parts the browser installer writes:
 
-| Board | Bootloader (0x2000) | Partitions (0x8000) | boot_app0 (0xe000) | Firmware (0x10000) |
+| Board | Bootloader `0x2000` | Partitions `0x8000` | boot_app0 `0xe000` | Firmware `0x10000` |
 |---|---|---|---|---|
-| 4-inch, Revision v1.x or older | `bootloader.bin` | `partitions.bin` | `boot_app0.bin` | `firmware-4inch.bin` |
-| 4-inch, Revision v3.x | `bootloader-r3.bin` | `partitions.bin` | `boot_app0.bin` | `firmware-4inch-r3.bin` |
-| 7-inch, Board V1 or V2 | `bootloader.bin` | `partitions.bin` | `boot_app0.bin` | `firmware-7inch.bin` |
-| 7-inch, Board V3 (P4V3X) | `bootloader-r3.bin` | `partitions.bin` | `boot_app0.bin` | `firmware-7inch-r3.bin` |
+| 4-inch, v1.x or older | `bootloader.bin` | `partitions.bin` | `boot_app0.bin` | `firmware-4inch.bin` |
+| 4-inch, v3.x | `bootloader-r3.bin` | `partitions.bin` | `boot_app0.bin` | `firmware-4inch-r3.bin` |
+| 7-inch, V1 or V2 | `bootloader.bin` | `partitions.bin` | `boot_app0.bin` | `firmware-7inch.bin` |
+| 7-inch, V3 (P4V3X) | `bootloader-r3.bin` | `partitions.bin` | `boot_app0.bin` | `firmware-7inch-r3.bin` |
 
 Each release also has a zip per board, for example
 `sonos-controller-firmware-7inch-r3-v2.4.1.zip`, holding the four parts. Inside
-the zip they are simply named `bootloader.bin`, `partitions.bin`,
+the zip they are named `bootloader.bin`, `partitions.bin`,
 `boot_app0.bin` and `firmware.bin`, even in the r3 zips, so don't mix files from
 different zips.
 

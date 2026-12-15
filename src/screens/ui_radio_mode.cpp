@@ -52,11 +52,8 @@ void setRadioMode(bool enable) {
         if (lbl_next_artist) lv_obj_set_hidden(lbl_next_artist, true);
         if (lbl_next_header) lv_obj_set_hidden(lbl_next_header, true);
 
-        // A two-line programme name ("Artist - Song Title on Station") is worth
-        // the room where the layout has it, which is Classic. The theme decides:
-        // on Amber the same 44px box reached down over the title (issue #177).
-        themeApplyRadioArtist(true);
-        // Hide album label — irrelevant for radio and would overlap with 2-line artist
+        // Hide album label - irrelevant for radio. Every layout keeps the artist on
+        // one scrolling line, which is also what a long programme name needs.
         if (lbl_album) lv_obj_set_hidden(lbl_album, true);
 
     } else {

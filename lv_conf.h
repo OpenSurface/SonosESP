@@ -1,5 +1,12 @@
 /**
- * LVGL v9.4.0 Configuration for ESP32-P4
+ * LVGL 9.6 configuration for ESP32-P4
+ *
+ * Only settings LVGL 9.6 actually reads belong here. About thirty v8-era macros
+ * (LV_MEM_CUSTOM*, LV_TICK_CUSTOM*, LV_IMG_CACHE_DEF_SIZE, LV_USE_BTN, ...) sat in
+ * this file for months doing nothing and were removed on 2026-12-13; verified
+ * by comparing firmware section sizes before and after. Note the cache/layer
+ * ones were NOT renamed to their 9.x spellings: that would switch real
+ * caches on, which is a behaviour change, not a tidy-up.
  * 800x480 MIPI-DSI Display - Performance Optimized
  * Hardware: 360MHz RISC-V dual-core, 32MB PSRAM (OPI), 16MB Flash
  */
@@ -19,52 +26,38 @@
 // setting with the warning removed. Verified byte-identical firmware.
 #define LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_RGB565
 #define LV_COLOR_16_SWAP 0                      // No swap for RGB parallel
-#define LV_COLOR_CHROMA_KEY lv_color_hex(0x00FF00)
 
 /**********************
  * MEMORY SETTINGS (ESP32-P4 with 32MB PSRAM)
  *********************/
-#define LV_MEM_CUSTOM 1                         // Custom memory allocation
 #define LV_MEM_SIZE (512U * 1024U)              // 512KB for LVGL heap (leverage 32MB PSRAM)
 #define LV_MEM_ADR 0                            // Let LVGL allocate
-#define LV_MEM_BUF_MAX_NUM 32                   // More buffers for complex UIs
 #define LV_MEM_POOL_INCLUDE <stdlib.h>
 #define LV_MEM_POOL_ALLOC malloc
-#define LV_MEMCPY_MEMSET_STD 1
 
 /**********************
  * DISPLAY SETTINGS
  *********************/
-#define LV_DISPLAY_DEF_WIDTH  800              // Horizontal resolution
-#define LV_DISPLAY_DEF_HEIGHT 480              // Vertical resolution
 #define LV_DPI_DEF 130                         // DPI for 4.3" display
 
 /**********************
  * RENDERING PERFORMANCE
  *********************/
 #define LV_DEF_REFR_PERIOD 16                  // 60 FPS (16ms refresh)
-#define LV_INDEV_DEF_READ_PERIOD 20            // 50Hz input polling (optimized for performance)
 #define LV_USE_PERF_MONITOR 0                  // Disable for production
 
 /* Rendering optimization (ESP32-P4: 32MB PSRAM, 360MHz) */
-#define LV_LAYER_SIMPLE_BUF_SIZE (64U * 1024U) // 64KB layer buffer (more PSRAM available)
-#define LV_IMG_CACHE_DEF_SIZE 20               // Cache 20 images (album art caching)
 #define LV_GRADIENT_MAX_STOPS 8
-#define LV_GRAD_CACHE_DEF_SIZE 1024            // Larger gradient cache
 
 /**********************
  * GPU ACCELERATION
  *********************/
 #define LV_USE_DRAW_SW 1
-#define LV_USE_DRAW_MASKS 1
 #define LV_DRAW_SW_SHADOW_CACHE_SIZE 0         // Disable shadow cache
-#define LV_DRAW_SW_GRADIENT_CACHE_DEF_SIZE 512
 #define LV_DRAW_SW_COMPLEX 1
 
 /* Disable ARM-specific acceleration (ESP32-P4 is RISC-V, not ARM) */
 #define LV_USE_DRAW_SW_ASM LV_DRAW_SW_ASM_NONE
-#define LV_DRAW_SW_SUPPORT_HELIUM 0
-#define LV_DRAW_SW_SUPPORT_NEON 0
 #define LV_USE_NATIVE_HELIUM_ASM 0
 
 /**********************
@@ -92,12 +85,9 @@
 #define LV_USE_ANIMIMG 0  /* unused */
 #define LV_USE_ARC 1
 #define LV_USE_BAR 1
-#define LV_USE_BTN 1
-#define LV_USE_BTNMATRIX 1
 #define LV_USE_CANVAS 0
 #define LV_USE_CHECKBOX 0  /* unused (was linked: 5 syms) */
 #define LV_USE_DROPDOWN 1
-#define LV_USE_IMG 1
 #define LV_USE_LABEL 1
 #define LV_USE_LINE 1
 #define LV_USE_LIST 1
@@ -117,11 +107,11 @@
 #define LV_USE_SCALE 0
 #define LV_USE_CHART 0
 #define LV_USE_CALENDAR 0
-#define LV_USE_COLORWHEEL 0
-#define LV_USE_IMGBTN 0  /* unused */
 #define LV_USE_KEYBOARD 1
+/* 9.x widgets whose default is ON; we use neither. */
+#define LV_USE_IMAGEBUTTON 0
+#define LV_USE_ARCLABEL 0
 #define LV_USE_LED 0
-#define LV_USE_METER 0
 
 /**********************
  * THEMES
@@ -197,10 +187,8 @@
 #define LV_FONT_DEFAULT &font_text_16
 
 /* Enable symbol fonts */
-#define LV_FONT_MONTSERRAT_12_SUBPX 0
 #define LV_FONT_MONTSERRAT_28_COMPRESSED 0
 #define LV_FONT_DEJAVU_16_PERSIAN_HEBREW 0
-#define LV_FONT_SIMSUN_16_CJK 0
 #define LV_FONT_UNSCII_8 0
 #define LV_FONT_UNSCII_16 0
 
@@ -216,14 +204,9 @@
 #define LV_USE_BIDI 0
 #define LV_USE_ARABIC_PERSIAN_CHARS 0
 
-/**********************
- * TICK INTERFACE
- *********************/
-#define LV_TICK_CUSTOM 1
-#if LV_TICK_CUSTOM
-    #define LV_TICK_CUSTOM_INCLUDE "Arduino.h"
-    #define LV_TICK_CUSTOM_SYS_TIME_EXPR (millis())
-#endif
+/* Tick: LVGL 9 has no LV_TICK_CUSTOM. The tick comes from lv_tick_set_cb() /
+ * lv_tick_inc() in main.cpp - do not change how it is driven without reading
+ * the note above lv_tick_set_cb() there. */
 
 /**********************
  * ASSERT
@@ -248,20 +231,12 @@
 /**********************
  * OTHERS
  *********************/
-#define LV_USE_USER_DATA 1
 
 /* Memory attributes */
 #define LV_ATTRIBUTE_FAST_MEM IRAM_ATTR
-#define LV_ATTRIBUTE_FAST_MEM_INIT
 #define LV_ATTRIBUTE_LARGE_CONST
 
 /* Compiler prefix for large array declaration */
 #define LV_ATTRIBUTE_LARGE_RAM_ARRAY
-
-/* Extend malloc/free functions */
-#define LV_MEM_CUSTOM_INCLUDE <stdlib.h>
-#define LV_MEM_CUSTOM_ALLOC   malloc
-#define LV_MEM_CUSTOM_FREE    free
-#define LV_MEM_CUSTOM_REALLOC realloc
 
 #endif /*LV_CONF_H*/

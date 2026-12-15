@@ -9,6 +9,7 @@
  */
 
 #include "ui_common.h"
+#include "aura.h"
 #include "config.h"
 #include "ui_theme.h"
 #include "ui_network_guard.h"
@@ -303,7 +304,8 @@ static void color_anim_cb(void* var, int32_t t) {
     if (btn_queue) lv_obj_set_style_bg_color(btn_queue, bright, LV_STATE_PRESSED);
 
     // Theme backdrop rides the same interpolation, so an ambient background
-    // cross-fades between tracks instead of snapping. No-op for the Classic theme.
+    // cross-fades between tracks instead of snapping. Never reached for Aura and
+    // Amber: color_anim_cb returns early when themeUsesArtAccent() is false.
     themeApplyBackdrop(((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b);
 }
 
@@ -872,105 +874,19 @@ static void displayArt(const DecodeResult& dec, const char* url) {
         new_color = ((uint32_t)avg_r << 16) | ((uint32_t)avg_g << 8) | avg_b;
     }
 
-    // Generate smooth blurred fullscreen background:
-    // 1. Downsample 420×420 → 32×32 via box average (each output pixel = avg of 13×13 input pixels)
-    // 2. Apply a 3×3 box blur pass on the 32×32 result — smooths hard colour-zone edges
-    // 3. Bilinear upscale 32×32 → 800×480
-    // Entire process runs once per track change in art task — zero LVGL/rendering overhead.
-    // (LVGL 9.5 blur_radius would re-allocate a ~768KB layer buffer on every dirty redraw.)
-    // Blur scratch lives in PSRAM, allocated once and reused for the lifetime of the task.
-    // These were `static uint16_t [64*64]` (8KB each) in .bss, permanently holding 16KB of
-    // INTERNAL DMA-capable SRAM — the same scarce pool WiFi/SDIO, mbedTLS and the JPEG
-    // decoder draw from, and which ART_MIN_DMA_PRE_BURST (56KB) vs the ~68KB WiFi-connected
-    // ceiling is tuned against. Pure per-track scratch never needs DMA, so this returns
-    // 16KB of headroom — more than the entire margin those thresholds fight over.
-    static uint16_t* blur_tiny   = nullptr;
-    static uint16_t* blur_smooth = nullptr;
-    bool blur_generated = false;   // gates blur_bg_ready so a skip can't publish stale pixels
-    if (blur_bg_buf) {
-        if (!blur_tiny)
-            blur_tiny = (uint16_t*)heap_caps_malloc(64 * 64 * 2, MALLOC_CAP_SPIRAM);
-        if (!blur_smooth)
-            blur_smooth = (uint16_t*)heap_caps_malloc(64 * 64 * 2, MALLOC_CAP_SPIRAM);
-        if (!blur_tiny || !blur_smooth)
-            Serial.println("[ART] Blur scratch alloc failed - skipping blurred background");
-    }
-    // Art itself still displays if this is skipped; only the blurred backdrop is lost.
-    if (blur_bg_buf && blur_tiny && blur_smooth) {
-        const int TINY = 64;
-
-        // Step 1: box-average downsample — map each tiny pixel to its art region
-        for (int ty = 0; ty < TINY; ty++) {
-            int y0 = ty * ART_PX / TINY, y1 = (ty + 1) * ART_PX / TINY;
-            for (int tx = 0; tx < TINY; tx++) {
-                int x0 = tx * ART_PX / TINY, x1 = (tx + 1) * ART_PX / TINY;
-                uint32_t r = 0, g = 0, b = 0, n = 0;
-                for (int py = y0; py < y1; py++) {
-                    uint16_t* row = &art_temp_buffer[py * ART_PX + x0];
-                    for (int px = 0; px < (x1 - x0); px++) {
-                        uint16_t p = row[px];
-                        r += (p >> 11) & 0x1F;
-                        g += (p >> 5)  & 0x3F;
-                        b +=  p        & 0x1F;
-                        n++;
-                    }
-                }
-                blur_tiny[ty * TINY + tx] = n ? (uint16_t)(((r/n) << 11) | ((g/n) << 5) | (b/n)) : 0;
-            }
-        }
-
-        // Step 2: 5 passes of 3×3 box blur — strong Gaussian approximation on the 64×64 buffer.
-        // Each pass ~64×64×9 = 37K ops. Five passes total ~185K ops → <1ms at 400MHz.
-        uint16_t* src_buf = blur_tiny;
-        uint16_t* dst_buf = blur_smooth;
-        for (int pass = 0; pass < 5; pass++) {
-            for (int ty = 0; ty < TINY; ty++) {
-                for (int tx = 0; tx < TINY; tx++) {
-                    uint32_t r = 0, g = 0, b = 0, n = 0;
-                    for (int dy = -1; dy <= 1; dy++) {
-                        int ny = ty + dy;
-                        if (ny < 0 || ny >= TINY) continue;
-                        for (int dx = -1; dx <= 1; dx++) {
-                            int nx = tx + dx;
-                            if (nx < 0 || nx >= TINY) continue;
-                            uint16_t p = src_buf[ny * TINY + nx];
-                            r += (p >> 11) & 0x1F;
-                            g += (p >> 5)  & 0x3F;
-                            b +=  p        & 0x1F;
-                            n++;
-                        }
-                    }
-                    dst_buf[ty * TINY + tx] = (uint16_t)(((r/n) << 11) | ((g/n) << 5) | (b/n));
-                }
-            }
-            // Swap buffers for next pass
-            uint16_t* tmp = src_buf; src_buf = dst_buf; dst_buf = tmp;
-        }
-        // src_buf holds the final blurred result. Darken to ~35% for text readability.
-        for (int i = 0; i < TINY * TINY; i++) {
-            uint16_t p = src_buf[i];
-            uint32_t ri = ((p >> 11) & 0x1F) * 35 / 100;
-            uint32_t gi = ((p >> 5)  & 0x3F) * 35 / 100;
-            uint32_t bi = ( p        & 0x1F) * 35 / 100;
-            src_buf[i] = (uint16_t)((ri << 11) | (gi << 5) | bi);
-        }
-
-        // Step 3: bilinear upscale to full screen
-        scaleImageBilinear(src_buf, TINY, TINY, TINY, blur_bg_buf, DISPLAY_WIDTH, DISPLAY_HEIGHT);
-        blur_generated = true;
-    }
+    // Aura's cover colour: the strongest hue on the whole cover, not the edge
+    // average above (a white-bordered sleeve averages to grey). CPU only, on the
+    // decoded pixels this task already holds - no extra buffer, no network.
+    uint32_t new_cover_rgb = auraCoverColour(art_temp_buffer, ART_PX);
 
     if (xSemaphoreTake(art_mutex, pdMS_TO_TICKS(100))) {
         memcpy(art_buffer, art_temp_buffer, ART_PX * ART_PX * 2);
         last_art_url   = url;
+        art_buffer_url = url;
         dominant_color = new_color;
+        aura_cover_rgb = new_cover_rgb;
         art_ready      = true;
         color_ready    = true;
-        blur_bg_ready  = blur_generated;  // false if blur scratch alloc failed (no stale publish)
-        // Persist the same fact for themeSet(), which republishes on theme change and
-        // cannot see this function-local. False here means the buffer still holds the
-        // PREVIOUS track's blur, so it must not be shown against the new artwork.
-        blur_bg_valid  = blur_generated;
         xSemaphoreGive(art_mutex);
     }
 
@@ -994,7 +910,6 @@ static String prepareAlbumArtURL(const String& rawUrl) {
     String fetchUrl = decodeHTMLEntities(rawUrl);
 
     // Sonos Radio fix: extract high-quality art from embedded mark parameter
-    is_sonos_radio_art = false;  // Reset flag
     int markIndex = fetchUrl.indexOf("mark=http");
     if (markIndex == -1) {
         markIndex = fetchUrl.indexOf("mark=https");
@@ -1006,7 +921,6 @@ static String prepareAlbumArtURL(const String& rawUrl) {
         if (markEnd == -1) markEnd = fetchUrl.length();
 
         fetchUrl = fetchUrl.substring(markStart, markEnd);
-        is_sonos_radio_art = true;
         Serial.printf("[ART] Extracted: %s\n", fetchUrl.c_str());
     }
 
@@ -1052,26 +966,44 @@ static String prepareAlbumArtURL(const String& rawUrl) {
         fetchUrl.replace("https://", "http://");
     }
 
-    // Sonos getaa URLs can contain unescaped '?' and '&' in the u= parameter; encode them only
+    // getaa's u= is a whole track URI with its own query string. The speaker writes
+    // it fully escaped:
+    //   /getaa?s=1&u=x-sonos-http%3acatalog%253atrack...mp4%3fsid%3d175%26flags%3d8224%26sn%3d3
+    // SonosController::decodeHTML() then unescapes exactly five of those on the way
+    // in (%3a %2f %3f %3d %26 -> : / ? = &), leaving the %25xx inner layer alone, so
+    // by here it reads u=x-sonos-http:catalog%253atrack...mp4?sid=175&flags=8224&sn=3.
+    // Put back exactly those five and nothing else: the result is byte-for-byte the
+    // URL the speaker gave us, the same one the Sonos app asks for.
+    //
+    // Two earlier versions got this wrong (Jan 2026, "Fixed URL encoding" / "v2"):
+    //  - urlEncode() of the whole value also escaped '%', turning %253a into
+    //    %25253a - one layer too many, and the speaker could not find the track;
+    //  - both stopped at the first '&'. That cut "&flags=8224&sn=3" off the track URI
+    //    and made them getaa parameters of their own. sn is the account serial: the
+    //    speaker needs it to ask the service for the cover, and without it some
+    //    services answer 404 for every track (#219). Radio and YouTube Music don't
+    //    need it, which is why this stayed hidden for a year.
+    // u is always the last parameter the speaker writes, so it runs to the end.
     if (fetchUrl.indexOf("/getaa?") != -1) {
-        int uPos = fetchUrl.indexOf("u=");
+        int uPos = fetchUrl.indexOf("?u=");
+        if (uPos == -1) uPos = fetchUrl.indexOf("&u=");
         if (uPos != -1) {
-            int uStart = uPos + 2;
-            int uEnd = fetchUrl.indexOf("&", uStart);
-            if (uEnd == -1) uEnd = fetchUrl.length();
-            String uValue = fetchUrl.substring(uStart, uEnd);
+            int uStart = uPos + 3;
+            String uValue = fetchUrl.substring(uStart);
             String uEncoded = "";
+            uEncoded.reserve(uValue.length() + 32);
             for (int i = 0; i < uValue.length(); i++) {
                 char c = uValue[i];
-                if (c == '?') {
-                    uEncoded += "%3F";
-                } else if (c == '&') {
-                    uEncoded += "%26";
-                } else {
-                    uEncoded += c;
+                switch (c) {
+                    case ':': uEncoded += "%3a"; break;
+                    case '/': uEncoded += "%2f"; break;
+                    case '?': uEncoded += "%3f"; break;
+                    case '=': uEncoded += "%3d"; break;
+                    case '&': uEncoded += "%26"; break;
+                    default:  uEncoded += c;     break;
                 }
             }
-            fetchUrl = fetchUrl.substring(0, uStart) + uEncoded + fetchUrl.substring(uEnd);
+            fetchUrl = fetchUrl.substring(0, uStart) + uEncoded;
         }
         // Request largest available art from the Sonos proxy (embedded or folder art)
         fetchUrl += "&maxWidth=600&maxHeight=600";
@@ -1115,8 +1047,6 @@ void albumArtTask(void* param) {
         art_buffer     = (uint16_t*)heap_caps_malloc(ART_PX * ART_PX * 2, MALLOC_CAP_SPIRAM);
     if (!art_temp_buffer)
         art_temp_buffer = (uint16_t*)heap_caps_malloc(ART_PX * ART_PX * 2, MALLOC_CAP_SPIRAM);
-    if (!blur_bg_buf)
-        blur_bg_buf = (uint16_t*)heap_caps_malloc(DISPLAY_WIDTH * DISPLAY_HEIGHT * 2, MALLOC_CAP_SPIRAM);
     // Clear the handle BEFORE deleting, as every other exit from this task does.
     // Leaving it set points at a deleted task: otaStopTasks() would wait 12s and
     // then vTaskDelete() a dead handle, and the clock-enter state machine waits
@@ -1143,20 +1073,40 @@ void albumArtTask(void* param) {
     if (!art_jpgbuf)
         Serial.println("[ART] art_jpgbuf PSRAM alloc failed — downloads will be disabled");
 
-    // Initialize ESP32-P4 Hardware JPEG Decoder
-    jpeg_decode_engine_cfg_t hw_jpeg_cfg = {
-        .intr_priority = 0,
-        .timeout_ms = 1000,  // 1 second timeout
-    };
-    esp_err_t ret = jpeg_new_decoder_engine(&hw_jpeg_cfg, &hw_jpeg_decoder);
-    if (ret != ESP_OK) {
-        Serial.printf("[ART] Failed to init hardware JPEG decoder: %d\n", ret);
-        hw_jpeg_decoder = nullptr;
-    } else {
-        Serial.println("[ART] Hardware JPEG decoder initialized!");
+    // Initialize ESP32-P4 Hardware JPEG Decoder - ONCE, like the buffers above.
+    //
+    // This task is deleted and recreated on every screensaver exit and after an
+    // OTA attempt, and this used to create a new engine every time. Nothing ever
+    // called jpeg_del_decoder_engine(), so each restart orphaned the previous
+    // engine: its DMA link lists (MALLOC_CAP_DMA | INTERNAL), its ~3KB header
+    // buffer, its queue and an extra handler on the codec's shared ISR. A few KB
+    // of the internal/DMA pool lost per screensaver cycle, back only on reboot -
+    // the same pool the SDIO defence gates every download on. The engine belongs
+    // to no task, so the one created at boot serves every later art task. A
+    // failed first init is retried on the next start.
+    if (!hw_jpeg_decoder) {
+        jpeg_decode_engine_cfg_t hw_jpeg_cfg = {
+            .intr_priority = 0,
+            .timeout_ms = 1000,  // 1 second timeout
+        };
+        esp_err_t ret = jpeg_new_decoder_engine(&hw_jpeg_cfg, &hw_jpeg_decoder);
+        if (ret != ESP_OK) {
+            Serial.printf("[ART] Failed to init hardware JPEG decoder: %d\n", ret);
+            hw_jpeg_decoder = nullptr;
+        } else {
+            Serial.println("[ART] Hardware JPEG decoder initialized!");
+        }
     }
+    // One line per task start, so a leak shows up as a falling number across
+    // screensaver cycles instead of needing a debug build.
+    static uint16_t art_task_starts = 0;
+    Serial.printf("[ART] Task start #%u: internal free=%u, DMA free=%u\n",
+                  (unsigned)++art_task_starts,
+                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_DMA));
 
     static char url[512];
+    static char raw_url[512];   // url before prepareAlbumArtURL(); see the album key
     static char last_failed_url[512] = "";  // Track failed URLs to prevent infinite retry
     static int consecutive_failures = 0;
 
@@ -1183,15 +1133,17 @@ void albumArtTask(void* param) {
         }
 
         url[0] = '\0';  // Clear URL
-        bool isStationLogo = false;  // Track if this is a station logo (PNG allowed)
         if (xSemaphoreTake(art_mutex, pdMS_TO_TICKS(10))) {
             if (pending_art_url.length() > 0 && pending_art_url != last_art_url) {
-                isStationLogo = pending_is_station_logo;  // Capture flag while holding mutex
                 String fetchUrl = prepareAlbumArtURL(pending_art_url);
 
                 if (fetchUrl != last_art_url) {
                     strncpy(url, fetchUrl.c_str(), sizeof(url) - 1);
                     url[sizeof(url) - 1] = '\0';
+                    // The URL as requested, before prepareAlbumArtURL() rewrote it:
+                    // the album-key check below compares it with the speaker's own.
+                    strncpy(raw_url, pending_art_url.c_str(), sizeof(raw_url) - 1);
+                    raw_url[sizeof(raw_url) - 1] = '\0';
                     // Only reset failure tracking for genuinely new URLs.
                     // If this URL previously failed, keep the counter so it reaches
                     // ART_DECODE_MAX_FAILURES and shows the placeholder instead of
@@ -1241,11 +1193,24 @@ void albumArtTask(void* param) {
             //
             // A failed take is not an error - it just means this request falls
             // back to URL-only matching, exactly as before.
+            //
+            // The key is only trusted while the speaker still reports THIS cover
+            // URL (raw_url: as requested, before prepareAlbumArtURL). The poller
+            // writes albumArtURL, album and artist together in one locked block,
+            // so a matching URL proves the album and artist belong to this
+            // request. Where the UI rewrote the URL first (a station logo, an
+            // Apple Music size swap) it won't match and the request falls back to
+            // URL-only matching, as before. Without the check, a skip landing between the URL
+            // being queued and this line would file track A's cover under track
+            // B's album, and B would then show A's cover from the cache. That race
+            // is why every track change used to empty the cache - which also meant
+            // the album match below never hit at all (#157).
             art_album_key[0] = '\0';
             if (SemaphoreHandle_t dm = sonos.getDeviceMutex()) {
                 if (xSemaphoreTake(dm, pdMS_TO_TICKS(20))) {
                     SonosDevice* d = sonos.getCurrentDevice();
-                    if (d && d->currentAlbum.length() && d->currentArtist.length()) {
+                    if (d && d->albumArtURL.equals(raw_url) &&
+                        d->currentAlbum.length() && d->currentArtist.length()) {
                         snprintf(art_album_key, sizeof(art_album_key), "%s\x1f%s",
                                  d->currentAlbum.c_str(), d->currentArtist.c_str());
                     }
@@ -1272,6 +1237,7 @@ void albumArtTask(void* param) {
                         if (xSemaphoreTake(art_mutex, pdMS_TO_TICKS(100))) {
                             memcpy(art_buffer, art_cache[i].pixels, ART_PX * ART_PX * 2);
                             last_art_url = url;
+                            art_buffer_url = url;
                             dominant_color = art_cache[i].dominant_color;
                             art_ready = true;
                             color_ready = true;
@@ -2112,26 +2078,6 @@ void clearAlbumArtCache() {
     art_cache[0].valid = false;
     art_cache[1].valid = false;
     Serial.println("[ART] LRU cache cleared");
-}
-
-// URL encode helper for proxying HTTPS URLs through Sonos
-// Optimized: Uses fixed buffer to avoid String reallocation fragmentation
-String urlEncode(const char* url) {
-    static char encoded[1024];  // Static buffer, URLs rarely exceed 512 chars
-    int out_idx = 0;
-
-    for (int i = 0; url[i] && out_idx < sizeof(encoded) - 4; i++) {
-        char c = url[i];
-        if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~' || c == ':' || c == '/') {
-            encoded[out_idx++] = c;
-        } else {
-            // Encode as %XX (3 chars + null terminator)
-            int written = snprintf(&encoded[out_idx], 4, "%%%02X", (unsigned char)c);
-            if (written > 0) out_idx += written;
-        }
-    }
-    encoded[out_idx] = '\0';
-    return String(encoded);
 }
 
 // H-4: thread-safe replacement for the cross-task `pending_art_url != last_art_url`

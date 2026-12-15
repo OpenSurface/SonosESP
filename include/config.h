@@ -165,7 +165,6 @@
 #define ART_TASK_STACK_SIZE     20000   // Album art task stack — PNG decode stacks TLS + software
                                         // decoder on same task; 12KB hit stack=0 on HTTPS PNG (BBC R4)
 #define ART_TASK_PRIORITY       0       // Album art task priority
-#define ART_DOWNLOAD_TIMEOUT_MS 8000    // Download timeout
 
 // Ceiling on how long art_download_in_progress may be held before the polling
 // task breaks it (issue #158).
@@ -191,10 +190,6 @@
 // exists to prevent, 45 seconds in.
 #define CLOCK_PHOTO_FLAG_MAX_HOLD_MS 60000
 
-// How long the Settings > General > Restart button stays armed after the first
-// tap (issue #159). Matches the queue Clear button's OV_CLEAR_ARM_MS.
-#define RESTART_ARM_MS          4000
-
 // The coredump summary and reboot history print this long after boot, from
 // mainAppTask, not in setup() (issue #164). Attaching a console resets the chip
 // over USB, and boot output written while the CDC link was still settling has
@@ -203,7 +198,7 @@
 
 // ── Update notice ────────────────────────────────────────────────────────────
 // A toast at the top of the screen when a newer release exists, tapped to open
-// Settings > Updates. Until now nothing checked in the background at all:
+// Settings > System. Until now nothing checked in the background at all:
 // checkForUpdates() ran only from that screen's own button, so the only way to
 // learn about a release was to go looking for it.
 //
@@ -310,9 +305,6 @@
 // Smaller than 16KB saves 8KB of DMA, giving OTA TLS handshake more room (~106KB peak).
 #define MAIN_APP_TASK_STACK     8192    // mainAppTask stack — internal SRAM (flash/NVS safe)
 #define MAIN_APP_TASK_PRIORITY  1       // Same priority as loopTask; Sonos (2/3) preempts as before
-
-// Timeouts
-#define SONOS_SOAP_TIMEOUT_MS   2000    // SOAP request timeout
 
 // AddURIToQueue on a music-service container is the one SOAP call that does real
 // work before answering: the speaker resolves every track with the service and
@@ -482,7 +474,7 @@
 // their own demo package has separate "New_Panel" and "Old_Panel" projects with
 // different init sequences AND different DSI timings. Nothing in the firmware
 // can tell them apart: same JD9165 controller, same 1024x600, same chip ID. So
-// the user picks it in Settings > Display. Newer stock is the New panel.
+// the boot wizard asks the user. Newer stock is the New panel.
 // =============================================================================
 #define PANEL_VARIANT_DEFAULT  0     // index into JD9165_PANELS[] (jd9165_panels.h)
 
@@ -513,15 +505,14 @@
 #define NVS_KEY_REBOOT_LOG      "reboot_log"     // restart history blob, reboot_log.h (<=15 chars)
 #define NVS_KEY_THEME           "theme"         // player theme index (see ui_theme.h)
 #define NVS_KEY_THEME_VER       "theme_v"       // theme-index schema version (<=15 chars)
-// Index into THEMES[] (ui_theme.cpp): 0 SonosESP, 1 Immersive, 2 Amber.
+// Index into THEMES[] (ui_theme.cpp): 0 Aura (replaced SonosESP in place), 1 Immersive, 2 Amber.
 //
 // ONLY applies to a device with no saved choice — themeLoad() passes this as the
 // getInt() fallback, so anyone who has ever picked a theme keeps it. A fresh
 // flash does not erase NVS either, so this changes what NEW installs look like,
 // not what existing users wake up to.
-#define DEFAULT_THEME           2               // Amber
+#define DEFAULT_THEME           0               // Aura
 #define NVS_KEY_OTA_CHANNEL     "ota_channel"
-#define NVS_KEY_CACHED_DEVICE   "cached_dev"
 #define NVS_KEY_LYRICS          "lyrics"
 #define NVS_KEY_SHELF_CLOCK     "shelf_clock"    // Amber: clock in the player shelf (#199)
 #define NVS_KEY_ANALYTICS       "stats_on"     // anonymous install counter
@@ -561,20 +552,17 @@
 
 // Clock face style (independent of CLOCK_MODE_*, which controls WHEN it appears)
 // Face indices. These are persisted in NVS, so the order is fixed — see the
-// CLOCK_FACE_SCHEMA migration in clock_face.cpp, which rewrote the pre-1.11
-// numbering when the Classic face was removed.
-#define CLOCK_STYLE_STANDBY    0  // Oversized overlapping two-tone digits
-#define CLOCK_STYLE_ORBIT      1  // Nocturne: sun-path arc + temperature curve
-#define CLOCK_STYLE_MONOLITH   2  // Nocturne: stacked HH/MM, details grid, forecast rail
-#define CLOCK_STYLE_HORIZON    3  // Nocturne: centred clock, ambient glow, forecast chips
-#define CLOCK_STYLE_AMBER     4  // Amber: warm flat clock, weather column, paused track
-// StandBy is the default face: existing users have no clk_style key in NVS, so
-// they pick up this default on upgrade and get the new clock without touching
-// settings. Anyone who explicitly selects Classic has the key written and keeps it.
-// Same rule as DEFAULT_THEME: the fallback for a device that has never chosen a
-// face. Amber matches the default player, so a new install is one design system
-// from the boot screen through to the screensaver.
-#define CLOCK_DEFAULT_STYLE    CLOCK_STYLE_AMBER
+// CLOCK_FACE_SCHEMA migration in clock_face.cpp, which maps every older
+// numbering (pre-1.11 Classic, then StandBy/Orbit/Monolith/Horizon) onto these.
+#define CLOCK_STYLE_AURA       0  // Aura: big digits, forecast and the player bar
+#define CLOCK_STYLE_DUO        1  // Aura: the cover beside the clock, full play controls
+#define CLOCK_STYLE_DIAL       2  // Aura: hands, with the track around the rim
+#define CLOCK_STYLE_QUIET      3  // Aura: just the time
+#define CLOCK_STYLE_AMBER      4  // Amber: warm flat clock, weather column, paused track
+// The fallback for a device that has never chosen a face, the clamp target for
+// an index a downgrade left behind, and where the migration sends removed
+// faces. Duo keeps the clock and the player on one screen.
+#define CLOCK_DEFAULT_STYLE    CLOCK_STYLE_DUO
 
 #define CLOCK_DEFAULT_MODE       0    // Disabled by default
 #define CLOCK_DEFAULT_TIMEOUT    5    // 5 minutes inactivity before clock
@@ -600,7 +588,7 @@
 #define CLOCK_BG_WIDTH        DISPLAY_WIDTH   // Clock background pixel width
 #define CLOCK_BG_HEIGHT       DISPLAY_HEIGHT  // Clock background pixel height
 #define CLOCK_BG_TASK_STACK   8192          // clockBgTask stack size
-#define CLOCK_ENTER_TIMEOUT_MS 3000         // Max wait for art/lyrics tasks to exit
+#define CLOCK_ENTER_TIMEOUT_MS 3000         // Max wait for the lyrics task to exit
 #define CLOCK_EXIT_COOLDOWN_MS 30000        // Prevent re-trigger for 30s after exit
 
 #define NVS_KEY_CLOCK_MODE      "clk_mode"

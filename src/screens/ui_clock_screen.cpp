@@ -15,11 +15,11 @@
 #include "config.h"
 #include "ui_network_guard.h"
 #include "clock_screen.h"
+#include "aura_devnav.h"
+#include "aura.h"        // aura_st_bg, the ground under the photo
+#include "aura_ui.h"
 #include "clock_face.h"
-#include "nocturne.h"
 
-LV_FONT_DECLARE(lv_font_weathericons_80);
-LV_FONT_DECLARE(lv_font_weathericons_32);
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
@@ -130,34 +130,10 @@ static float clock_auto_lon = 0.0f;
 static bool  clock_auto_loc_valid = false;  // true once ip-api.com responded OK
 
 // ============================================================================
-// Weather overlay widgets (file-scoped — created once in createClockScreen)
-// Layout:
-//   Top-left card (10,10 → ~370×135): city + big temp + condition + H/W
-//   Top-right icon (screen x=600, y=12): 64px condition icon + "Today" label
-//   Bottom strip (0,380 → 800×100): 6-hour hourly forecast columns
-// ============================================================================
-static lv_obj_t* clock_wx_tl_panel   = nullptr;  // Top-left container (transparent)
-static lv_obj_t* clock_wx_city_lbl   = nullptr;  // City name — montserrat_20
-static lv_obj_t* clock_wx_temp_lbl   = nullptr;  // "−5°C" — montserrat_48
-static lv_obj_t* clock_wx_cond_lbl   = nullptr;  // "Partly Cloudy" — montserrat_18
-static lv_obj_t* clock_wx_detail_lbl = nullptr;  // "H: 45%   W: 12 km/h" — montserrat_14
-static lv_obj_t* clock_wx_icon       = nullptr;  // Condition icon -- lv_font_weathericons_80
-static lv_obj_t* clock_wx_bottom     = nullptr;  // Bottom 6-hour strip (800x105, y=375)
-static lv_obj_t* clock_wx_fc_day[6]  = {};       // "3pm" / "15h" etc -- montserrat_14
-static lv_obj_t* clock_wx_fc_icon[6] = {};       // Condition icon -- lv_font_weathericons_32
-static lv_obj_t* clock_wx_fc_temp[6] = {};       // "−5°" / "3°" — montserrat_16
-
-// ── Top-right panel: UV index + feels-like + sunrise/sunset ──────────────────
-static lv_obj_t* clock_wx_tr_panel   = nullptr;  // panel at (415,10)
-static lv_obj_t* clock_wx_fl_lbl     = nullptr;  // "Feels like  -3°C"
-static lv_obj_t* clock_wx_uv_lbl     = nullptr;  // "UV  7  High"
-static lv_obj_t* clock_wx_rise_t_lbl = nullptr;  // "Rise  06:42"
-static lv_obj_t* clock_wx_set_t_lbl  = nullptr;  // "Set   19:45"
-
-// ============================================================================
 // WMO weather code → human-readable condition string
 // ============================================================================
-// Non-static: shared with the Nocturne faces (ui_clock_horizon.cpp).
+// Non-static: the Amber face (ui_clock_amber.cpp) prints it. The Aura faces use
+// auraWxCondition(), which is sentence case.
 const char* wmoCondition(int code) {
     if (code == 0)  return "Clear";
     if (code <= 2)  return "Mainly Clear";
@@ -173,372 +149,34 @@ const char* wmoCondition(int code) {
 }
 
 // ============================================================================
-// Weather condition icon glyph — Weather Icons font by Erik Flowers (SIL OFL 1.1)
-// Glyphs encoded as UTF-8 from the font's private-use Unicode range (U+F000–U+F0FF).
-// Font: lv_font_weathericons_64, generated via lv_font_conv at 64px bpp=2.
-// ============================================================================
-// UTF-8 encoding of Wi-* glyphs:
-#define WI_DAY_SUNNY         "\xEF\x80\x8D"   // U+F00D  wi-day-sunny
-#define WI_DAY_CLOUDY_HIGH   "\xEF\x81\xBD"   // U+F07D  wi-day-cloudy-high (mainly clear)
-#define WI_DAY_CLOUDY        "\xEF\x80\x82"   // U+F002  wi-day-cloudy (partly cloudy)
-#define WI_CLOUDY            "\xEF\x80\x93"   // U+F013  wi-cloudy (overcast)
-#define WI_FOG               "\xEF\x80\x94"   // U+F014  wi-fog
-#define WI_SPRINKLE          "\xEF\x80\x9C"   // U+F01C  wi-sprinkle (drizzle)
-#define WI_RAIN              "\xEF\x80\x99"   // U+F019  wi-rain
-#define WI_SHOWERS           "\xEF\x80\x9A"   // U+F01A  wi-showers (heavy rain)
-#define WI_SLEET             "\xEF\x82\xB5"   // U+F0B5  wi-sleet
-#define WI_SNOW              "\xEF\x80\x9B"   // U+F01B  wi-snow
-#define WI_SNOW_WIND         "\xEF\x81\xA4"   // U+F064  wi-snow-wind (heavy snow/blizzard)
-#define WI_THUNDERSTORM      "\xEF\x80\x9E"   // U+F01E  wi-thunderstorm
-#define WI_NIGHT_CLEAR       "\xEF\x80\xAE"   // U+F02E  wi-night-clear
-#define WI_NIGHT_CLOUDY_HIGH "\xEF\x81\xBE"   // U+F07E  wi-night-alt-cloudy-high
-#define WI_NIGHT_PARTLY      "\xEF\x82\x81"   // U+F081  wi-night-alt-partly-cloudy
-#define WI_SUNRISE           "\xEF\x81\x91"   // U+F051  wi-sunrise
-#define WI_SUNSET            "\xEF\x81\x92"   // U+F052  wi-sunset
-
-// Returns true if the given hour (0–23) falls outside sunrise..sunset.
-// Parses clock_wx_sunrise / clock_wx_sunset ("HH:MM") — defaults to 6h/20h if not set.
-static bool isNightHour(int hour) {
-    int rise_h = 6, set_h = 20;
-    if (clock_wx_sunrise[0] >= '0' && clock_wx_sunrise[0] <= '2')
-        rise_h = (clock_wx_sunrise[0] - '0') * 10 + (clock_wx_sunrise[1] - '0');
-    if (clock_wx_sunset[0] >= '0' && clock_wx_sunset[0] <= '2')
-        set_h  = (clock_wx_sunset[0]  - '0') * 10 + (clock_wx_sunset[1]  - '0');
-    return (hour < rise_h || hour >= set_h);
-}
-
-// Non-static: shared with the Nocturne faces (ui_clock_horizon.cpp).
-const char* wmoGlyph(int code, bool night) {
-    if (code == 0)  return night ? WI_NIGHT_CLEAR       : WI_DAY_SUNNY;
-    if (code == 1)  return night ? WI_NIGHT_CLOUDY_HIGH : WI_DAY_CLOUDY_HIGH;
-    if (code == 2)  return night ? WI_NIGHT_PARTLY      : WI_DAY_CLOUDY;
-    if (code == 3)  return WI_CLOUDY;
-    if (code <= 48) return WI_FOG;
-    if (code <= 55) return WI_SPRINKLE;
-    if (code == 56 || code == 57 || code == 66 || code == 67) return WI_SLEET;
-    if (code == 61 || code == 63) return WI_RAIN;
-    if (code == 65)               return WI_SHOWERS;
-    if (code >= 71 && code <= 77) return WI_SNOW;
-    if (code == 80 || code == 81) return WI_RAIN;
-    if (code == 82)               return WI_SHOWERS;
-    if (code == 85)               return WI_SNOW;
-    if (code == 86)               return WI_SNOW_WIND;
-    if (code >= 95)               return WI_THUNDERSTORM;
-    return WI_CLOUDY;
-}
-
-// ============================================================================
-// UV index helpers — WHO colour scale + risk label
-// ============================================================================
-static lv_color_t uvColor(int uv) {
-    if (uv <= 2)  return lv_color_hex(0x56CB00);   // Low       — green
-    if (uv <= 5)  return lv_color_hex(0xF9C000);   // Moderate  — yellow
-    if (uv <= 7)  return lv_color_hex(0xF77800);   // High      — orange
-    if (uv <= 10) return lv_color_hex(0xEF3636);   // Very High — red
-    return             lv_color_hex(0x9E3FF3);     // Extreme   — violet
-}
-static const char* uvLabel(int uv) {
-    if (uv <= 2)  return "Low";
-    if (uv <= 5)  return "Moderate";
-    if (uv <= 7)  return "High";
-    if (uv <= 10) return "Very High";
-    return             "Extreme";
-}
-
-// ============================================================================
-// Apply weather data to all overlay widgets (main-thread only — LVGL calls safe)
-// ============================================================================
-static const char* tempUnit() { return clock_wx_fahrenheit ? "\xC2\xB0""F" : "\xC2\xB0""C"; }
-
-static const char* hourLabel(int hour) {
-    static char buf[6];
-    if (clock_12h) {
-        int h = hour % 12;
-        if (h == 0) h = 12;
-        snprintf(buf, sizeof(buf), "%d%s", h, hour < 12 ? "am" : "pm");
-    } else {
-        snprintf(buf, sizeof(buf), "%dh", hour);
-    }
-    return buf;
-}
-
-static void applyWeatherToWidgets() {
-    // A registry face with its own builder draws its own weather. This function
-    // un-hides the legacy panels whenever data arrives, so without this guard they
-    // would pop up on top of the active face the moment the first fetch landed.
-    if (clockFaceCurrent()->build) return;
-    if (!clock_wx_tl_panel) return;
-    if (clock_weather_enabled && clock_wx_valid) {
-        char buf[64];
-        lv_label_set_text(clock_wx_city_lbl, clock_wx_city_name[0] ? clock_wx_city_name : "---");
-        snprintf(buf, sizeof(buf), "%d%s", clock_wx_temp, tempUnit());
-        lv_label_set_text(clock_wx_temp_lbl, buf);
-        lv_label_set_text(clock_wx_cond_lbl, wmoCondition(clock_wx_wmo));
-        snprintf(buf, sizeof(buf), "H: %d%%   W: %d km/h", clock_wx_humidity, clock_wx_wind);
-        lv_label_set_text(clock_wx_detail_lbl, buf);
-        {
-            struct tm _t = {};
-            bool _night = getLocalTime(&_t, 0) ? isNightHour(_t.tm_hour) : false;
-            if (clock_wx_icon) lv_label_set_text(clock_wx_icon, wmoGlyph(clock_wx_wmo, _night));
-        }
-        for (int i = 0; i < 6; i++) {
-            lv_label_set_text(clock_wx_fc_day[i],  hourLabel(clock_wx_hourly[i].hour));
-            lv_label_set_text(clock_wx_fc_icon[i], wmoGlyph(clock_wx_hourly[i].wmo,
-                                                             isNightHour(clock_wx_hourly[i].hour)));
-            snprintf(buf, sizeof(buf), "%d%s", clock_wx_hourly[i].temp, tempUnit());
-            lv_label_set_text(clock_wx_fc_temp[i], buf);
-        }
-        lv_obj_set_hidden(clock_wx_tl_panel, false);
-        if (clock_wx_bottom) lv_obj_set_hidden(clock_wx_bottom, false);
-
-        // ── Top-right panel: UV + feels-like + sunrise/sunset ─────────────────
-        if (clock_wx_tr_panel) {
-            snprintf(buf, sizeof(buf), "Feels like  %d%s", clock_wx_apparent, tempUnit());
-            lv_label_set_text(clock_wx_fl_lbl, buf);
-
-            snprintf(buf, sizeof(buf), "UV  %d  %s", clock_wx_uv, uvLabel(clock_wx_uv));
-            lv_label_set_text(clock_wx_uv_lbl, buf);
-            lv_obj_set_style_text_color(clock_wx_uv_lbl, uvColor(clock_wx_uv), 0);
-
-            snprintf(buf, sizeof(buf), "Rise  %s", clock_wx_sunrise);
-            lv_label_set_text(clock_wx_rise_t_lbl, buf);
-            snprintf(buf, sizeof(buf), "Set   %s", clock_wx_sunset);
-            lv_label_set_text(clock_wx_set_t_lbl, buf);
-
-            lv_obj_set_hidden(clock_wx_tr_panel, false);
-        }
-    } else {
-        lv_obj_set_hidden(clock_wx_tl_panel, true);
-        if (clock_wx_bottom)    lv_obj_set_hidden(clock_wx_bottom, true);
-        if (clock_wx_tr_panel)  lv_obj_set_hidden(clock_wx_tr_panel, true);
-    }
-}
-
-// ============================================================================
-// Clock tick — updates time, date, and weather labels (lv_timer, main thread only)
+// Clock tick — hands the second to the active face (lv_timer, main thread only)
 // ============================================================================
 static lv_timer_t* clock_tick_timer = nullptr;
 
-// ── StandBy clock face ──────────────────────────────────────────────────────
-// Oversized digits that overlap each other, drawn in two tones taken from the
-// album artwork, with the colon as a pair of soft discs. Each digit is its own
-// label so it can carry its own colour and sit partly on top of its neighbour —
-// the semi-transparent text is what produces the blended overlap.
-// Font tier by panel. Issue #89: layout coordinates scale through SX()/SY() but
-// BITMAP FONTS DO NOT. On the 7" panel the cells spread to 1.28x while the 240px
-// glyphs stayed put, so the digits stopped overlapping and the colon dots — whose
-// Y is derived from SB_INK — sat too low. The 7" tier uses a 300px font instead.
-#if defined(SCREEN_SIZE) && SCREEN_SIZE == 7
-    LV_FONT_DECLARE(lv_font_clock_300);
-    #define SB_FONT   lv_font_clock_300
-#else
-    LV_FONT_DECLARE(lv_font_clock_240);
-    #define SB_FONT   lv_font_clock_240
-#endif
-
-// The font is PROPORTIONAL, not monospace — '0' advances 163px but '1' only 94px.
-// Positioning by advance width would therefore shuffle the whole row every time a
-// 1 appeared. Instead each digit gets a fixed-width cell and is centred inside it,
-// so the row never moves and the digits stay optically even.
-//
-// These are DESIGN units; SX()/SY() convert them to panel pixels. The 7" X values
-// are pre-divided by the SX factor (1.28) so that after scaling they land on the
-// font's own 1.25x growth — otherwise the cells would outrun the glyphs by 2% and
-// eat into the overlap. The Y values need no tier: SY is exactly 600/480 = 1.25,
-// which matches the font scale (300/240), and the generated line_height confirms
-// it — 174 -> 218 == 174 * 1.25.
-#if defined(SCREEN_SIZE) && SCREEN_SIZE == 7
-    #define SB_CELL  148    // -> SX = 189px real (152 * 1.25 = 190 target)
-    #define SB_OVERLAP 27   // -> SX = 35px real
-    #define SB_COLON_W 55   // -> SX = 70px real
-#else
-    #define SB_CELL      152    // fixed cell per digit, design units
-    #define SB_OVERLAP    28    // how far each cell sits over the previous one
-    #define SB_COLON_W    56    // width of the colon column
-#endif
-#define SB_DOT        32    // colon disc diameter (SMIN-scaled: 1.25 on both panels)
-#define SB_INK       174    // real ink height at 240px; SY() carries it to 218 on 7"
-#define SB_TOP       ((480 - SB_INK) / 2 - 22)   // vertically centred, lifted for the date
-
-static lv_obj_t* sb_digit[4] = { nullptr, nullptr, nullptr, nullptr };
-static lv_obj_t* sb_dot[2]   = { nullptr, nullptr };
-static lv_obj_t* sb_date     = nullptr;
-static int       sb_base_x[4] = { 0, 0, 0, 0 };   // design-space x of each cell
-static int       sb_colon_x   = 0;
-static bool      sb_lead_hidden = false;
-
-// Re-centres the row on the screen. With a hidden leading cell (12-hour times
-// before 10) the visible glyphs would otherwise sit half a cell right of centre,
-// which is exactly what "6:25" looked like — so everything shifts left by half a
-// cell whenever that slot is empty.
-static void standbyReflow(bool hide_leading) {
-    const int dx = hide_leading ? (SB_CELL - SB_OVERLAP) / 2 : 0;
-    for (int i = 0; i < 4; i++) {
-        if (sb_digit[i]) lv_obj_set_x(sb_digit[i], SX(sb_base_x[i] - dx));
-    }
-    for (int i = 0; i < 2; i++) {
-        if (sb_dot[i]) lv_obj_set_x(sb_dot[i], SX(sb_colon_x + (SB_COLON_W - SB_DOT) / 2 - dx));
-    }
-}
-
-// Two tones + a highlight, derived from the artwork's dominant colour so the
-// clock matches whatever is playing. Falls back to a blue close to the reference
-// when there is no artwork yet.
-static void standbyColours(lv_color_t* deep, lv_color_t* light, lv_color_t* dot) {
-    uint32_t c = dominant_color;
-    int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
-    if (r + g + b < 24) { r = 0x0A; g = 0x4A; b = 0xA8; }   // near-black art → blue
-
-    // Push the hue to full intensity first. dominant_color is deliberately
-    // darkened to ~40% for use as a background, which on black just looked muddy —
-    // normalising against the strongest channel gives a saturated, poster-like
-    // colour, and the two tones are then levels of that rather than dim/dimmer.
-    int mx = r; if (g > mx) mx = g; if (b > mx) mx = b;
-    if (mx > 0) { r = r * 255 / mx; g = g * 255 / mx; b = b * 255 / mx; }
-
-    auto lvl = [](int v, int pct) {
-        int x = v * pct / 100;
-        return (uint8_t)(x < 0 ? 0 : (x > 255 ? 255 : x));
-    };
-    *deep  = lv_color_make(lvl(r, 58), lvl(g, 58), lvl(b, 58));
-    *light = lv_color_make(lvl(r, 100), lvl(g, 100), lvl(b, 100));
-    *dot   = lv_color_make(0xEE, 0xF2, 0xF7);
-}
-
-static void buildStandbyFace(lv_obj_t* parent) {
-    for (int i = 0; i < 4; i++) sb_digit[i] = nullptr;
-    sb_dot[0] = sb_dot[1] = nullptr;
-
-    // Row is laid out symmetrically about the screen centre.
-    const int total = SB_CELL * 4 + SB_COLON_W - SB_OVERLAP * 4;
-    int x = (800 - total) / 2;
-
-    auto addDigit = [&](int idx, int xpos) {
-        sb_digit[idx] = lv_label_create(parent);
-        lv_label_set_text(sb_digit[idx], "0");
-        lv_obj_set_style_text_font(sb_digit[idx], &SB_FONT, 0);
-        // Fixed cell + centred text: the glyph floats to the middle of its cell,
-        // so a narrow '1' next to a wide '0' still reads as an even row.
-        lv_obj_set_width(sb_digit[idx], SX(SB_CELL));
-        lv_obj_set_style_text_align(sb_digit[idx], LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_pos(sb_digit[idx], SX(xpos), SY(SB_TOP));
-        lv_obj_set_hidden(sb_digit[idx], true);
-    };
-
-    addDigit(0, x);  sb_base_x[0] = x;                x += SB_CELL - SB_OVERLAP;
-    addDigit(1, x);  sb_base_x[1] = x;                x += SB_CELL - SB_OVERLAP;
-    const int colon_x = x;  sb_colon_x = x;           x += SB_COLON_W - SB_OVERLAP;
-    addDigit(2, x);  sb_base_x[2] = x;                x += SB_CELL - SB_OVERLAP;
-    addDigit(3, x);  sb_base_x[3] = x;
-
-    // Dots sit at ~38% and ~80% of the ink height, which is where a colon's
-    // dots fall optically. Derived from SB_INK rather than guessed offsets.
-    const int dot_y[2] = { SB_TOP + (SB_INK * 38) / 100 - SB_DOT / 2,
-                           SB_TOP + (SB_INK * 80) / 100 - SB_DOT / 2 };
-    for (int i = 0; i < 2; i++) {
-        sb_dot[i] = lv_obj_create(parent);
-        lv_obj_set_size(sb_dot[i], SMIN(SB_DOT), SMIN(SB_DOT));
-        lv_obj_set_pos(sb_dot[i], SX(colon_x + (SB_COLON_W - SB_DOT) / 2), SY(dot_y[i]));
-        lv_obj_set_style_radius(sb_dot[i], LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_border_width(sb_dot[i], 0, 0);
-        lv_obj_set_style_shadow_width(sb_dot[i], 0, 0);
-        lv_obj_set_scrollable(sb_dot[i], false);
-        lv_obj_set_clickable(sb_dot[i], false);
-        lv_obj_set_hidden(sb_dot[i], true);
-    }
-
-    // Sits directly under the digits, not pinned to the bottom of the screen —
-    // bottom-aligning left it stranded ~125px below the time with a gap between.
-    sb_date = lv_label_create(parent);
-    lv_label_set_text(sb_date, "");
-    lv_obj_set_style_text_font(sb_date, &font_text_24, 0);
-    lv_obj_set_style_text_color(sb_date, COL_TEXT, 0);
-    lv_obj_set_style_text_opa(sb_date, LV_OPA_60, 0);
-    lv_obj_align(sb_date, LV_ALIGN_TOP_MID, 0, SY(SB_TOP + SB_INK + 14));
-    lv_obj_set_hidden(sb_date, true);
-}
-
-// Repaints the StandBy digits from the current artwork colour.
-static void standbyRecolour(void) {
-    lv_color_t deep, light, dot;
-    standbyColours(&deep, &light, &dot);
-    for (int i = 0; i < 4; i++) {
-        if (!sb_digit[i]) continue;
-        lv_obj_set_style_text_color(sb_digit[i], (i & 1) ? light : deep, 0);
-        // Slightly transparent so overlapping strokes blend instead of masking.
-        lv_obj_set_style_text_opa(sb_digit[i], (i & 1) ? 225 : 245, 0);
-    }
-    for (int i = 0; i < 2; i++) {
-        if (!sb_dot[i]) continue;
-        lv_obj_set_style_bg_color(sb_dot[i], dot, 0);
-        lv_obj_set_style_bg_opa(sb_dot[i], 210, 0);
-    }
-}
-
-// Shows whichever face is selected and hides the other.
+// Shows the selected face and hides every other child of scr_clock. Runs at
+// boot, on a face change and on every clock entry, so a Photo Background
+// toggled in Settings takes effect at the next session without a reboot.
 static void applyClockStyle(void) {
-    // A registry face with its own builder owns the whole screen: build it on
-    // first use, then hide every legacy widget. Faces without a builder
-    // (Classic, StandBy) keep the original show/hide behaviour below.
+    if (!scr_clock) return;
     const ClockFaceDef* face = clockFaceCurrent();
-    const bool own_face = (face->build != nullptr);
-    if (own_face && scr_clock) face->build(scr_clock);
+    face->build(scr_clock);                  // idempotent: builds on first use only
+    lv_obj_t* root = face->root();
 
-    // Show/hide by walking scr_clock's children rather than naming widgets.
-    // The first attempt enumerated them and missed the photo backdrop, the dark
-    // overlay (which isn't stored in a variable at all) and the three weather
-    // panels — so the legacy face rendered on top of the new one.
-    if (scr_clock) {
-        lv_obj_t* root = clockFaceActiveRoot();
-        // A face keeps the photo backdrop underneath itself when the face opts in
-        // and the user has photos enabled — the face then paints as a translucent
-        // scrim rather than an opaque gradient, so the image shows through and the
-        // Photo Background settings keep working exactly as on StandBy.
-        const bool over_photo = own_face && face->photo_bg && clock_picsum_enabled;
-        // A face either uses the shared Nocturne ground or supplies its own; both
-        // are told whether a photo sits underneath, so a flat face can turn itself
-        // into a scrim rather than hiding the image.
-        if (own_face) {
-            if (face->backdrop) face->backdrop(root, over_photo);
-            else                nocApplyBackdrop(root, over_photo);
-        }
+    // The photo stays under the face when the face takes it and the user has it
+    // on; the face then paints a scrim instead of an opaque ground.
+    const bool over_photo = face->photo_bg && clock_picsum_enabled;
+    face->backdrop(root, over_photo);
 
-        uint32_t n = lv_obj_get_child_count(scr_clock);
-        for (uint32_t i = 0; i < n; i++) {
-            lv_obj_t* c = lv_obj_get_child(scr_clock, i);
-            bool show;
-            if (own_face) {
-                // The face itself, plus the photo beneath it when it wants one.
-                // The legacy dark overlay stays hidden — the scrim replaces it,
-                // and stacking both crushed the image to near-black.
-                show = (c == root) || (over_photo && c == clock_bg_img);
-            } else {
-                show = (c != root);
-            }
-            if (show) lv_obj_set_hidden(c, false);
-            else      lv_obj_set_hidden(c, true);
-        }
-        // The face root is created before the photo can be, so make sure it is
-        // drawn on top of it rather than behind.
-        if (own_face && root) lv_obj_move_foreground(root);
+    // Walk the children rather than naming them, so no face root built earlier
+    // (each is built once and kept) can stay visible over the selected one.
+    const uint32_t n = lv_obj_get_child_count(scr_clock);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t* c = lv_obj_get_child(scr_clock, i);
+        const bool show = (c == root) || (over_photo && c == clock_bg_img);
+        lv_obj_set_hidden(c, !show);
     }
-
-    // StandBy is the only builder-less face left in the registry (index 0), so
-    // !own_face implies StandBy. The old "classic" branch is gone — see the
-    // Classic removal note in clock_face.cpp's migration.
-    const bool standby = !own_face && (clock_style == CLOCK_STYLE_STANDBY);
-    auto vis = [](lv_obj_t* o, bool show) {
-        if (!o) return;
-        if (show) lv_obj_set_hidden(o, false);
-        else      lv_obj_set_hidden(o, true);
-    };
-    for (int i = 0; i < 4; i++) vis(sb_digit[i], standby);
-    for (int i = 0; i < 2; i++) vis(sb_dot[i],   standby);
-    vis(sb_date, standby);
-    if (standby) standbyRecolour();
-    // The child walk unhid the weather panels wholesale; let the weather logic
-    // decide whether they actually belong on screen.
-    if (!own_face) applyWeatherToWidgets();
+    // Roots are created before the photo can be, so keep the face on top.
+    if (root) lv_obj_move_foreground(root);
 }
 
 void clockStyleChanged(void) {
@@ -546,69 +184,13 @@ void clockStyleChanged(void) {
 }
 
 static void clock_tick_cb(lv_timer_t* /*timer*/) {
-    // Guards that the clock screen has actually been built. This used to test
-    // the Classic time/date labels, which were the first widgets created.
     if (!scr_clock) return;
-
-    // Update weather overlay if the bg task posted new data
-    if (clock_weather_updated && clock_wx_tl_panel) {
-        clock_weather_updated = false;
-        applyWeatherToWidgets();
-    }
-
+    // Zero timeout: before NTP has synced, the blocking form parked the LVGL
+    // thread for 100 ms of every second. Until then the faces keep their digits
+    // hidden (the clock font has no glyph to stand in for an unknown time).
     struct tm timeinfo;
-    if (!getLocalTime(&timeinfo, 100)) {
-        // NTP not synced yet. The dashes used to go to the Classic labels, which
-        // no face has displayed since Classic was removed; the StandBy digits
-        // keep their placeholder text until the first successful sync.
-        return;
-    }
-
-    // A face with its own tick owns all rendering from here.
-    const ClockFaceDef* face = clockFaceCurrent();
-    if (face->tick) { face->tick(&timeinfo); return; }
-
-    // Kept unpadded ("09:30", not "9:30"): the StandBy face below splits this
-    // into four fixed cells and hides the leading zero as a cell, so stripping
-    // it here would shift every digit one position left.
-    char time_str[8];
-    strftime(time_str, sizeof(time_str), clock_12h ? "%I:%M" : "%H:%M", &timeinfo);
-
-    char date_str[32];
-    strftime(date_str, sizeof(date_str), "%a, %b %d", &timeinfo);
-
-    // StandBy face: drive the four digits individually. time_str is always
-    // "HH:MM" here (the 12h variant only strips a leading zero, which we want to
-    // keep as a blank slot so the row doesn't shift position on the hour).
-    if (clock_style == CLOCK_STYLE_STANDBY && sb_digit[0]) {
-        char h1[2] = { time_str[0], 0 };
-        char h2[2] = { time_str[1], 0 };
-        char m1[2] = { time_str[3], 0 };
-        char m2[2] = { time_str[4], 0 };
-        lv_label_set_text(sb_digit[0], h1);
-        lv_label_set_text(sb_digit[1], h2);
-        lv_label_set_text(sb_digit[2], m1);
-        lv_label_set_text(sb_digit[3], m2);
-
-        // The font carries digits only — no space glyph — so blanking the leading
-        // zero with " " drew a tofu box. Hide the whole cell instead, and shift the
-        // row so the remaining glyphs stay centred on the screen.
-        const bool hide_lead = (clock_12h && h1[0] == '0');
-        if (hide_lead) lv_obj_set_hidden(sb_digit[0], true);
-        else           lv_obj_set_hidden(sb_digit[0], false);
-        if (hide_lead != sb_lead_hidden) {
-            sb_lead_hidden = hide_lead;
-            standbyReflow(hide_lead);
-        }
-        if (sb_date) lv_label_set_text(sb_date, date_str);
-
-        // Track the artwork colour as it changes between tracks.
-        static uint32_t sb_last_colour = 0xFFFFFFFF;
-        if (dominant_color != sb_last_colour) {
-            sb_last_colour = dominant_color;
-            standbyRecolour();
-        }
-    }
+    if (!getLocalTime(&timeinfo, 0)) return;
+    clockFaceCurrent()->tick(&timeinfo);
 }
 
 // ============================================================================
@@ -617,6 +199,67 @@ static void clock_tick_cb(lv_timer_t* /*timer*/) {
 // Step 2: HTTPS to api.open-meteo.com → current + next 5 hours.
 // Called from clockBgTask (FreeRTOS context); writes to clock_wx_* globals.
 // ============================================================================
+// ============================================================================
+// clockNetAcquire — cooldowns + network_mutex for one clockBgTask request
+// ============================================================================
+// The album art task keeps running through the clock (beginClockEntry), so a
+// track change can start a cover download at any point of this task's waits.
+// sdioPreWait() alone cannot cover that: it reads last_art_download_end_ms
+// once, BEFORE the art download that starts during its 3s sleep, and the
+// xSemaphoreTake() after it then wakes ~0ms after art releases the mutex, so a
+// TLS handshake would start right behind art's TCP close instead of 3s after
+// it (the :928 overflow pattern, ui_network_guard.cpp step 4). The lyrics task
+// carries exactly this guard (lyrics.cpp); this is the same one:
+//   1. wait for an art download in flight to finish (bounded),
+//   2. the cooldowns, now seeing art's fresh end stamp,
+//   3. re-check after the cooldowns and again after the take; on a hit, give
+//      the mutex back and go round, at most CLOCK_NET_TRIES times.
+// `raise`, when given, is set after the cooldowns and before the take (the
+// art task's protocol, see the photo step) and cleared again on failure.
+// Returns true holding network_mutex; false = skip this request (the photo and
+// weather are both re-tried by the next cycle).
+#define CLOCK_NET_TRIES 3
+static bool clockNetAcquire(const char* tag, uint32_t flags, uint32_t mutex_wait_ms,
+                            volatile bool* raise) {
+    const unsigned long gap = (flags & SDIO_WAIT_HTTPS_COOLDOWN) ? SDIO_HTTPS_COOLDOWN_MS
+                                                                 : SDIO_INTER_DOWNLOAD_MS;
+    auto artBusy = []() { return art_download_in_progress; };
+    auto artRecent = [gap]() {
+        return last_art_download_end_ms > 0 && millis() - last_art_download_end_ms < gap;
+    };
+    for (int t = 0; t < CLOCK_NET_TRIES; t++) {
+        const unsigned long w0 = millis();
+        while (artBusy() && millis() - w0 < LYRICS_ART_WAIT_TIMEOUT_MS) {
+            if (clock_bg_shutdown_requested) return false;
+            vTaskDelay(pdMS_TO_TICKS(100));
+        }
+        if (!sdioPreWait(tag, flags, &clock_bg_shutdown_requested)) return false;
+        if (artBusy()) {
+            Serial.printf("[%s] Art download started during the cooldown, waiting\n", tag);
+            continue;
+        }
+        if (raise) *raise = true;
+        if (xSemaphoreTake(network_mutex, pdMS_TO_TICKS(mutex_wait_ms)) != pdTRUE) {
+            if (raise) *raise = false;
+            Serial.printf("[%s] No mutex, skipping\n", tag);
+            return false;
+        }
+        if (clock_bg_shutdown_requested) {
+            if (raise) *raise = false;
+            xSemaphoreGive(network_mutex);
+            return false;
+        }
+        if (!artBusy() && !artRecent()) return true;
+        // Art took the link while we waited for it: back off and let its
+        // residue drain before this request goes out.
+        if (raise) *raise = false;
+        xSemaphoreGive(network_mutex);
+        Serial.printf("[%s] Art download just ran, backing off\n", tag);
+    }
+    Serial.printf("[%s] Link kept busy by art, skipping this cycle\n", tag);
+    return false;
+}
+
 static void fetchClockWeather() {
     if (!clock_weather_enabled) return;
 
@@ -630,13 +273,7 @@ static void fetchClockWeather() {
             lon = clock_auto_lon;
         } else {
             // First fetch this session — call ip-api.com (plain HTTP, no TLS)
-            if (!sdioPreWait("CLKWX", 0, &clock_bg_shutdown_requested)) return;
-
-            if (xSemaphoreTake(network_mutex, pdMS_TO_TICKS(5000)) != pdTRUE) {
-                Serial.println("[CLKWX] No mutex for IP-locate");
-                return;
-            }
-            if (clock_bg_shutdown_requested) { xSemaphoreGive(network_mutex); return; }
+            if (!clockNetAcquire("CLKWX", 0, 5000, nullptr)) return;
 
             WiFiClient ip_client;
             HTTPClient ip_http;
@@ -729,13 +366,7 @@ static void fetchClockWeather() {
         // SDIO crash-defence: general + HTTPS cooldowns before Open-Meteo HTTPS.
         // M-3: this IS an HTTPS call (WiFiClientSecure below) — pass the HTTPS-cooldown
         // flag so mbedTLS DMA teardown residue drains, matching the lyrics HTTPS path.
-        if (!sdioPreWait("CLKWX", SDIO_WAIT_HTTPS_COOLDOWN, &clock_bg_shutdown_requested)) return;
-
-        if (xSemaphoreTake(network_mutex, pdMS_TO_TICKS(5000)) != pdTRUE) {
-            Serial.println("[CLKWX] No mutex for Open-Meteo");
-            return;
-        }
-        if (clock_bg_shutdown_requested) { xSemaphoreGive(network_mutex); return; }
+        if (!clockNetAcquire("CLKWX", SDIO_WAIT_HTTPS_COOLDOWN, 5000, nullptr)) return;
 
         WiFiClientSecure wx_client;
         wx_client.setInsecure();
@@ -910,15 +541,9 @@ void clockBgTask(void* /*param*/) {
                 // cooldown before its own WiFiClientSecure and has always worked.
                 // The download that follows is also SMALLER than before: ~61KB of
                 // pixel-exact baseline JPEG, against loremflickr's 100-250KB.
-                if (!sdioPreWait("CLKBG", SDIO_WAIT_HTTPS_COOLDOWN, &clock_bg_shutdown_requested)) break;
-
                 bool mutex_held = false;
-                if (xSemaphoreTake(network_mutex, pdMS_TO_TICKS(8000)) != pdTRUE) {
-                    Serial.printf("[CLKBG] No mutex (attempt %d)\n", attempt);
-                    break;
-                }
+                if (!clockNetAcquire("CLKBG", SDIO_WAIT_HTTPS_COOLDOWN, 8000, nullptr)) break;
                 mutex_held = true;
-                if (clock_bg_shutdown_requested) { xSemaphoreGive(network_mutex); break; }
 
                 if (attempt > 1) Serial.printf("[CLKBG] Retry %d/%d\n", attempt, MAX_ATTEMPTS);
 
@@ -1024,8 +649,9 @@ void clockBgTask(void* /*param*/) {
                     // JSON call used. Skipping the photo when the radio is busy
                     // is the right trade: it is decoration, and the next cycle
                     // tries again.
-                    if (!sdioPreWait("CLKBG", SDIO_WAIT_HTTPS_COOLDOWN, &clock_bg_shutdown_requested)) break;
-
+                    // clockNetAcquire runs the cooldowns, then raises the flag,
+                    // then takes the mutex - in that order, for these reasons.
+                    //
                     // Raise the flag BEFORE the mutex acquire, not after.
                     //
                     // This is the art task's protocol and the order matters. A
@@ -1043,19 +669,9 @@ void clockBgTask(void* /*param*/) {
                     // running through the cooldown or SDIO goes quiet and the
                     // C6 DMA clock-gates, which is the crash this whole layer
                     // exists to avoid.
-                    clock_photo_in_progress = true;
-
-                    if (xSemaphoreTake(network_mutex, pdMS_TO_TICKS(8000)) != pdTRUE) {
-                        clock_photo_in_progress = false;   // no download will follow
-                        Serial.println("[CLKBG] No mutex for photo — skipping this cycle");
-                        break;
-                    }
+                    if (!clockNetAcquire("CLKBG", SDIO_WAIT_HTTPS_COOLDOWN, 8000, &clock_photo_in_progress))
+                        break;   // the flag is already lowered again
                     mutex_held = true;
-                    if (clock_bg_shutdown_requested) {
-                        clock_photo_in_progress = false;
-                        xSemaphoreGive(network_mutex);
-                        break;
-                    }
 
                     // Flag already raised above, before the mutex acquire.
                     //
@@ -1233,15 +849,20 @@ void clockRequestWeatherRefresh() {
     if (!clock_weather_enabled)        return;
     if (WiFi.status() != WL_CONNECTED) return;
     if (clockBgTaskHandle)             return;   // one already running
+    // The Aura player asks once a minute from its caption clock, so this is now
+    // a steady background caller: never start a TLS fetch while art or an
+    // update is downloading, or when DMA is already below the art floor.
+    if (art_download_in_progress || ota_in_progress) return;
+    if (heap_caps_get_free_size(MALLOC_CAP_DMA) < ART_MIN_DMA_PRE_BURST) return;
 
     // Same cadence the screensaver uses, measured from the last SUCCESSFUL
     // fetch so a failing network does not turn into a retry storm.
     static uint32_t last_req_ms = 0;
     const uint32_t  REFRESH_MS  = (uint32_t)CLOCK_WX_REFRESH_MIN * 60000UL;
     if (clock_wx_valid && last_req_ms && (millis() - last_req_ms) < REFRESH_MS) return;
-    // Retry floor for the not-yet-valid case, so a down network is re-tried
-    // every minute rather than every tick.
-    if (!clock_wx_valid && last_req_ms && (millis() - last_req_ms) < 60000UL) return;
+    // Retry floor for the not-yet-valid case, so a down network or a bad
+    // location is re-tried every five minutes rather than every tick.
+    if (!clock_wx_valid && last_req_ms && (millis() - last_req_ms) < 300000UL) return;
     last_req_ms = millis();
 
     if (!clkbg_task_stack) {
@@ -1265,7 +886,11 @@ void clockRequestWeatherRefresh() {
 // ============================================================================
 void createClockScreen() {
     scr_clock = lv_obj_create(NULL);
-    lv_obj_set_style_bg_color(scr_clock, lv_color_hex(0x000000), 0);
+    // The Aura ground, not black: with a photo background the faces drop their
+    // own fill for a light veil, and until the photo arrives (or for the whole
+    // session if it does not) this is what shows through. A shared style, not a
+    // local colour - a local bg_color would win over it.
+    lv_obj_add_style(scr_clock, &aura_st_bg, LV_PART_MAIN);
     lv_obj_set_scrollable(scr_clock, false);
 
     // Background image (hidden until clockBgTask fetches a photo)
@@ -1278,173 +903,8 @@ void createClockScreen() {
     // the JPEG dimensions differ from CLOCK_BG_WIDTH×CLOCK_BG_HEIGHT)
     lv_image_set_align(clock_bg_img, LV_IMAGE_ALIGN_STRETCH);
 
-    // Semi-transparent dark overlay so text is always readable over photos
-    lv_obj_t* overlay = lv_obj_create(scr_clock);
-    lv_obj_set_size(overlay, CLOCK_BG_WIDTH, CLOCK_BG_HEIGHT);
-    lv_obj_set_pos(overlay, 0, 0);
-    lv_obj_set_style_bg_color(overlay, lv_color_hex(0x000000), 0);
-    lv_obj_set_style_bg_opa(overlay, 160, 0);  // ~63% dark veil
-    lv_obj_set_style_border_width(overlay, 0, 0);
-    lv_obj_set_style_radius(overlay, 0, 0);
-    lv_obj_set_clickable(overlay, false);
-    lv_obj_set_scrollable(overlay, false);
-
-    // The Classic time/date labels used to be created here. Classic was removed
-    // from the face registry in 1.10 (clock_face.cpp migrates saved indices off
-    // it), so they were built, ticked and then hidden on every boot for every
-    // user — and their 140px Montserrat face was the single largest font in the
-    // image. Removed; StandBy owns this screen's digits.
-
-    buildStandbyFace(scr_clock);
+    // The face roots are built by applyClockStyle() and sit above the photo.
     applyClockStyle();
-
-    // ── Weather overlay — hidden until first fetch ───────────────────────────
-    
-    
-    
-
-    // ── Top-left area (transparent — no card, no shadow) ──────────────────────
-    clock_wx_tl_panel = lv_obj_create(scr_clock);
-    lv_obj_set_pos(clock_wx_tl_panel, SX(10), SY(10));
-    lv_obj_set_size(clock_wx_tl_panel, SX(390), SY(160));
-    lv_obj_set_style_bg_opa(clock_wx_tl_panel, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(clock_wx_tl_panel, 0, 0);
-    lv_obj_set_style_pad_all(clock_wx_tl_panel, 0, 0);
-    lv_obj_set_scrollable(clock_wx_tl_panel, false);
-    lv_obj_set_clickable(clock_wx_tl_panel, false);
-    lv_obj_set_hidden(clock_wx_tl_panel, true);
-
-    clock_wx_city_lbl = lv_label_create(clock_wx_tl_panel);
-    lv_label_set_text(clock_wx_city_lbl, "---");
-    lv_obj_set_style_text_font(clock_wx_city_lbl, &font_text_20, 0);
-    lv_obj_set_style_text_color(clock_wx_city_lbl, COL_TEXT3, 0);
-    lv_obj_set_pos(clock_wx_city_lbl, SX(10), SY(5));
-
-    clock_wx_temp_lbl = lv_label_create(clock_wx_tl_panel);
-    lv_label_set_text(clock_wx_temp_lbl, "--°C");
-    lv_obj_set_style_text_font(clock_wx_temp_lbl, &font_text_48, 0);
-    lv_obj_set_style_text_color(clock_wx_temp_lbl, COL_TEXT3, 0);
-    lv_obj_set_pos(clock_wx_temp_lbl, SX(10), SY(32));
-
-    clock_wx_cond_lbl = lv_label_create(clock_wx_tl_panel);
-    lv_label_set_text(clock_wx_cond_lbl, "");
-    lv_obj_set_style_text_font(clock_wx_cond_lbl, &font_text_16, 0);
-    lv_obj_set_style_text_color(clock_wx_cond_lbl, COL_TEXT3, 0);
-    lv_obj_set_pos(clock_wx_cond_lbl, SX(10), SY(95));
-
-    clock_wx_detail_lbl = lv_label_create(clock_wx_tl_panel);
-    lv_label_set_text(clock_wx_detail_lbl, "");
-    lv_obj_set_style_text_font(clock_wx_detail_lbl, &font_text_14, 0);
-    lv_obj_set_style_text_color(clock_wx_detail_lbl, COL_TEXT2, 0);
-    lv_obj_set_pos(clock_wx_detail_lbl, SX(10), SY(118));
-
-    // Today icon — 80px, close to the right of the temp number
-    clock_wx_icon = lv_label_create(clock_wx_tl_panel);
-    lv_label_set_text(clock_wx_icon, WI_DAY_SUNNY);
-    lv_obj_set_style_text_font(clock_wx_icon, &lv_font_weathericons_80, 0);
-    lv_obj_set_style_text_color(clock_wx_icon, COL_TEXT3, 0);
-    lv_obj_set_pos(clock_wx_icon, SX(155), SY(10));
-    lv_obj_set_clickable(clock_wx_icon, false);
-
-    // ── Bottom strip: 6-hour hourly forecast (no background, no separator) ─────
-    clock_wx_bottom = lv_obj_create(scr_clock);
-    lv_obj_set_pos(clock_wx_bottom, 0, SY(375));
-    lv_obj_set_size(clock_wx_bottom, SX(800), SY(105));
-    lv_obj_set_style_bg_opa(clock_wx_bottom, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(clock_wx_bottom, 0, 0);
-    lv_obj_set_style_pad_all(clock_wx_bottom, 0, 0);
-    lv_obj_set_scrollable(clock_wx_bottom, false);
-    lv_obj_set_clickable(clock_wx_bottom, false);
-    lv_obj_set_hidden(clock_wx_bottom, true);
-
-    // 6 equal columns (133px each, last extends to 800)
-    for (int i = 0; i < 6; i++) {
-        int col_x = i * 133;
-        int col_w = (i < 5) ? 133 : (800 - 5 * 133);  // last column gets remainder
-
-        // Day name (Mon / Tue …)
-        clock_wx_fc_day[i] = lv_label_create(clock_wx_bottom);
-        lv_obj_set_width(clock_wx_fc_day[i], SX(col_w));
-        lv_obj_set_pos(clock_wx_fc_day[i], SX(col_x), SY(7));
-        lv_obj_set_style_text_align(clock_wx_fc_day[i], LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_text_font(clock_wx_fc_day[i], &font_text_14, 0);
-        lv_obj_set_style_text_color(clock_wx_fc_day[i], COL_TEXT3, 0);
-        lv_label_set_text(clock_wx_fc_day[i], "---");
-
-        // Condition icon (32px Weather Icons glyph)
-        clock_wx_fc_icon[i] = lv_label_create(clock_wx_bottom);
-        lv_obj_set_width(clock_wx_fc_icon[i], SX(col_w));
-        lv_obj_set_pos(clock_wx_fc_icon[i], SX(col_x), SY(24));
-        lv_obj_set_style_text_align(clock_wx_fc_icon[i], LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_text_font(clock_wx_fc_icon[i], &lv_font_weathericons_32, 0);
-        lv_obj_set_style_text_color(clock_wx_fc_icon[i], COL_TEXT3, 0);
-        lv_label_set_text(clock_wx_fc_icon[i], WI_DAY_SUNNY);
-
-        // Temperature
-        clock_wx_fc_temp[i] = lv_label_create(clock_wx_bottom);
-        lv_obj_set_width(clock_wx_fc_temp[i], SX(col_w));
-        lv_obj_set_pos(clock_wx_fc_temp[i], SX(col_x), SY(70));
-        lv_obj_set_style_text_align(clock_wx_fc_temp[i], LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_text_font(clock_wx_fc_temp[i], &font_text_16, 0);
-        lv_obj_set_style_text_color(clock_wx_fc_temp[i], COL_TEXT3, 0);
-        lv_label_set_text(clock_wx_fc_temp[i], "--°");
-    }
-
-    // ── Top-right panel: feels-like + UV + sunrise/sunset ────────────────────
-    // Right-aligned column, flush to the right edge (mirrors left panel's 10px margin).
-    // Panel x=490, width=300 → right edge at 790 (10px from screen edge).
-    // All labels span full panel width and are right-aligned.
-    clock_wx_tr_panel = lv_obj_create(scr_clock);
-    lv_obj_set_pos(clock_wx_tr_panel, SX(490), SY(10));
-    lv_obj_set_size(clock_wx_tr_panel, SX(300), SY(110));
-    lv_obj_set_style_bg_opa(clock_wx_tr_panel, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(clock_wx_tr_panel, 0, 0);
-    lv_obj_set_style_pad_all(clock_wx_tr_panel, 0, 0);
-    lv_obj_set_scrollable(clock_wx_tr_panel, false);
-    lv_obj_set_clickable(clock_wx_tr_panel, false);
-    lv_obj_set_hidden(clock_wx_tr_panel, true);
-
-    // Row 0 — Feels like
-    clock_wx_fl_lbl = lv_label_create(clock_wx_tr_panel);
-    lv_label_set_text(clock_wx_fl_lbl, "Feels like  --");
-    lv_obj_set_width(clock_wx_fl_lbl, SX(300));
-    lv_label_set_long_mode(clock_wx_fl_lbl, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_text_align(clock_wx_fl_lbl, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_set_style_text_font(clock_wx_fl_lbl, &font_text_16, 0);
-    lv_obj_set_style_text_color(clock_wx_fl_lbl, COL_TEXT3, 0);
-    lv_obj_set_pos(clock_wx_fl_lbl, 0, 0);
-
-    // Row 1 — UV index
-    clock_wx_uv_lbl = lv_label_create(clock_wx_tr_panel);
-    lv_label_set_text(clock_wx_uv_lbl, "UV  --");
-    lv_obj_set_width(clock_wx_uv_lbl, SX(300));
-    lv_label_set_long_mode(clock_wx_uv_lbl, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_text_align(clock_wx_uv_lbl, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_set_style_text_font(clock_wx_uv_lbl, &font_text_16, 0);
-    lv_obj_set_style_text_color(clock_wx_uv_lbl, COL_TEXT3, 0);
-    lv_obj_set_pos(clock_wx_uv_lbl, 0, SY(26));
-
-    // Row 2 — Sunrise
-    clock_wx_rise_t_lbl = lv_label_create(clock_wx_tr_panel);
-    lv_label_set_text(clock_wx_rise_t_lbl, "Rise  --:--");
-    lv_obj_set_width(clock_wx_rise_t_lbl, SX(300));
-    lv_label_set_long_mode(clock_wx_rise_t_lbl, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_text_align(clock_wx_rise_t_lbl, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_set_style_text_font(clock_wx_rise_t_lbl, &font_text_14, 0);
-    lv_obj_set_style_text_color(clock_wx_rise_t_lbl, COL_TEXT2, 0);
-    lv_obj_set_pos(clock_wx_rise_t_lbl, 0, SY(56));
-
-    // Row 3 — Sunset
-    clock_wx_set_t_lbl = lv_label_create(clock_wx_tr_panel);
-    lv_label_set_text(clock_wx_set_t_lbl, "Set   --:--");
-    lv_obj_set_width(clock_wx_set_t_lbl, SX(300));
-    lv_label_set_long_mode(clock_wx_set_t_lbl, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_text_align(clock_wx_set_t_lbl, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_set_style_text_font(clock_wx_set_t_lbl, &font_text_14, 0);
-    lv_obj_set_style_text_color(clock_wx_set_t_lbl, COL_TEXT2, 0);
-    lv_obj_set_pos(clock_wx_set_t_lbl, 0, SY(78));
-
-    // (Tap-to-dismiss: whole screen is clickable, so no separate hint needed)
 
     // Touch anywhere on the screen to dismiss — except the touch that just woke
     // the screen during night hours (issue #172). At 3am you want to see the
@@ -1477,9 +937,6 @@ void exitClockScreen() {
         clock_tick_timer = nullptr;
     }
 
-    // Hide weather overlay immediately
-    if (clock_wx_tl_panel) lv_obj_set_hidden(clock_wx_tl_panel, true);
-    if (clock_wx_bottom)   lv_obj_set_hidden(clock_wx_bottom, true);
     clock_weather_updated = false;
     // Reset auto-detect cache so next session re-checks (device may have moved)
     clock_auto_loc_valid = false;
@@ -1494,15 +951,14 @@ void exitClockScreen() {
     // Restart art + lyrics tasks — Sonos may have a pending art URL
     art_shutdown_requested    = false;
     lyrics_shutdown_requested = false;  // Was set on clock entry; must clear on exit
-    // Under art_mutex. Normally the art task has already exited by the time we get
-    // here, but CLOCK_ENTERING gives up after CLOCK_ENTER_TIMEOUT_MS (3s) and
-    // enters anyway, while a download can hold the task for ART_DOWNLOAD_TIMEOUT_MS
-    // (8s) plus cooldowns. In that overlap the art task can be executing
-    // `last_art_url = url;` under the lock at the same moment as this assignment --
-    // two String writes to one buffer, so a double free. Every other writer of
-    // last_art_url takes this mutex; this one was the exception.
-    if (art_mutex && xSemaphoreTake(art_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
-        last_art_url = "";  // Force art re-fetch — track may have changed during clock
+    // The art task runs through the clock, so it already holds the current
+    // cover and forcing a re-fetch would only repeat a 45-160KB download (with
+    // polling held off while it runs). Only when the task is gone (an OTA
+    // stopped it) is the cached URL cleared, so the restarted task fetches.
+    // Under art_mutex: every writer of last_art_url takes it, because two
+    // String writes to one buffer at once is a double free.
+    if (!albumArtTaskHandle && art_mutex && xSemaphoreTake(art_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+        last_art_url = "";
         xSemaphoreGive(art_mutex);
     }
     lyrics_last_track = "";  // Force lyrics re-fetch — display cleared during clock (issue #62)
@@ -1514,6 +970,24 @@ void exitClockScreen() {
     lv_screen_load_anim(scr_main, LV_SCR_LOAD_ANIM_FADE_IN, 300, 0, false);
 }
 
+// Starts CLOCK_ENTERING: asks lyrics to stop. The art task keeps running, photo
+// background or not. The faces are players (cover, track, transport) and the
+// clock stays up while music plays, so the cover has to follow the music.
+//
+// It used to stop when a photo background was on, so the photo download had the
+// radio to itself, and the face froze on the cover that was up when the clock
+// came on. That was never needed for safety: the photo and the art download both
+// hold network_mutex for their whole transfer, and sdioPreWait's inter-download
+// gate (last_art_download_end_ms, set by both) spaces them in either order,
+// 3s before the photo's HTTPS and 1s before art's HTTP. It is the same pairing
+// the player runs all day with lyrics.
+static void beginClockEntry(void) {
+    clock_state             = CLOCK_ENTERING;
+    clock_entering_start_ms = millis();
+    art_shutdown_requested    = false;
+    lyrics_shutdown_requested = true;
+}
+
 // ============================================================================
 // checkClockTrigger — call every loop() iteration.
 // Drives the clock state machine without blocking the main thread.
@@ -1523,9 +997,29 @@ void checkClockTrigger() {
 
         // ------------------------------------------------------------------
         case CLOCK_IDLE: {
+#if AURA_DEV_NAV
+            // Dev builds only: the serial `nav clock` command opens the clock now.
+            const bool dev_force = aura_dev_force_clock;
+            if (dev_force) aura_dev_force_clock = false;
+#else
+            const bool dev_force = false;
+#endif
+            // Appearance > Home screen: Clock. The clock is home, so it comes
+            // back a short while after the player was last touched - playing or
+            // not, whatever "Show the clock" says - but only from the player
+            // itself: never over Settings, the Library or an open drawer.
+            if (aura_home_clock && !dev_force) {
+                if (ota_in_progress) return;
+                if (millis() - last_touch_time    < AURA_HOME_CLOCK_IDLE_MS) return;
+                if (millis() - last_clock_exit_ms < AURA_HOME_CLOCK_IDLE_MS) return;
+                if (!scr_main || lv_screen_active() != scr_main || auraDrawerOpen()) return;
+                Serial.println("[CLOCK] Home screen is the clock - entering");
+                beginClockEntry();
+                break;
+            }
             // Not re-triggering soon after a manual dismiss
-            if (millis() - last_clock_exit_ms < CLOCK_EXIT_COOLDOWN_MS) return;
-            if (clock_mode == CLOCK_MODE_DISABLED) return;
+            if (!dev_force && millis() - last_clock_exit_ms < CLOCK_EXIT_COOLDOWN_MS) return;
+            if (!dev_force && clock_mode == CLOCK_MODE_DISABLED) return;
 
             // Periodic debug: which condition is blocking the screensaver.
             //
@@ -1561,7 +1055,7 @@ void checkClockTrigger() {
             }
 
             uint32_t inactivity_ms = (uint32_t)clock_timeout_min * 60000UL;
-            if (millis() - last_touch_time < inactivity_ms) return;
+            if (!dev_force && millis() - last_touch_time < inactivity_ms) return;
 
             // Track how long ui_playing has been continuously false.
             // PAUSED/NOTHING modes debounce for 2s to ignore the brief isPlaying=false
@@ -1593,34 +1087,30 @@ void checkClockTrigger() {
                 case CLOCK_MODE_PAUSED:     trigger = paused_and_stable;                              break;
                 case CLOCK_MODE_NOTHING:    trigger = paused_and_stable && ui_title.isEmpty();        break;
             }
-            if (!trigger) return;
+            if (!trigger && !dev_force) return;
 
             Serial.println("[CLOCK] Trigger — entering clock screen");
-            clock_state            = CLOCK_ENTERING;
-            clock_entering_start_ms = millis();
-
-            // Signal art + lyrics to stop
-            art_shutdown_requested    = true;
-            lyrics_shutdown_requested = true;
+            beginClockEntry();
             break;
         }
 
         // ------------------------------------------------------------------
         case CLOCK_ENTERING: {
-            bool art_done    = (albumArtTaskHandle == nullptr);
             bool lyrics_done = (lyricsTaskHandle   == nullptr);
             bool timed_out   = (millis() - clock_entering_start_ms > CLOCK_ENTER_TIMEOUT_MS);
 
-            // Wait until both tasks have exited, or until the timeout expires
-            if ((!art_done || !lyrics_done) && !timed_out) return;
+            // Wait until the lyrics task has exited (the art task keeps
+            // running through the clock), or until the timeout expires
+            if (!lyrics_done && !timed_out) return;
 
             // Apply timezone via POSIX TZ string
             setenv("TZ", CLOCK_ZONES[clock_tz_idx].posix, 1);
             tzset();
 
-            // Pre-populate weather overlay with last known data (bg task refreshes shortly)
-            clock_weather_updated = false;
-            applyWeatherToWidgets();
+            // Re-run the face's show/backdrop path on every entry: it picks up a
+            // Photo Background toggled since the last session, and the face's
+            // backdrop marks the start of a session (aura_face_kit.cpp).
+            applyClockStyle();
 
             // Allocate and zero pixel buffer for background (800×480 RGB565 = 768 KB in PSRAM)
             if (clock_picsum_enabled && clockFaceUsesPhotoBg() && !clock_bg_buffer) {
@@ -1687,9 +1177,9 @@ void checkClockTrigger() {
             // and take the user's first tap — the tap that would otherwise
             // reach scr_clock's CLICKED handler, the only caller of
             // exitClockScreen() in CLOCK_MODE_INACTIVITY. Loading scr_ota from
-            // under it strands clock_state at CLOCK_ACTIVE with
-            // art_shutdown_requested set: no album art, no lyrics, clockBgTask
-            // still fetching photos, and no recovery short of a reboot.
+            // under it strands clock_state at CLOCK_ACTIVE: no lyrics,
+            // clockBgTask still fetching photos, and no recovery short of a
+            // reboot.
             //
             // Runs on mainAppTask, so the lv_obj_delete() inside is on the right
             // thread. Harmless when no toast is up.
@@ -1703,15 +1193,10 @@ void checkClockTrigger() {
 
         // ------------------------------------------------------------------
         case CLOCK_ACTIVE: {
-            // Auto-dismiss when music starts playing — but NOT for CLOCK_MODE_INACTIVITY.
-            // That mode shows the clock regardless of play state (dismiss by touch only).
-            // For PAUSED / NOTHING modes the clock only made sense because nothing was playing,
-            // so resuming playback should close it.
-            if (ui_playing && clock_mode != CLOCK_MODE_INACTIVITY) {
-                Serial.println("[CLOCK] Music playing — auto-exiting clock");
-                exitClockScreen();
-                break;
-            }
+            // No auto-exit when music starts. The faces carry the player
+            // (cover, track, play controls), so pressing play on the clock, or
+            // music starting from the Sonos app, keeps the clock up. The mode
+            // only decides when it APPEARS; a tap anywhere else dismisses it.
 
             // Apply new background image when the bg task has one ready
             if (clock_bg_ready && clock_bg_buffer && clock_bg_img) {

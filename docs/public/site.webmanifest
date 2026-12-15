@@ -1,0 +1,28 @@
+{
+  "name": "SonosESP",
+  "short_name": "SonosESP",
+  "description": "A touchscreen controller for Sonos, on the ESP32-P4.",
+  "start_url": "/SonosESP/",
+  "scope": "/SonosESP/",
+  "display": "browser",
+  "background_color": "#0b0b0c",
+  "theme_color": "#0b0b0c",
+  "icons": [
+    {
+      "src": "/SonosESP/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/SonosESP/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/SonosESP/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

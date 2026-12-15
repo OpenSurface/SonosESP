@@ -29,6 +29,7 @@ typedef enum {
     THEME_BG_AMBIENT_TINT,   // deep, muted tint derived from the art's dominant colour
     THEME_BG_AMBIENT_SOLID,  // saturated full-bleed ambient colour
     THEME_BG_FLAT,           // fixed palette ground; ignores the artwork entirely
+    THEME_BG_AURA,           // Aura: palette styles derived from the cover (aura.h)
 } ThemeBgMode;
 
 typedef void (*ThemeBuildFn)(void);   // must create scr_main + all player globals
@@ -71,17 +72,10 @@ const ThemeDef* themeCurrent(void);
 // Call this instead of touching those labels. The builders own their geometry.
 void themeRestoreTrackLabels(void);
 
-// Radio mode wants a two-line artist so a long programme name fits. That is a
-// Classic-layout nicety — its artist row has the room — so the theme decides:
-// on Amber the same 44px box covered the title. Off is the restore above.
-void themeApplyRadioArtist(bool radio);
-
 // Per-theme implementations of the two above, defined next to the builder that
 // owns each layout, so the numbers live in one place per theme.
-void classicRestoreTrackLabels(void);
 void immersiveRestoreTrackLabels(void);
 void amberRestoreTrackLabels(void);
-void classicApplyRadioArtist(bool radio);
 
 // False for a theme whose accents are FIXED. The art-colour animation recolours
 // the progress bar, its knob and the transport's pressed states from the album,
@@ -125,21 +119,19 @@ void themeApplyBackdrop(uint32_t rgb);
 void themeApplyArtGeometry(lv_obj_t* img);
 
 // Builders (registry entries point at these).
-void buildClassicPlayer(void);     // ui_main_screen.cpp
 void buildImmersivePlayer(void);   // ui_theme_immersive.cpp
 void buildAmberPlayer(void);      // ui_theme_amber.cpp
 
 // ── Amber overlays (ui_amber_overlays.cpp) ────────────────────────────────
 // The canvas draws Queue and Rooms OVER the player rather than as their own
-// screens. These are built by buildAmberPlayer() and are inert for every other
-// theme: the show functions return false when the Amber player is not built,
-// so ev_queue()/ev_devices() fall through to their original screen loads.
+// screens. They are built by buildAmberPlayer() and buildImmersivePlayer(); the
+// show functions return false when no overlays are built (the Aura player), so
+// ev_queue()/ev_devices() open the Aura drawers instead.
 void amberBuildOverlays(lv_obj_t* screen);
 bool amberShowQueue(void);
 bool amberShowRooms(void);
 void amberHideOverlay(void);
 void amberRefreshQueue(void);   // no-op unless the queue drawer is open
-bool amberOverlayOpen(void);
 
 // Sleep timer sheet (issue #173), opened from the strip under play/pause.
 bool amberShowSleep(void);

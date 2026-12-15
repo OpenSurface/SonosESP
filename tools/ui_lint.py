@@ -4,8 +4,8 @@ ui_lint.py — static consistency checks for the LVGL UI.
 
 Why this exists
 ---------------
-The UI is 19 screen/face build functions across two panel sizes. Auditing it by
-flashing means ~38 renders before you even get to states (dropdown open, list
+The UI is dozens of screen/face build functions across two panel sizes. Auditing
+it by flashing means dozens of renders before you even get to states (list
 empty, slider at minimum, text too long), so defects that are obvious in a
 screenshot survive for releases. These checks are the subset that can be decided
 from the source alone.
@@ -118,7 +118,7 @@ def check_geometry(findings):
                     continue
                 args = line[m.end():]
                 # Drop anything already wrapped in a scaling macro or a percentage.
-                cleaned = re.sub(r'\b(SX|SY|SMIN|SETTINGS_LIST_H)\s*\([^)]*\)', '', args)
+                cleaned = re.sub(r'\b(SX|SY|SMIN)\s*\([^)]*\)', '', args)
                 cleaned = re.sub(r'lv_pct\s*\([^)]*\)', '', cleaned)
                 cleaned = re.sub(r'LV_(SIZE_CONTENT|PCT|ALIGN_[A-Z_]+)', '', cleaned)
                 bare = [t for t in re.findall(r'(?<![\w.])(-?\d+)(?![\w.])', cleaned)
@@ -136,24 +136,11 @@ def check_parts(findings):
             text = fh.read()
         lines = text.split('\n')
 
-        # Objects handed back by createSettingsSidebar() already have their
-        # scrollbar styled there (ui_sidebar.cpp), once, for every settings screen.
-        # Without this the rule fires on every screen that opts its content area
-        # into a scrollbar, which is a false positive, not a leak.
-        centrally_styled = set()
-        for raw in lines:
-            m = re.search(r'(\w+)\s*=\s*createSettingsSidebar\s*\(', strip_comment(raw))
-            if m:
-                centrally_styled.add(m.group(1))
-
         # A visible scrollbar with no LV_PART_SCROLLBAR styling anywhere in the file.
         if 'LV_PART_SCROLLBAR' not in text:
             for n, raw in enumerate(lines, 1):
                 line = strip_comment(raw)
                 if re.search(r'LV_SCROLLBAR_MODE_(AUTO|ON)', line):
-                    m = re.search(r'lv_obj_set_scrollbar_mode\s*\(\s*(\w+)', line)
-                    if m and m.group(1) in centrally_styled:
-                        continue
                     findings['unstyled-scrollbar'].append(
                         (path, n, 'scrollbar can show but LV_PART_SCROLLBAR is never styled'))
 
@@ -166,96 +153,22 @@ def check_parts(findings):
                         (path, n, 'dropdown built but LV_PART_SELECTED is never styled'))
 
 
-# Usable inner height of the settings content area, in design pixels. Must track
-# SETTINGS_INNER_H in include/ui_settings_card.h.
-SETTINGS_INNER_H = 432
-
-
-def check_content_overflow(findings):
-    """A child positioned + sized past the settings content area's inner height.
-
-    This is the defect that clipped the last row of four different lists: the
-    author subtracted from the content's OUTER height (480) and forgot the 24px
-    padding at top and bottom, so every one of them ended at 455 inside a 432-tall
-    box. Cheap to check, and it is the one layout class decidable from source.
-    """
-    pos_re = re.compile(r'lv_obj_set_pos\s*\(\s*(\w+)\s*,[^,]+,\s*SY\(\s*(\d+)\s*\)')
-    size_re = re.compile(r'lv_obj_set_size\s*\(\s*(\w+)\s*,[^,]+,\s*SY\(\s*(\d+)\s*\)')
-    sidebar_re = re.compile(r'(\w+)\s*=\s*createSettingsSidebar\s*\(')
-    child_re = re.compile(r'(\w+)\s*=\s*lv_\w+_create\s*\(\s*(\w+)\s*\)')
-    for path in source_files():
-        with open(path, encoding='utf-8', errors='replace') as fh:
-            lines = [strip_comment(l) for l in fh]
-        if 'createSettingsSidebar' not in ''.join(lines):
-            continue
-
-        # Only objects parented to the sidebar's content area live in the padded
-        # 432-tall box. ui_settings_screens.cpp also builds the full-screen Queue
-        # directly on scr_queue, which is 480 tall with no padding - checking that
-        # against 432 is a false positive, not a defect.
-        content_vars, in_content = set(), set()
-        for line in lines:
-            m = sidebar_re.search(line)
-            if m:
-                content_vars.add(m.group(1))
-            m = child_re.search(line)
-            if m and m.group(2) in content_vars:
-                in_content.add(m.group(1))
-
-        tops, sizes = {}, {}
-        for n, line in enumerate(lines, 1):
-            m = pos_re.search(line)
-            if m and m.group(1) in in_content:
-                tops[m.group(1)] = (n, int(m.group(2)))
-            m = size_re.search(line)
-            if m and m.group(1) in in_content:
-                sizes[m.group(1)] = (n, int(m.group(2)))
-        for var, (n, h) in sizes.items():
-            if var not in tops:
-                continue
-            top = tops[var][1]
-            if top + h > SETTINGS_INNER_H:
-                findings['content-overflow'].append(
-                    (path, n, '%s: top %d + height %d = %d, past the %d inner height '
-                              '- use SETTINGS_LIST_H(%d)'
-                     % (var, top, h, top + h, SETTINGS_INNER_H, top)))
-
-
 # Sites that already carried the unbounded-DOT defect when the rule was written.
 # They are NOT waived: they are held back from failing CI so the rule can start
 # guarding new code immediately instead of waiting for a 25-file sweep.
 #
 # Clearing them needs a decision per site rather than a blanket edit, which is
-# why they are not simply fixed here. Some of these labels are meant to wrap -
-# the OTA warning and the Wi-Fi status read as sentences - and forcing those to
-# one line would trade an overlap for a truncation. Each needs someone to say
-# "this is a row" or "this is a paragraph", then either ambOneLine() or an
-# explicit LV_LABEL_LONG_WRAP that records the intent.
+# why they are not simply fixed here. Some labels are meant to wrap, and forcing
+# those to one line would trade an overlap for a truncation. Each needs someone
+# to say "this is a row" or "this is a paragraph", then either ambOneLine() or
+# an explicit LV_LABEL_LONG_WRAP that records the intent.
 #
 # Matched on (file, variable) rather than line number so ordinary edits above
-# them do not silently re-arm the rule.
+# them do not silently re-arm the rule. Remove an entry once its site is gone or
+# fixed: a stale entry would silently waive a new file that reuses the name.
 UNBOUNDED_DOT_BASELINE = {
-    ('ui_clock_amber.cpp', 'af_now_title'),
-    ('ui_clock_screen.cpp', 'clock_wx_fl_lbl'),
-    ('ui_clock_screen.cpp', 'clock_wx_rise_t_lbl'),
-    ('ui_clock_screen.cpp', 'clock_wx_set_t_lbl'),
-    ('ui_clock_screen.cpp', 'clock_wx_uv_lbl'),
-    ('ui_devices_screen.cpp', 'lbl'),
-    ('ui_groups_screen.cpp', 'addLbl'),
-    ('ui_groups_screen.cpp', 'lbl'),
-    ('ui_groups_screen.cpp', 'sub2'),
-    ('ui_handlers.cpp', 'ssid_lbl'),
-    ('ui_ota_screen.cpp', 'lbl_info'),
-    ('ui_ota_screen.cpp', 'lbl_warn'),
-    ('ui_settings_screens.cpp', 'lbl_title'),
-    ('ui_settings_screens.cpp', 'lbl_trail'),
-    ('ui_settings_screens.cpp', 'name'),
-    ('ui_sidebar.cpp', 'meta'),
-    ('ui_sidebar.cpp', 'title'),
     ('ui_theme_immersive.cpp', 'lbl_next_artist'),
     ('ui_theme_immersive.cpp', 'lbl_next_title'),
-    ('ui_wifi_screen.cpp', 'lbl_pw_ssid'),
-    ('ui_wifi_screen.cpp', 'lbl_wifi_status'),
 }
 
 
@@ -316,9 +229,9 @@ SHARED_PLAYER_LABELS = {'lbl_title', 'lbl_artist', 'lbl_album', 'lbl_device_name
 
 # The files that own a layout, and may therefore position these labels.
 LABEL_GEOMETRY_OWNERS = {
-    'ui_main_screen.cpp',       # Classic
     'ui_theme_immersive.cpp',   # Immersive
     'ui_theme_amber.cpp',       # Amber
+    'aura_player.cpp',          # Aura
 }
 
 
@@ -361,28 +274,6 @@ def check_shared_label_geometry(findings):
                               'call themeRestoreTrackLabels()' % (m.group(1), var)))
 
 
-def check_helper_bypass(findings):
-    """Settings screens hand-rolling a widget that already has a shared helper."""
-    helpers = {
-        'lv_slider_create': 'addSlider()',
-        'lv_switch_create': 'addSwitch()',
-    }
-    for path in source_files():
-        base = os.path.basename(path)
-        # Only the settings screens share the card helpers; the player themes
-        # deliberately style their own transport sliders.
-        if not (base.startswith('ui_') and
-                any(k in base for k in ('display', 'general', 'clock_settings', 'wifi', 'ota'))):
-            continue
-        with open(path, encoding='utf-8', errors='replace') as fh:
-            for n, raw in enumerate(fh, 1):
-                line = strip_comment(raw)
-                for call, helper in helpers.items():
-                    if call in line:
-                        findings['helper-bypassed'].append(
-                            (path, n, '%s in a settings screen - use %s' % (call, helper)))
-
-
 def main():
     strict = '--strict' in sys.argv
     palette = palette_values()
@@ -391,21 +282,17 @@ def main():
     check_colours(findings, palette)
     check_geometry(findings)
     check_parts(findings)
-    check_content_overflow(findings)
     check_unbounded_dot(findings)
     check_shared_label_geometry(findings)
-    check_helper_bypass(findings)
 
     order = [
         ('colour-duplicates-palette', 'Literal repeats a palette colour'),
         ('colour-repeated-unnamed',   'Repeated literal that should be a token'),
         ('unstyled-scrollbar',        'Visible scrollbar, never styled (light-theme leak)'),
         ('unstyled-dropdown-selection', 'Dropdown selection never styled (light-theme leak)'),
-        ('content-overflow',          'Child overflows the settings content area'),
         ('unbounded-dot',             'LONG_DOT without a height - wraps instead of truncating'),
         ('unbounded-dot-known',       'Same defect, pre-existing (see UNBOUNDED_DOT_BASELINE)'),
         ('shared-label-geometry',     'Player label positioned outside its theme builder'),
-        ('helper-bypassed',           'Shared helper bypassed'),
         ('geometry-unscaled',         'Raw pixels, will not scale to the 7in panel'),
         ('colour-one-off',            'One-off literal (informational)'),
     ]

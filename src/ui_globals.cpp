@@ -18,9 +18,7 @@ lv_color_t COL_CARD = lv_color_hex(0x2A2A2A);
 lv_color_t COL_CARD2 = lv_color_hex(0x252525);
 lv_color_t COL_MENU = lv_color_hex(0x222222);
 lv_color_t COL_BTN = lv_color_hex(0x3A3A3A);
-lv_color_t COL_BTN_PRESSED = lv_color_hex(0x4A4A4A);
 lv_color_t COL_SELECTED = lv_color_hex(0x333333);
-lv_color_t COL_BORDER = lv_color_hex(0x555555);
 lv_color_t COL_TEXT = lv_color_hex(0xFFFFFF);
 lv_color_t COL_TEXT2 = lv_color_hex(0x888888);
 lv_color_t COL_TEXT3 = lv_color_hex(0xAAAAAA);
@@ -77,16 +75,7 @@ volatile bool screen_dimmed = false;
 // Screen Objects
 // ============================================================================
 lv_obj_t *scr_main = nullptr;
-lv_obj_t *scr_devices = nullptr;
-lv_obj_t *scr_queue = nullptr;
-lv_obj_t *scr_settings = nullptr;
-lv_obj_t *scr_wifi = nullptr;
-lv_obj_t *scr_sources = nullptr;
-lv_obj_t *scr_browse = nullptr;
-lv_obj_t *scr_display = nullptr;
 lv_obj_t *scr_ota = nullptr;
-lv_obj_t *scr_groups = nullptr;
-lv_obj_t *scr_general = nullptr;
 
 // ============================================================================
 // Main Screen UI Elements
@@ -114,37 +103,12 @@ lv_obj_t *img_next_album = nullptr;
 lv_obj_t *lbl_next_title = nullptr;
 lv_obj_t *lbl_next_artist = nullptr;
 lv_obj_t *lbl_next_header = nullptr;
-lv_obj_t *lbl_wifi_icon = nullptr;
 lv_obj_t *lbl_device_name = nullptr;
 
 // ============================================================================
-// Lists and Status Labels
-// ============================================================================
-lv_obj_t *list_devices = nullptr;
-lv_obj_t *list_queue = nullptr;
-lv_obj_t *lbl_status = nullptr;
-lv_obj_t *lbl_queue_status = nullptr;
-lv_obj_t *list_groups = nullptr;
-lv_obj_t *lbl_groups_status = nullptr;
-
-// ============================================================================
-// WiFi Screen Elements
+// Artwork placeholder
 // ============================================================================
 lv_obj_t *art_placeholder = nullptr;
-lv_obj_t *list_wifi = nullptr;
-lv_obj_t *lbl_wifi_status = nullptr;
-lv_obj_t *ta_password = nullptr;
-lv_obj_t *kb = nullptr;
-lv_obj_t *btn_wifi_scan = nullptr;
-lv_obj_t *btn_wifi_connect = nullptr;
-lv_obj_t *lbl_scan_text = nullptr;
-lv_obj_t *pw_strip = nullptr;
-lv_obj_t *lbl_pw_ssid = nullptr;
-lv_obj_t *spinner_wifi_scan = nullptr;
-lv_obj_t *btn_sonos_scan = nullptr;
-lv_obj_t *spinner_scan = nullptr;
-lv_obj_t *btn_groups_scan = nullptr;
-lv_obj_t *spinner_groups_scan = nullptr;
 
 // ============================================================================
 // Album Art — Rendering State
@@ -153,6 +117,13 @@ lv_img_dsc_t art_dsc;
 uint16_t* art_buffer = nullptr;
 uint16_t* art_temp_buffer = nullptr;
 String last_art_url = "";
+// The art URL whose pixels art_buffer actually holds. Written only where pixels
+// are copied in (a decode or a cache hit), under art_mutex. last_art_url alone is
+// NOT proof of that: every give-up path (404, timeout, decode failure, Wi-Fi down)
+// sets it to the failed URL just to stop re-requesting it, with no pixels behind
+// it. Republishing on last_art_url then showed the previous track's cover, or on
+// the first track since boot, uninitialised PSRAM (#219).
+String art_buffer_url = "";
 String pending_art_url = "";
 String lyrics_last_track = "";  // Globalised so clock exit can reset it (issue #62)
 volatile bool art_ready = false;
@@ -160,10 +131,6 @@ volatile bool art_show_placeholder = false;  // Signal UI to show placeholder (a
 SemaphoreHandle_t art_mutex = nullptr;
 volatile uint32_t dominant_color = 0x1a1a1a;
 volatile bool color_ready = false;
-int art_offset_x = 0;
-int art_offset_y = 0;
-bool is_sonos_radio_art = false;
-bool pending_is_station_logo = false;
 
 // Blur background
 lv_img_dsc_t blur_bg_dsc;
@@ -185,9 +152,6 @@ lv_obj_t*    lbl_linein_subtitle = nullptr;  // "LIVE AUDIO" label below icon
 lv_obj_t*    lbl_tv_icon         = nullptr;  // 80px television icon, accent colour, pulsing
 lv_obj_t*    lbl_tv_subtitle     = nullptr;  // "TV AUDIO" label below icon
 
-// Current ambient bright color (3× brightened dominant color) — shared between
-// color_anim_cb (writer) and updateUI (reader, for shuffle/repeat inactive state)
-lv_color_t g_ambient_bright = lv_color_hex(0xD4A84B);  // COL_ACCENT as default until first art
 
 // ============================================================================
 // Network Tasks — FreeRTOS Handles and Shutdown Signals
@@ -195,6 +159,7 @@ lv_color_t g_ambient_bright = lv_color_hex(0xD4A84B);  // COL_ACCENT as default 
 TaskHandle_t albumArtTaskHandle = nullptr;
 StaticTask_t albumArtTaskTCB;               // TCB in internal SRAM (tiny, ~88 bytes)
 StackType_t* art_task_stack = nullptr;      // Stack in PSRAM — allocated once in createArtTask()
+void (*ui_busy_progress)(int pct) = nullptr;   // see ui_common.h
 volatile bool art_shutdown_requested = false;  // Signal album art task to stop gracefully
 volatile bool art_abort_download = false;      // Signal to abort current download (source changed)
 TaskHandle_t lyricsTaskHandle = nullptr;
@@ -240,20 +205,8 @@ bool dragging_prog = false;
 // WiFi State
 // ============================================================================
 String selectedSSID = "";
-int kb_mode = 0;
 String wifiNetworks[20];
 int wifiNetworkCount = 0;
-
-// ============================================================================
-// Browse State
-// ============================================================================
-String current_browse_id = "";
-String current_browse_title = "";
-
-// ============================================================================
-// Groups State
-// ============================================================================
-int selected_group_coordinator = -1;
 
 // ============================================================================
 // Clock / Screensaver State
@@ -312,7 +265,6 @@ uint16_t*            clock_bg_buffer            = nullptr;
 lv_img_dsc_t         clock_bg_dsc;
 
 lv_obj_t* scr_clock          = nullptr;
-lv_obj_t* scr_clock_settings = nullptr;
 lv_obj_t* clock_bg_img       = nullptr;
 
 // ============================================================================
@@ -325,7 +277,6 @@ lv_obj_t* lbl_latest_version = nullptr;
 lv_obj_t* btn_check_update = nullptr;
 lv_obj_t* btn_install_update = nullptr;
 lv_obj_t* bar_ota_progress = nullptr;
-lv_obj_t* dd_ota_channel = nullptr;
 String latest_version = "";
 // True once a background check has found a release newer than this build.
 // Written by checkForUpdates(), read by the toast scheduler in mainAppTask.

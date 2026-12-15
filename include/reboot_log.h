@@ -13,7 +13,7 @@
  *     costs no flash writes, so it is refreshed every second without the
  *     cache-off display glitch a flash write causes on these boards.
  *   - An 8-entry history in NVS, written once per boot from that breadcrumb and
- *     shown under Settings > General > Device.
+ *     shown under Settings > System > Recent restarts.
  *
  * Everything in the namespace is free of Arduino, FreeRTOS and LVGL on purpose,
  * so `pio test -e native` covers it (test/test_reboot_log).
@@ -37,7 +37,7 @@ enum : uint8_t {
 // Which deliberate restart fired. Stored in NVS: append only, never renumber.
 enum Cause : uint8_t {
     CAUSE_NONE = 0,       // not recorded - a crash, a power cut, or an untagged path
-    CAUSE_USER,           // Settings > General > Device > Restart
+    CAUSE_USER,           // Settings > System > Restart
     CAUSE_OTA,            // an update restarting to install, or done installing
     CAUSE_OTA_FAILED,     // boot-time update gave up and restarted to recover
     CAUSE_PANEL_WIZARD,   // 7" wizard trying the next LCD variant
@@ -221,5 +221,5 @@ void rebootLogReport();
 // Immediately before a deliberate restart: which one it was.
 void rebootNoteCause(reboot_log::Cause cause);
 
-// The history, for Settings > General > Device.
+// The history, for Settings > System > Recent restarts.
 const reboot_log::Log& rebootLogHistory();

@@ -493,32 +493,6 @@ void display_flush(lv_display_t *disp_drv, const lv_area_t *area, uint8_t *px_ma
 }
 #endif  // DISPLAY_PARTIAL_RENDER
 
-// Cleanup function to free all display resources
-void display_deinit() {
-    if (lcd) {
-        delete lcd;
-        lcd = NULL;
-    }
-    if (buf1) {
-        heap_caps_free(buf1);
-        buf1 = NULL;
-    }
-    if (buf2) {
-        heap_caps_free(buf2);
-        buf2 = NULL;
-    }
-    if (rotate_buf) {
-        heap_caps_free(rotate_buf);
-        rotate_buf = NULL;
-    }
-#if USE_PPA_ACCELERATION
-    if (ppa_handle) {
-        ppa_unregister_client(ppa_handle);
-        ppa_handle = NULL;
-    }
-#endif
-}
-
 #else  // SCREEN_SIZE == 7
 // ============================================================================
 // 7" JD9165 — native 1024x600 LANDSCAPE panel. No rotation: LVGL renders at
@@ -587,21 +561,6 @@ void display_flush(lv_display_t *disp_drv, const lv_area_t *area, uint8_t *px_ma
     lcd->lcd_draw_bitmap(area->x1, area->y1, area->x2 + 1, area->y2 + 1, (uint16_t *)px_map);
 
     lv_display_flush_ready(disp_drv);
-}
-
-void display_deinit() {
-    if (lcd) {
-        delete lcd;
-        lcd = NULL;
-    }
-    if (buf1) {
-        heap_caps_free(buf1);
-        buf1 = NULL;
-    }
-    if (buf2) {
-        heap_caps_free(buf2);
-        buf2 = NULL;
-    }
 }
 
 #endif  // SCREEN_SIZE

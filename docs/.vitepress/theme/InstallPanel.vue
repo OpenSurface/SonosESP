@@ -165,18 +165,14 @@ function pickRevision(id: string) {
 <template>
   <div class="ip">
     <div class="ip-head">
-      <div>
-        <p class="ip-kicker">Browser installer</p>
-        <p class="ip-title">Flash it over USB</p>
-      </div>
-      <span class="ip-env">Web Serial · Chrome · Edge · Opera</span>
+      <p class="ip-title">Install over USB</p>
     </div>
 
     <!-- ── before you start ──────────────────────────────────────────────
          Up front, not buried. The cable is the single most common reason a
          panel never appears in the browser's port list, and a charge-only
          USB-C cable looks identical to a data one. -->
-    <p class="ip-step"><span class="ip-num">00</span> Before you start</p>
+    <p class="ip-step">Before you start</p>
     <ul class="ip-pre">
       <li>
         <strong>A desktop Chrome, Edge or Opera.</strong>
@@ -195,7 +191,7 @@ function pickRevision(id: string) {
     </ul>
 
     <!-- ── step 1 : the panel ───────────────────────────────────────────── -->
-    <p class="ip-step"><span class="ip-num">01</span> Pick your panel</p>
+    <p class="ip-step"><span class="ip-num">1</span> Pick your panel</p>
     <div class="ip-boards" role="radiogroup" aria-label="Panel size">
       <button
         v-for="(m, id) in MODELS"
@@ -217,7 +213,7 @@ function pickRevision(id: string) {
     <!-- ── step 2 : the revision, only when there is a choice ──────────── -->
     <template v-if="needsRevision">
       <p class="ip-step">
-        <span class="ip-num">02</span> Pick your hardware revision
+        <span class="ip-num">2</span> Pick your hardware revision
       </p>
       <div class="ip-revs" role="radiogroup" aria-label="Hardware revision">
         <button
@@ -290,7 +286,7 @@ function pickRevision(id: string) {
 
     <!-- ── step 3 : connect ─────────────────────────────────────────────── -->
     <p class="ip-step">
-      <span class="ip-num">{{ needsRevision ? '03' : '02' }}</span>
+      <span class="ip-num">{{ needsRevision ? '3' : '2' }}</span>
       Plug the panel in over USB-C
     </p>
 
@@ -370,53 +366,45 @@ function pickRevision(id: string) {
 
 <style scoped>
 .ip {
-  border: 1px solid rgba(242, 236, 228, .12);
+  border: 1px solid color-mix(in srgb, var(--au-ink) 12%, transparent);
   border-radius: 18px;
   padding: clamp(20px, 3vw, 28px);
   margin: 28px 0;
   background:
     radial-gradient(90% 120% at 100% 0%, rgba(224, 178, 82, .08), transparent 62%),
-    rgba(242, 236, 228, .025);
+    color-mix(in srgb, var(--au-ink) 2.5%, transparent);
 }
 
 .ip-head {
   display: flex; flex-wrap: wrap; gap: 12px;
   align-items: flex-start; justify-content: space-between;
-  padding-bottom: 18px; border-bottom: 1px solid rgba(242, 236, 228, .08);
-}
-.ip-kicker {
-  margin: 0 0 6px; font-family: var(--vp-font-family-mono);
-  font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase;
-  color: var(--se-gold);
+  padding-bottom: 18px; border-bottom: 1px solid color-mix(in srgb, var(--au-ink) 8%, transparent);
 }
 .ip-title { margin: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -.02em; }
-.ip-env {
-  font-family: var(--vp-font-family-mono); font-size: 11px; letter-spacing: .06em;
-  color: var(--vp-c-text-3); padding-top: 4px;
-}
 
 .ip-step {
   display: flex; align-items: center; gap: 10px;
   margin: 22px 0 12px; font-size: .95rem; font-weight: 600;
 }
 .ip-num {
-  font-family: var(--vp-font-family-mono); font-size: 11px; letter-spacing: .16em;
-  color: var(--se-gold);
+  flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  font-size: 12px; font-weight: 700; line-height: 1; color: var(--se-gold);
+  border: 1px solid color-mix(in srgb, var(--se-gold) 42%, transparent);
 }
 
 .ip-boards { display: flex; gap: 10px; flex-wrap: wrap; }
 .ip-board {
   flex: 1 1 180px; display: flex; flex-direction: column; gap: 5px;
   padding: 14px 16px; border-radius: 12px; cursor: pointer; text-align: left;
-  border: 1px solid rgba(242, 236, 228, .12);
-  background: rgba(242, 236, 228, .02);
+  border: 1px solid color-mix(in srgb, var(--au-ink) 12%, transparent);
+  background: color-mix(in srgb, var(--au-ink) 2%, transparent);
   color: var(--vp-c-text-1); font: inherit;
   transition: border-color .15s, background .15s;
 }
-.ip-board:hover { border-color: rgba(242, 236, 228, .3); }
+.ip-board:hover { border-color: color-mix(in srgb, var(--au-ink) 30%, transparent); }
 .ip-board[aria-checked='true'] {
   border-color: var(--se-gold);
-  background: rgba(242, 236, 228, .08);
+  background: color-mix(in srgb, var(--au-ink) 8%, transparent);
 }
 .ip-b-top { display: flex; align-items: center; gap: 8px; }
 .ip-b-name { font-weight: 600; font-size: 15px; }
@@ -428,12 +416,12 @@ function pickRevision(id: string) {
 
 .ip-specs {
   margin: 16px 0 0; display: grid; gap: 1px; border-radius: 12px; overflow: hidden;
-  background: rgba(242, 236, 228, .08);
-  border: 1px solid rgba(242, 236, 228, .08);
+  background: color-mix(in srgb, var(--au-ink) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--au-ink) 8%, transparent);
 }
 .ip-specs > div {
   display: flex; justify-content: space-between; gap: 16px;
-  padding: 10px 14px; background: #100e0d; font-size: 13.5px;
+  padding: 10px 14px; background: var(--au-ground); font-size: 13.5px;
 }
 .ip-specs dt { color: var(--vp-c-text-3); }
 .ip-specs dd {
@@ -457,10 +445,10 @@ function pickRevision(id: string) {
 .ip-arrow { font-family: var(--vp-font-family-mono); }
 .ip-unsupported {
   display: block; font-size: 13px; line-height: 1.6; color: var(--vp-c-text-2);
-  border: 1px dashed rgba(242, 236, 228, .18); border-radius: 10px; padding: 14px 16px;
+  border: 1px dashed color-mix(in srgb, var(--au-ink) 18%, transparent); border-radius: 10px; padding: 14px 16px;
 }
 
-.ip-parts { margin-top: 20px; padding-top: 16px; border-top: 1px solid rgba(242, 236, 228, .08); }
+.ip-parts { margin-top: 20px; padding-top: 16px; border-top: 1px solid color-mix(in srgb, var(--au-ink) 8%, transparent); }
 .ip-parts-h {
   display: flex; align-items: center; gap: 10px; margin: 0 0 10px;
   font-family: var(--vp-font-family-mono); font-size: 10.5px;
@@ -468,7 +456,7 @@ function pickRevision(id: string) {
 }
 .ip-ver {
   letter-spacing: .04em; text-transform: none; padding: 2px 8px; border-radius: 999px;
-  border: 1px solid rgba(242, 236, 228, .16); color: var(--vp-c-text-2);
+  border: 1px solid color-mix(in srgb, var(--au-ink) 16%, transparent); color: var(--vp-c-text-2);
 }
 .ip-parts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .ip-parts li { display: flex; gap: 12px; align-items: baseline; font-size: 12.5px; }
@@ -503,18 +491,18 @@ function pickRevision(id: string) {
 .ip-rev {
   display: flex; gap: 12px; align-items: flex-start; text-align: left;
   padding: 13px 15px; border-radius: 12px; cursor: pointer;
-  border: 1px solid rgba(242, 236, 228, .12);
-  background: rgba(242, 236, 228, .02);
+  border: 1px solid color-mix(in srgb, var(--au-ink) 12%, transparent);
+  background: color-mix(in srgb, var(--au-ink) 2%, transparent);
   color: var(--vp-c-text-1); font: inherit;
   transition: border-color .15s, background .15s;
 }
-.ip-rev:hover { border-color: rgba(242, 236, 228, .3); }
+.ip-rev:hover { border-color: color-mix(in srgb, var(--au-ink) 30%, transparent); }
 .ip-rev[aria-checked='true'] {
-  border-color: var(--se-gold); background: rgba(242, 236, 228, .08);
+  border-color: var(--se-gold); background: color-mix(in srgb, var(--au-ink) 8%, transparent);
 }
 .ip-r-dot {
   flex: 0 0 auto; width: 14px; height: 14px; margin-top: 3px;
-  border-radius: 50%; border: 1px solid rgba(242, 236, 228, .35);
+  border-radius: 50%; border: 1px solid color-mix(in srgb, var(--au-ink) 35%, transparent);
   position: relative;
 }
 .ip-rev[aria-checked='true'] .ip-r-dot { border-color: var(--se-gold); }
@@ -534,8 +522,8 @@ function pickRevision(id: string) {
 /* ── "how do I know" disclosure ──────────────────────────────────────────── */
 .ip-help {
   margin: 12px 0 0; border-radius: 12px;
-  border: 1px solid rgba(242, 236, 228, .1);
-  background: rgba(242, 236, 228, .02);
+  border: 1px solid color-mix(in srgb, var(--au-ink) 10%, transparent);
+  background: color-mix(in srgb, var(--au-ink) 2%, transparent);
 }
 .ip-help summary {
   cursor: pointer; padding: 11px 15px; font-size: 13.5px; font-weight: 600;
@@ -543,22 +531,22 @@ function pickRevision(id: string) {
 }
 .ip-help summary::-webkit-details-marker { display: none; }
 .ip-help summary::before { content: '+ '; font-family: var(--vp-font-family-mono); }
-.ip-help[open] summary::before { content: '2 '; }
+.ip-help[open] summary::before { content: '\2212  '; }
 .ip-help > p, .ip-help > ul { margin: 0 15px 11px; font-size: 13px; line-height: 1.6; color: var(--vp-c-text-2); }
 .ip-help > ul { padding-left: 18px; display: grid; gap: 7px; }
 .ip-help strong { color: var(--vp-c-text-1); }
 .ip-help code {
   font-size: 11.5px; padding: 1px 5px; border-radius: 4px;
-  background: rgba(242, 236, 228, .07);
+  background: color-mix(in srgb, var(--au-ink) 7%, transparent);
 }
 .ip-help-warn { border-left: 2px solid #c9752f; padding-left: 12px !important; }
 
 /* ── gated install button ───────────────────────────────────────────────── */
 .ip-go-off {
-  background: rgba(242, 236, 228, .08); color: var(--vp-c-text-3);
+  background: color-mix(in srgb, var(--au-ink) 8%, transparent); color: var(--vp-c-text-3);
   cursor: not-allowed;
 }
-.ip-go-off:hover { background: rgba(242, 236, 228, .08); transform: none; }
+.ip-go-off:hover { background: color-mix(in srgb, var(--au-ink) 8%, transparent); transform: none; }
 .ip-gate {
   margin: 9px 0 0; text-align: center; font-size: 12.5px;
   color: var(--vp-c-text-3);
@@ -567,8 +555,8 @@ function pickRevision(id: string) {
 /* ── what happens next ──────────────────────────────────────────────────── */
 .ip-expect {
   margin: 18px 0 0; padding: 15px 17px; border-radius: 12px;
-  border: 1px solid rgba(242, 236, 228, .08);
-  background: rgba(242, 236, 228, .02);
+  border: 1px solid color-mix(in srgb, var(--au-ink) 8%, transparent);
+  background: color-mix(in srgb, var(--au-ink) 2%, transparent);
 }
 .ip-expect-h {
   margin: 0 0 9px; font-family: var(--vp-font-family-mono);
@@ -584,5 +572,25 @@ function pickRevision(id: string) {
 /* Narrow screens: the panel cards stack rather than squeezing. */
 @media (max-width: 520px) {
   .ip-board { flex: 1 1 100%; }
+}
+
+/* On paper a faint hairline is not enough to show what can be pressed: the
+   choices get an outline that holds 3:1 against the page. */
+:root:not(.dark) .ip { border-color: rgba(23, 20, 15, .2); background: #fff; }
+:root:not(.dark) .ip-board,
+:root:not(.dark) .ip-rev { border-color: rgba(23, 20, 15, .46); background: #fff; }
+:root:not(.dark) .ip-board:hover,
+:root:not(.dark) .ip-rev:hover { border-color: rgba(23, 20, 15, .8); }
+:root:not(.dark) .ip-board[aria-checked='true'],
+:root:not(.dark) .ip-rev[aria-checked='true'] {
+  border-color: var(--se-gold); box-shadow: inset 0 0 0 1px var(--se-gold); background: var(--au-accent-soft);
+}
+:root:not(.dark) .ip-r-dot { border-color: rgba(23, 20, 15, .55); }
+:root:not(.dark) .ip-go { background: var(--au-accent-fill); }
+:root:not(.dark) .ip-go:hover { background: var(--au-accent-fill-hi); }
+:root:not(.dark) .ip-go-off,
+:root:not(.dark) .ip-go-off:hover {
+  background: rgba(23, 20, 15, .07); color: rgba(23, 20, 15, .62);
+  box-shadow: inset 0 0 0 1px rgba(23, 20, 15, .3);
 }
 </style>

@@ -231,7 +231,6 @@ String SonosController::sendSOAP(SonosDevice* dev, const char* service, const ch
                           holder ? pcTaskGetName(holder) : "?");
         }
         // Nothing was sent, so say that rather than leaving the last call's code.
-        last_soap_http_code = SOAP_NOT_SENT;
         if (out_code) *out_code = SOAP_NOT_SENT;
         return "";
     }
@@ -321,12 +320,9 @@ String SonosController::sendSOAP(SonosDevice* dev, const char* service, const ch
     int code = http.POST(body);
     // Recorded before anything can fail: every path below returns an empty String
     // for a failure, so this is the only thing that tells a caller a 500 apart
-    // from a timeout we stopped waiting for (issue #169). Written under
-    // network_mutex, read by the same task the moment sendSOAP() returns.
-    last_soap_http_code = code;
-    // The caller's own copy, written under the mutex. The shared member above is
-    // fine for logging but is racy the moment we give the mutex back — see the
-    // note on last_soap_http_code in the header.
+    // from a timeout we stopped waiting for (issue #169). Per call, written under
+    // network_mutex: a shared "last code" member was tried and the polling task
+    // overwrote it the instant the mutex was given back (see playContainer()).
     if (out_code) *out_code = code;
     String response = "";  // Keep String for return value (used by callers)
 
@@ -625,16 +621,6 @@ int SonosController::sleepTimerRemaining() {
     return left > gone ? (int)(left - gone) : 0;
 }
 
-void SonosController::volumeUp(int step) {
-    SonosDevice* d = getCurrentDevice();
-    if (d) setVolume(d->volume + step);
-}
-
-void SonosController::volumeDown(int step) {
-    SonosDevice* d = getCurrentDevice();
-    if (d) setVolume(d->volume - step);
-}
-
 void SonosController::setMute(bool mute) {
     CommandRequest_t cmd = { CMD_SET_MUTE, mute ? 1 : 0 };
     xQueueSend(commandQueue, &cmd, 0);
@@ -657,200 +643,6 @@ void SonosController::playQueueItem(int index) {
     // index is 1-based queue position
     CommandRequest_t cmd = { CMD_PLAY_QUEUE_ITEM, index };
     xQueueSend(commandQueue, &cmd, 0);
-}
-
-void SonosController::requestQueueUpdate() {
-    // Enqueue an async queue refresh — runs in network task with proper SDIO cooldowns.
-    // Safe to call from UI thread (mainAppTask); updateQueue() must NOT be called directly
-    // from the UI thread as it fires a 20KB SOAP response without mutex/cooldown protection.
-    CommandRequest_t cmd = { CMD_UPDATE_QUEUE, 0 };
-    xQueueSend(commandQueue, &cmd, 0);
-}
-
-bool SonosController::saveCurrentTrack(const char* playlistName) {
-    SonosDevice* dev = getCurrentDevice();
-    if (!dev || !dev->connected) {
-        Serial.println("[FAV] Device not available or not connected");
-        return false;
-    }
-
-    Serial.printf("[FAV] Adding current track to: %s\n", playlistName);
-
-    // Get current track number in queue
-    int currentTrackNum = dev->currentTrackNumber;
-    if (currentTrackNum <= 0) {
-        Serial.println("[FAV] No valid track number");
-        return false;
-    }
-
-    Serial.printf("[FAV] Current track number in queue: %d\n", currentTrackNum);
-
-    // Browse the queue to get the current track WITH metadata
-    String browseQueue = sendSOAP("ContentDirectory", "Browse",
-        "<ObjectID>Q:0</ObjectID>"
-        "<BrowseFlag>BrowseDirectChildren</BrowseFlag>"
-        "<Filter>*</Filter>"
-        "<StartingIndex>0</StartingIndex>"
-        "<RequestedCount>1000</RequestedCount>"
-        "<SortCriteria></SortCriteria>");
-
-    // Extract DIDL from Result
-    String queueDIDL = extractXML(browseQueue, "Result");
-
-    // Decode HTML entities
-    queueDIDL = decodeHTMLEntities(queueDIDL);
-
-    // Find the item for current track number
-    String trackMetadata = "";
-    String trackURI = "";
-
-    int pos = 0;
-    int itemCount = 0;
-    while ((pos = queueDIDL.indexOf("<item", pos)) >= 0) {
-        itemCount++;
-
-        if (itemCount == currentTrackNum) {
-            // Guard the terminator search: on a truncated Browse response
-            // indexOf returns -1 and the "+ 7" silently yields 6, so the substring
-            // below would slice from the wrong offset. The <container> loop further
-            // down already checks this; the <item> loop did not.
-            int endTag = queueDIDL.indexOf("</item>", pos);
-            if (endTag < 0) break;
-            int endPos = endTag + 7;
-            String itemXML = queueDIDL.substring(pos, endPos);
-
-            // Extract URI before encoding
-            int resStart = itemXML.indexOf("<res");
-            if (resStart >= 0) {
-                int resEnd = itemXML.indexOf("</res>", resStart);
-                int resGt  = itemXML.indexOf(">", resStart);
-                if (resGt >= 0 && resEnd > resGt) {
-                    trackURI = itemXML.substring(resGt + 1, resEnd);
-                }
-            }
-
-            // Re-encode for SOAP
-            encodeXML(itemXML);
-
-            trackMetadata = itemXML;
-
-            Serial.printf("[FAV] Found track metadata, length: %d\n", trackMetadata.length());
-            Serial.printf("[FAV] Track URI: %s\n", trackURI.c_str());
-            break;
-        }
-
-        // Same guard as above. Unguarded, a missing </item> made this -1 + 7 = 6,
-        // so the scan jumped BACKWARDS and re-found the same <item> forever —
-        // itemCount kept climbing, so it only escaped once it happened to equal
-        // currentTrackNum, and never at all if currentTrackNum was 0.
-        int nextEnd = queueDIDL.indexOf("</item>", pos);
-        if (nextEnd < 0) break;
-        pos = nextEnd + 7;
-    }
-
-    if (trackMetadata.length() == 0 || trackURI.length() == 0) {
-        Serial.println("[FAV] Could not find track in queue");
-        return false;
-    }
-
-    // Check if playlist exists
-    String browseResp = sendSOAP("ContentDirectory", "Browse",
-        "<ObjectID>SQ:</ObjectID>"
-        "<BrowseFlag>BrowseDirectChildren</BrowseFlag>"
-        "<Filter>*</Filter>"
-        "<StartingIndex>0</StartingIndex>"
-        "<RequestedCount>100</RequestedCount>"
-        "<SortCriteria></SortCriteria>");
-
-    String didlContent = extractXML(browseResp, "Result");
-    didlContent = decodeHTMLEntities(didlContent);
-
-    String playlistID = "";
-    pos = 0;
-    while ((pos = didlContent.indexOf("<container", pos)) >= 0) {
-        int endPos = didlContent.indexOf("</container>", pos);
-        if (endPos < 0) break;
-
-        String container = didlContent.substring(pos, endPos);
-
-        int idPos = container.indexOf("id=\"");
-        if (idPos < 0) { pos = endPos; continue; }  // malformed container — skip (M-5)
-        int idStart = idPos + 4;
-        int idEnd = container.indexOf("\"", idStart);
-        if (idEnd < 0) { pos = endPos; continue; }
-        String id = container.substring(idStart, idEnd);
-
-        int titleStart = container.indexOf("<dc:title>") + 10;
-        int titleEnd = container.indexOf("</dc:title>", titleStart);
-        if (titleStart < 10 || titleEnd < 0) { pos = endPos; continue; }
-        String title = container.substring(titleStart, titleEnd);
-
-        if (title == playlistName) {
-            playlistID = id;
-            Serial.printf("[FAV] Found existing playlist: %s\n", playlistID.c_str());
-            break;
-        }
-
-        pos = endPos;
-    }
-
-    // Create playlist if doesn't exist
-    if (playlistID.length() == 0) {
-        Serial.printf("[FAV] Creating playlist: %s\n", playlistName);
-
-        String createArgs = "<InstanceID>0</InstanceID>"
-                           "<Title>" + String(playlistName) + "</Title>"
-                           "<EnqueuedURI></EnqueuedURI>"
-                           "<EnqueuedURIMetaData></EnqueuedURIMetaData>";
-
-        String createResp = sendSOAP(transportTarget(), "AVTransport", "CreateSavedQueue", createArgs.c_str());
-        playlistID = extractXML(createResp, "AssignedObjectID");
-
-        if (playlistID.length() == 0) {
-            Serial.println("[FAV] Failed to create playlist");
-            return false;
-        }
-    }
-
-    // Get UpdateID
-    String browsePlaylist = sendSOAP("ContentDirectory", "Browse",
-        ("<ObjectID>" + playlistID + "</ObjectID>"
-        "<BrowseFlag>BrowseMetadata</BrowseFlag>"
-        "<Filter>*</Filter>"
-        "<StartingIndex>0</StartingIndex>"
-        "<RequestedCount>1</RequestedCount>"
-        "<SortCriteria></SortCriteria>").c_str());
-
-    String updateID = extractXML(browsePlaylist, "UpdateID");
-    if (updateID.length() == 0) updateID = "0";
-
-    // Both of these came out of a DIDL that decodeHTMLEntities() already decoded
-    // above, so trackURI holds literal & (service URIs carry "?sid=...&flags=...")
-    // and trackMetadata holds literal < and >. Dropped into the SOAP body raw
-    // they produce malformed XML — the same defect that stopped containers and
-    // service tracks playing, in a third place.
-    String trackURIEnc = trackURI;
-    encodeXML(trackURIEnc);
-    String trackMetaEnc = trackMetadata;
-    encodeXML(trackMetaEnc);
-
-    // Add track with proper metadata
-    String addArgs = "<InstanceID>0</InstanceID>"
-                    "<ObjectID>" + playlistID + "</ObjectID>"
-                    "<UpdateID>" + updateID + "</UpdateID>"
-                    "<EnqueuedURI>" + trackURIEnc + "</EnqueuedURI>"
-                    "<EnqueuedURIMetaData>" + trackMetaEnc + "</EnqueuedURIMetaData>"
-                    "<AddAtIndex>4294967295</AddAtIndex>";
-
-    String addResp = sendSOAP(transportTarget(), "AVTransport", "AddURIToSavedQueue", addArgs.c_str());
-
-    if (addResp.length() > 0 && addResp.indexOf("Fault") < 0) {
-        Serial.println("[FAV] Track added to playlist successfully!");
-        return true;
-    } else {
-        Serial.println("[FAV] Failed to add track");
-        return false;
-    }
 }
 
 String SonosController::browseContent(const char* objectID, int startIndex, int count) {
@@ -1035,13 +827,12 @@ bool SonosController::playPlaylist(const char* playlistID, const char* title) {
             Serial.println("[PLAYLIST] Already in queue transport mode — skipping pre-switch");
         } else {
             static char switchArgs[256];
-            static char switchURI[128];
-            snprintf(switchURI, sizeof(switchURI), "x-rincon-queue:%s#0", dev->rinconID.c_str());
+            String switchURI = transportQueueURI();
             snprintf(switchArgs, sizeof(switchArgs),
                 "<InstanceID>0</InstanceID>"
                 "<CurrentURI>%s</CurrentURI>"
                 "<CurrentURIMetaData></CurrentURIMetaData>",
-                switchURI);
+                switchURI.c_str());
             // 3-attempt retry with increasing delays. Sonos may need up to 2 attempts
             // to release the radio transport before accepting the queue switch.
             // Delays: 200ms, 350ms, 500ms — covers slow/overloaded speakers.
@@ -1114,8 +905,7 @@ bool SonosController::playPlaylist(const char* playlistID, const char* title) {
     // applies (issue #169).
     String resp;
     bool wait_on_queue = false;
-    // Per-call code, not the shared member — see the note in playContainer() and
-    // on last_soap_http_code in the header.
+    // Per-call code - see the note in playContainer().
     for (int attempt = 0; attempt < 3; attempt++) {
         int soap_code = 0;
         resp = sendSOAP(transportTarget(), "AVTransport", "AddURIToQueue", addArgs, &soap_code);
@@ -1141,14 +931,13 @@ bool SonosController::playPlaylist(const char* playlistID, const char* title) {
     if (enqueued) {
         vTaskDelay(pdMS_TO_TICKS(200));
 
-        static char queueURI[128];
         static char setArgs[256];
-        snprintf(queueURI, sizeof(queueURI), "x-rincon-queue:%s#0", dev->rinconID.c_str());
+        String queueURI = transportQueueURI();   // the coordinator's queue, which the adds above filled
         snprintf(setArgs, sizeof(setArgs),
             "<InstanceID>0</InstanceID>"
             "<CurrentURI>%s</CurrentURI>"
             "<CurrentURIMetaData></CurrentURIMetaData>",
-            queueURI);
+            queueURI.c_str());
 
         // 3-retry loop: SetAVTransportURI can return HTTP 500 when Sonos is still
         // processing the AddURIToQueue expansion internally (radio → queue transition).
@@ -1230,8 +1019,8 @@ bool SonosController::playContainer(const char* containerURI, const char* metada
         }
         bool alreadyQueue = uriNow.indexOf("rincon-queue") >= 0;
         if (!alreadyQueue) {
-            String pre = "<InstanceID>0</InstanceID><CurrentURI>x-rincon-queue:"
-                       + dev->rinconID + "#0</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>";
+            String pre = "<InstanceID>0</InstanceID><CurrentURI>" + transportQueueURI()
+                       + "</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>";
             static const int preDelays[] = {200, 350, 500};
             for (int a = 0; a < 3; a++) {
                 String r = sendSOAP(transportTarget(), "AVTransport", "SetAVTransportURI", pre.c_str());
@@ -1274,10 +1063,10 @@ bool SonosController::playContainer(const char* containerURI, const char* metada
     // asking and let waitForQueueToFill() tell us whether it landed.
     String resp;
     bool wait_on_queue = false;
-    // soap_code, not lastSoapHttpCode(): the shared member is overwritten by the
-    // polling task the instant sendSOAP() releases network_mutex, and a -11 read
-    // timeout replaced by the poller's 500 would retry a call that must never be
-    // retried. See the header note. This local is written under the mutex.
+    // soap_code is per call on purpose. A shared "last code" member existed and was
+    // removed: the polling task overwrote it the instant sendSOAP() released
+    // network_mutex, and a -11 read timeout replaced by the poller's 500 would
+    // retry a call that must never be retried. This local is written under the mutex.
     for (int attempt = 0; attempt < 3; attempt++) {
         int soap_code = 0;
         resp = sendSOAP(transportTarget(), "AVTransport", "AddURIToQueue",
@@ -1305,8 +1094,8 @@ bool SonosController::playContainer(const char* containerURI, const char* metada
     }
 
     vTaskDelay(pdMS_TO_TICKS(200));
-    String queueArgs = String("<InstanceID>0</InstanceID><CurrentURI>x-rincon-queue:")
-                     + dev->rinconID + "#0</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>";
+    String queueArgs = String("<InstanceID>0</InstanceID><CurrentURI>") + transportQueueURI()
+                     + "</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>";
     String setResp;
     for (int attempt = 0; attempt < 3; attempt++) {
         setResp = sendSOAP(transportTarget(), "AVTransport", "SetAVTransportURI", queueArgs.c_str());
@@ -1388,38 +1177,6 @@ String SonosController::listMusicServices() {
     last_network_end_ms = millis();   // stamp before releasing, as sendSOAP does
     xSemaphoreGive(network_mutex);
     return resp;
-}
-
-String SonosController::getCurrentTrackInfo() {
-    String resp = sendSOAP(transportTarget(), "AVTransport", "GetPositionInfo", "<InstanceID>0</InstanceID>");
-    if (resp.length() == 0) return "";
-
-    // Extract track URI
-    String uri = extractXML(resp, "TrackURI");
-
-    // Extract metadata
-    String metadata = extractXML(resp, "TrackMetaData");
-
-    // Decode HTML entities in metadata
-    metadata = decodeHTMLEntities(metadata);
-
-    // Format output for serial monitor
-    String result = "===== TRACK URI =====\n" + uri +
-                    "\n\n===== TRACK METADATA =====\n" + metadata +
-                    "\n=====================";
-
-    Serial.println("[CAPTURE] " + result);
-    return result;
-}
-
-int SonosController::getVolume() {
-    SonosDevice* d = getCurrentDevice();
-    return d ? d->volume : 0;
-}
-
-bool SonosController::getMute() {
-    SonosDevice* d = getCurrentDevice();
-    return d ? d->isMuted : false;
 }
 
 // ============================================================================
@@ -1795,7 +1552,9 @@ bool SonosController::updateQueue(int startIndex) {
         "<SortCriteria></SortCriteria>";
 
     size_t dma_pre_q = heap_caps_get_free_size(MALLOC_CAP_DMA);
-    String resp = sendSOAP("ContentDirectory", "Browse", queueArgs.c_str());
+    // Q:0 of the coordinator: a grouped member's own Q:0 is not what the group
+    // plays (same target as getQueueLength()/the count Browse above).
+    String resp = sendSOAP(transportTarget(), "ContentDirectory", "Browse", queueArgs.c_str());
     size_t dma_post_q = heap_caps_get_free_size(MALLOC_CAP_DMA);
 
     // Stamp IMMEDIATELY after sendSOAP returns, before any XML parsing.
@@ -2109,13 +1868,6 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
                               dur[0] ? dur : "off", (int)sleepLeftAtRead);
             else
                 Serial.printf("[SLEEP] Set %s - could not read it back\n", dur[0] ? dur : "off");
-            break;
-        }
-
-        case CMD_UPDATE_QUEUE: {
-            // Triggered by the queue screen refresh button — runs here in the network task,
-            // NOT on the UI/mainAppTask thread, so SDIO cooldowns and mutex are handled properly.
-            updateQueue();
             break;
         }
 
@@ -2478,7 +2230,7 @@ void SonosController::pollingTaskFunction(void* param) {
             // Next-up panel still renders from the cached copy. Clear the queue
             // in the Sonos app with a station playing and nothing ever re-read
             // it: the stale "next" sat there until the user opened the Queue
-            // screen, whose refresh button fires CMD_UPDATE_QUEUE by hand. That
+            // screen, whose refresh button sets queue_fetch_requested by hand. That
             // is exactly what the reporter described, including the workaround.
             //
             // So on radio we ask only for the COUNT, and do the expensive fetch
@@ -2522,15 +2274,6 @@ void SonosController::pollingTaskFunction(void* param) {
 
         vTaskDelay(pdMS_TO_TICKS(POLL_BASE_INTERVAL_MS));
     }
-}
-
-void SonosController::handleNetworkError(const char* msg) {
-    Serial.printf("[SONOS] Error: %s\n", msg);
-}
-
-void SonosController::resetErrorCount() {
-    SonosDevice* dev = getCurrentDevice();
-    if (dev) dev->errorCount = 0;
 }
 
 void SonosController::suspendTasks() {
@@ -2956,6 +2699,23 @@ SonosDevice* SonosController::transportTarget() {
     return isInMultiSpeakerGroup(dev) ? groupCoordinatorFor(dev) : dev;
 }
 
+String SonosController::transportQueueURI() {
+    SonosDevice* tgt = transportTarget();
+    if (!tgt) return String();
+    // rinconID is written by discovery under deviceMutex (sonos_discovery.cpp),
+    // so read it under the same lock. On timeout fall back to the unlocked read:
+    // rinconID only changes when a speaker is first parsed, and an empty queue
+    // URI would make every caller fail outright.
+    String rincon;
+    if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+        rincon = tgt->rinconID;
+        xSemaphoreGive(deviceMutex);
+    } else {
+        rincon = tgt->rinconID;
+    }
+    return String("x-rincon-queue:") + rincon + "#0";
+}
+
 SonosDevice* SonosController::groupCoordinatorFor(SonosDevice* dev) {
     if (!dev) return nullptr;
     if (dev->isGroupCoordinator) return dev;
@@ -2985,30 +2745,3 @@ bool SonosController::isInMultiSpeakerGroup(SonosDevice* dev) {
     return dev->groupMemberCount > 1;                   // we lead others => grouped
 }
 
-int SonosController::getGroupMemberCount(int coordinatorIndex) {
-    if (coordinatorIndex < 0 || coordinatorIndex >= deviceCount) return 0;
-
-    SonosDevice* coordinator = &devices[coordinatorIndex];
-    if (!coordinator->isGroupCoordinator) return 0;
-
-    int count = 1;  // Count coordinator itself
-    for (int i = 0; i < deviceCount; i++) {
-        if (i != coordinatorIndex &&
-            uuidEquals(devices[i].groupCoordinatorUUID, coordinator->rinconID)) {
-            count++;
-        }
-    }
-    return count;
-}
-
-bool SonosController::isDeviceInGroup(int deviceIndex, int coordinatorIndex) {
-    if (deviceIndex < 0 || deviceIndex >= deviceCount) return false;
-    if (coordinatorIndex < 0 || coordinatorIndex >= deviceCount) return false;
-
-    if (deviceIndex == coordinatorIndex) return true;  // Coordinator is in own group
-
-    SonosDevice* device = &devices[deviceIndex];
-    SonosDevice* coordinator = &devices[coordinatorIndex];
-
-    return uuidEquals(device->groupCoordinatorUUID, coordinator->rinconID);
-}

@@ -1,5 +1,7 @@
 /**
- * Update toast — "Version 2.2.1 is available", top centre, tap to open Updates.
+ * Update toast — "Version 2.5.0 is ready", top centre, tap to open
+ * Settings > System, where the install starts. Drawn with the Aura kit (an
+ * Aura surface pill, accent disc, Update chip), so it follows the palette.
  *
  * ── Why lv_layer_top() and not a child of scr_main ──────────────────────────
  * The toast has to outlive whatever is on screen. themeSet() deletes and
@@ -20,16 +22,17 @@
  */
 
 #include "ui_common.h"
-#include "ui_theme.h"
 #include "ui_fonts.h"
-#include "amber.h"
-#include "amber_icons.h"
+#include "aura.h"
+#include "aura_ui.h"
 
 // Lives here, not in config.h: SY() comes from ui_scale.h, which includes
 // config.h and not the other way round, so this was the one macro in
 // config.h that only compiled because every user happened to pull in
 // ui_scale.h first. It is layout, not configuration.
 #define UPDATE_TOAST_Y  SY(14)   // resting distance from the top edge
+#define UPDATE_TOAST_H  64       // design px; the disc inside is 44
+#define UPDATE_TOAST_HIDDEN_Y  (-SY(UPDATE_TOAST_H + 16))   // fully above the top edge
 
 static lv_obj_t*  toast     = nullptr;
 static lv_timer_t* hide_tmr = nullptr;
@@ -104,7 +107,7 @@ static void toastDismiss(bool animate) {
     lv_anim_t b;
     lv_anim_init(&b);
     lv_anim_set_var(&b, toast);
-    lv_anim_set_values(&b, UPDATE_TOAST_Y, -SY(64));
+    lv_anim_set_values(&b, UPDATE_TOAST_Y, UPDATE_TOAST_HIDDEN_Y);
     lv_anim_set_duration(&b, UPDATE_TOAST_FADE_MS);
     lv_anim_set_exec_cb(&b, toastYCb);
     lv_anim_set_path_cb(&b, lv_anim_path_ease_in);
@@ -116,21 +119,12 @@ static void toastClicked(lv_event_t* e) {
     // Dismiss without animating: the screen is about to change underneath it,
     // and a pill fading out over a screen it was never placed on looks wrong.
     toastDismiss(false);
-    // The Updates screen clears its last result on load, so that it never shows
-    // a stale version as current. We are carrying a fresh one — the whole point
-    // of the tap — so suppress that reset exactly once.
-    //
-    // Only when the load will actually happen. lv_display.c returns early if
-    // the requested screen is already active, so LV_EVENT_SCREEN_LOADED never
-    // fires and nothing consumes the flag — it would survive to the NEXT visit
-    // and suppress a reset that was genuinely wanted, showing a stale version
-    // as current with Install armed. The toast can be up on any screen,
-    // including Settings -> Updates itself, so this is reachable by tapping it
-    // where it already points.
-    if (scr_ota && lv_screen_active() != scr_ota) {
-        ota_skip_load_reset = true;
-        lv_screen_load(scr_ota);
-    }
+    // Settings > System clears its last result on load, so that it never shows
+    // a stale version as current. We are carrying a fresh one, the whole point
+    // of the tap, so auraOpenUpdate() suppresses that reset exactly once, and
+    // only when the load will really happen (the toast can be up on System
+    // itself, where nothing would consume the flag).
+    auraOpenUpdate();
 }
 
 void updateToastShow(const char* version) {
@@ -147,58 +141,48 @@ void updateToastShow(const char* version) {
     lv_obj_set_clickable(layer, false);
     lv_obj_set_style_bg_opa(layer, LV_OPA_TRANSP, 0);
 
-    toast = lv_button_create(layer);
-    lv_obj_set_height(toast, SY(56));
+    // An Aura surface pill: accent disc with the download glyph, the message,
+    // and an "Update" chip. The whole pill is the tap target; the parts inside
+    // are plain boxes (auraBox is not clickable), so every tap reaches it.
+    toast = auraTap(layer, -1, -1, -1, UPDATE_TOAST_H, AU_FILL_SURFACE, 999, toastClicked, nullptr);
     lv_obj_set_width(toast, LV_SIZE_CONTENT);
-    lv_obj_set_style_radius(toast, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(toast, AMB_CARD, 0);
-    lv_obj_set_style_bg_color(toast, AMB_RAISED, LV_STATE_PRESSED);
-    lv_obj_set_style_border_width(toast, 1, 0);
-    lv_obj_set_style_border_color(toast, AMB_ACCENT_DIM, 0);
-    lv_obj_set_style_pad_hor(toast, SX(24), 0);
-    lv_obj_set_style_pad_ver(toast, 0, 0);
+    lv_obj_add_style(toast, &aura_st_border, LV_PART_MAIN);
+    lv_obj_set_flex_flow(toast, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(toast, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_left(toast, SX(10), LV_PART_MAIN);
+    lv_obj_set_style_pad_right(toast, SX(10), LV_PART_MAIN);
+    lv_obj_set_style_pad_column(toast, SX(14), LV_PART_MAIN);
     // A real shadow, because this floats over arbitrary artwork and needs to
     // separate from it. Everything else in the UI is flat by design.
-    lv_obj_set_style_shadow_width(toast, SMIN(24), 0);
-    lv_obj_set_style_shadow_opa(toast, LV_OPA_50, 0);
-    lv_obj_set_style_shadow_color(toast, lv_color_black(), 0);
-    lv_obj_set_style_shadow_offset_y(toast, SY(6), 0);
-    lv_obj_add_event_cb(toast, toastClicked, LV_EVENT_CLICKED, NULL);
+    lv_obj_set_style_shadow_width(toast, SMIN(24), LV_PART_MAIN);
+    lv_obj_set_style_shadow_opa(toast, LV_OPA_50, LV_PART_MAIN);
+    lv_obj_set_style_shadow_color(toast, lv_color_black(), LV_PART_MAIN);
+    lv_obj_set_style_shadow_offset_y(toast, SY(6), LV_PART_MAIN);
 
-    lv_obj_t* row = lv_obj_create(toast);
-    lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row, SX(12), 0);
-    lv_obj_set_clickable(row, false);   // let taps reach the button
-    lv_obj_center(row);
+    lv_obj_t* disc = auraBox(toast, -1, -1, -1, -1, AU_FILL_ACCENT, 999);
+    lv_obj_set_size(disc, SMIN(44), SMIN(44));
+    lv_obj_center(auraIcon(disc, &font_aura_24, AU_ON_ACCENT, AU_IC_DOWNLOAD));
 
-    lv_obj_t* ico = lv_label_create(row);
-    lv_label_set_text(ico, AMB_IC_DOWNLOAD);
-    lv_obj_set_style_text_font(ico, &font_icon_24, 0);
-    lv_obj_set_style_text_color(ico, AMB_ACCENT, 0);
+    char msg[48];
+    snprintf(msg, sizeof(msg), "Version %s is ready", version);
+    auraLabel(toast, &font_text_16, AU_TEXT, msg, 0);
 
-    lv_obj_t* txt = lv_label_create(row);
-    lv_label_set_text_fmt(txt, "Version %s is available", version);
-    lv_obj_set_style_text_font(txt, &font_text_16, 0);
-    lv_obj_set_style_text_color(txt, AMB_TEXT, 0);
-
-    lv_obj_t* cta = lv_label_create(row);
-    lv_label_set_text(cta, "Update");
-    lv_obj_set_style_text_font(cta, &font_text_16, 0);
-    lv_obj_set_style_text_color(cta, AMB_ACCENT, 0);
+    lv_obj_t* chip = auraBox(toast, -1, -1, -1, 40, AU_FILL_RAISED, 999);
+    lv_obj_set_width(chip, LV_SIZE_CONTENT);
+    lv_obj_set_style_pad_hor(chip, SX(18), LV_PART_MAIN);
+    lv_obj_t* cta = auraLabel(chip, &font_text_14, AU_ACCENT, "Update", 0);
+    lv_obj_center(cta);
 
     // Position before the entrance animation so the first painted frame is
     // already correct, rather than a flash at the centre of the layer.
     lv_obj_update_layout(toast);
-    lv_obj_align(toast, LV_ALIGN_TOP_MID, 0, -SY(64));
+    lv_obj_align(toast, LV_ALIGN_TOP_MID, 0, UPDATE_TOAST_HIDDEN_Y);
     lv_obj_set_style_opa(toast, LV_OPA_TRANSP, 0);
 
     lv_anim_t a;
     lv_anim_init(&a);
     lv_anim_set_var(&a, toast);
-    lv_anim_set_values(&a, -SY(64), UPDATE_TOAST_Y);
+    lv_anim_set_values(&a, UPDATE_TOAST_HIDDEN_Y, UPDATE_TOAST_Y);
     lv_anim_set_duration(&a, UPDATE_TOAST_FADE_MS);
     lv_anim_set_exec_cb(&a, toastYCb);
     lv_anim_set_path_cb(&a, lv_anim_path_ease_out);

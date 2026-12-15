@@ -1,6 +1,8 @@
 ---
 title: "Screenshots over serial"
 description: "Capture real screenshots of the SonosESP panel over USB serial with tools/screenshot.py, and how the frame grab works if you want to change it."
+prev: false
+next: false
 ---
 
 # Screenshots over serial
@@ -27,19 +29,49 @@ just run it again.
 
 ## A whole tour at once
 
-`tools/capture_tour.py` walks every screen, saves a PNG each, and assembles the
-homepage GIF:
+`tools/capture_tour.py` walks the Aura screens (player, lyrics, queue, rooms,
+library, the six Settings sections and the clock), saves a PNG of each, and can
+assemble a GIF:
 
 ```
-python tools/capture_tour.py COM9 --gif docs/public/sonosESP.gif
+python tools/capture_tour.py COM9 --gif tour.gif
 ```
 
-It prompts before each shot so you can navigate there: Enter to capture, `s` to
-skip, `r` to retake the last one. `--only player,queue,rooms` captures a subset.
+On release firmware it prompts before each shot so you can navigate there:
+Enter to capture, `s` to skip, `r` to retake the last one. `--only
+player,queue,rooms` captures a subset. On a development build (below), `--nav`
+makes it drive the panel itself with the `nav` commands, with no prompts.
 
-It prompts rather than driving the UI on purpose. The firmware has no
-remote-navigation command, and adding one would mean a serial control surface in
-production firmware plus a reflash, to save a few minutes of tapping.
+## Driving the panel from serial (development builds)
+
+Since 2.5.0 there is a `nav` command for development builds only, so every
+Aura screen can be captured without tapping through the UI. It is compiled out
+of release firmware. Build with `AURA_DEV_NAV` set:
+
+```
+PLATFORMIO_BUILD_FLAGS="-DAURA_DEV_NAV=1" pio run -e esp32_4inch -t upload
+```
+
+Then type a command on the serial port before `screenshot`:
+
+| Command | Shows |
+|---|---|
+| `nav player` | The player |
+| `nav rooms` · `nav queue` · `nav sleep` | Rooms, the Queue or the Sleep timer drawer |
+| `nav library` | The Library |
+| `nav update` | Settings → System, as the update popup opens it |
+| `nav set 0` … `nav set 5` | Settings: Appearance, Screen, Clock, Speakers, Network, System |
+| `nav clock` | The clock, now |
+| `nav boot` | The start-up screen (`nav player` dismisses it) |
+| `nav theme N` | Switch to theme N (0 Aura, 1 Immersive, 2 Amber) |
+| `nav face N` · `nav photo 0\|1` | Clock face N, photo background off or on, for this boot only |
+| `nav lyrics` · `nav lyr 0\|1` | Made-up lyrics over the cover, now; lyrics off or on, not saved |
+| `nav toast` | The *Version 2.5.0 is ready* popup |
+| `nav bar rooms N` · `nav bar check N` | A search or update-check button frozen at N% |
+| `nav scan` · `nav do wifiscan` · `nav do check` | Run the real speaker search, Wi-Fi scan or update check |
+
+The captures in `docs/public/aura/` were taken this way on a 4" panel. The
+lyrics in them come from `nav lyrics`, so no song's words are reproduced.
 
 ## How it works
 

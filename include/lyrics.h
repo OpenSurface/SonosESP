@@ -53,3 +53,15 @@ void updateLyricsStatus();
 // Lets a theme render lyrics its own way (see the Immersive theme) while
 // updateLyricsDisplay() keeps doing the timing/index work.
 const char* lyricsCurrentText();
+
+// The whole song, for a theme that lays the lines out itself (Aura's reel).
+// Valid while lyrics_ready, for 0 <= i < lyric_count; "" / 0 otherwise. The
+// lines do not change until the next clearLyrics(), which bumps lyrics_gen,
+// as does a new set becoming ready.
+const char* lyricsLineText(int i);
+int         lyricsLineTimeMs(int i);
+extern volatile uint32_t lyrics_gen;
+
+// The position updateLyricsDisplay() was last given, in milliseconds: the
+// same clock the overlay follows, so a theme drawing its own stays in step.
+int lyricsPositionMs();

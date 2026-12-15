@@ -7,9 +7,6 @@ pageClass: home-page
 sidebar: false
 aside: false
 outline: false
-navbar: false
-footer: false
 ---
 
-<HomeHero />
-<HomeBody />
+<HomePage />

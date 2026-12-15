@@ -21,9 +21,8 @@
 #define DEFAULT_WIFI_PASSWORD ""
 
 // Firmware version
-#define FIRMWARE_VERSION "2.4.1"
+#define FIRMWARE_VERSION "2.5.0"
 #define GITHUB_REPO "OpenSurface/SonosESP"
-#define GITHUB_API_URL "https://api.github.com/repos/" GITHUB_REPO "/releases/latest"
 
 // Album art configuration
 //
@@ -77,9 +76,7 @@ extern lv_color_t COL_MENU;          // open dropdown list
 
 // Controls
 extern lv_color_t COL_BTN;
-extern lv_color_t COL_BTN_PRESSED;
 extern lv_color_t COL_SELECTED;      // selection highlight, and the slider/bar groove
-extern lv_color_t COL_BORDER;
 
 // Text
 extern lv_color_t COL_TEXT;          // primary
@@ -145,47 +142,37 @@ extern volatile uint32_t last_touch_time;
 extern volatile bool screen_dimmed;
 
 // Screen objects
-extern lv_obj_t *scr_main, *scr_devices, *scr_queue, *scr_settings;
-extern lv_obj_t *scr_wifi, *scr_sources, *scr_browse, *scr_display, *scr_ota, *scr_groups, *scr_general;
-extern lv_obj_t *scr_clock, *scr_clock_settings;
+extern lv_obj_t *scr_main, *scr_ota, *scr_clock;
 
 // Main screen UI elements
 extern lv_obj_t *img_album, *lbl_title, *lbl_artist, *lbl_album, *lbl_time, *lbl_time_remaining;
 extern lv_obj_t *lbl_lyrics_status;  // Lyrics status indicator (top of album art)
 // The "LRC" chip in the player header. An INDICATOR, not a control: it lights
 // when the current track actually has synced lyrics. Turning lyrics on and off
-// belongs in Settings > General and having two places to do it invites them to
+// belongs in Settings > Appearance and having two places to do it invites them to
 // disagree. NULL for a theme that has no such chip.
 extern lv_obj_t *btn_lyrics;
 extern lv_obj_t *btn_play, *btn_prev, *btn_next, *btn_mute, *btn_shuffle, *btn_repeat, *btn_queue;
 extern lv_obj_t *slider_progress, *slider_vol;
 extern lv_obj_t *panel_right, *panel_art;
 extern lv_obj_t *img_next_album, *lbl_next_title, *lbl_next_artist, *lbl_next_header;
-extern lv_obj_t *lbl_wifi_icon, *lbl_device_name;
+extern lv_obj_t *lbl_device_name;
 
-// Lists and status labels
-extern lv_obj_t *list_devices, *list_queue, *lbl_status, *lbl_queue_status;
-extern lv_obj_t *list_groups, *lbl_groups_status;
-
-// WiFi screen elements
-extern lv_obj_t *art_placeholder, *list_wifi, *lbl_wifi_status, *ta_password, *kb;
-extern lv_obj_t *btn_wifi_scan, *btn_wifi_connect, *lbl_scan_text;
-extern lv_obj_t *pw_strip, *lbl_pw_ssid, *spinner_wifi_scan;
-extern lv_obj_t *btn_sonos_scan, *spinner_scan;
-extern lv_obj_t *btn_groups_scan, *spinner_groups_scan;
+// Artwork placeholder
+extern lv_obj_t *art_placeholder;
 
 // Album art — rendering state
 extern lv_img_dsc_t art_dsc;
 extern uint16_t *art_buffer;
 extern uint16_t *art_temp_buffer;
 extern String last_art_url, pending_art_url;
+extern String art_buffer_url;   // URL whose pixels art_buffer holds; under art_mutex (ui_globals.cpp)
 extern String lyrics_last_track;
 extern volatile bool art_ready;
 extern volatile bool art_show_placeholder;
 extern SemaphoreHandle_t art_mutex;
 extern volatile uint32_t dominant_color;   // art task writes, UI reads — aligned 32-bit, atomic on RISC-V
 extern volatile bool color_ready;
-extern int art_offset_x, art_offset_y;
 
 // Blur background — blurred art scaled to full screen (replaces ambient color animation)
 extern lv_img_dsc_t blur_bg_dsc;
@@ -197,9 +184,6 @@ extern lv_obj_t*    lbl_linein_icon;
 extern lv_obj_t*    lbl_linein_subtitle;
 extern lv_obj_t*    lbl_tv_icon;
 extern lv_obj_t*    lbl_tv_subtitle;
-extern lv_color_t   g_ambient_bright;  // Current 3× brightened dominant color for playback buttons
-extern bool is_sonos_radio_art;
-extern bool pending_is_station_logo;
 
 // SDIO crash defence — network timing globals
 extern SemaphoreHandle_t network_mutex;
@@ -236,16 +220,8 @@ extern volatile bool ui_force_refresh;
 
 // WiFi state
 extern String selectedSSID;
-extern int kb_mode;
 extern String wifiNetworks[20];
 extern int wifiNetworkCount;
-
-// Browse state
-extern String current_browse_id;
-extern String current_browse_title;
-
-// Groups state
-extern int selected_group_coordinator;
 
 // OTA update state
 extern lv_obj_t *lbl_ota_status;
@@ -255,7 +231,6 @@ extern lv_obj_t *lbl_latest_version;
 extern lv_obj_t *btn_check_update;
 extern lv_obj_t *btn_install_update;
 extern lv_obj_t *bar_ota_progress;
-extern lv_obj_t *dd_ota_channel;
 extern String latest_version;
 extern String download_url;
 extern String download_sha256;  // download_url's asset digest, 64 lowercase hex or ""
@@ -267,25 +242,11 @@ extern SemaphoreHandle_t ota_progress_mutex;  // Protects OTA progress updates a
 // Function Declarations - Screen Creation
 // ============================================================================
 void createMainScreen();
-void createDevicesScreen();
-void createQueueScreen();
-void createSettingsScreen();
-void createDisplaySettingsScreen();
-void createWiFiScreen();
-void createOTAScreen();
-void createSourcesScreen();
-void createBrowseScreen();
-void createGroupsScreen();
-void createGeneralScreen();
 void createClockScreen();
-void createClockSettingsScreen();
 
 // ============================================================================
 // Function Declarations - UI Refresh
 // ============================================================================
-void refreshDeviceList();
-void refreshQueueList();
-void refreshGroupsList();
 
 // Starts the timer that advances the progress bar, the two time clocks and the
 // lyric line between Sonos polls (include/position_estimate.h). Call once, after
@@ -307,17 +268,9 @@ void ev_mute(lv_event_t *e);
 void ev_devices(lv_event_t *e);
 void ev_queue(lv_event_t *e);
 void ev_settings(lv_event_t *e);
-void ev_display_settings(lv_event_t *e);
 void ev_back_main(lv_event_t *e);
-void ev_back_settings(lv_event_t *e);
-void ev_groups(lv_event_t *e);
-void ev_discover(lv_event_t *e);
-void ev_queue_item(lv_event_t *e);
-void ev_wifi_scan(lv_event_t *e);
-void ev_wifi_connect(lv_event_t *e);
 void ev_check_update(lv_event_t *e);
 void ev_install_update(lv_event_t *e);
-void ev_ota_settings(lv_event_t *e);
 
 // ============================================================================
 // Function Declarations - Utilities
@@ -339,8 +292,8 @@ void updateToastHide(void);
 extern volatile bool ota_update_available;
 
 // One-shot: suppresses the Updates screen's on-load reset for the next load.
-// Set only by the toast, which arrives at that screen carrying a result the
-// reset would immediately throw away. See ui_ota_screen.cpp.
+// Set by auraOpenUpdate() (the toast's way in), which arrives carrying a result
+// the reset would immediately throw away. See aura_settings_system.cpp.
 extern bool ota_skip_load_reset;
 
 // Periodic "is there a newer release" check. Call once per mainAppTask
@@ -349,13 +302,11 @@ void otaBackgroundCheckTick();
 void checkAutoDim();
 void requestAlbumArt(const String &url);
 bool isAlbumArtPending();   // H-4: thread-safe `pending_art_url != last_art_url` (takes art_mutex)
-void clearAlbumArtCache();  // Invalidate LRU cache on track change
+void clearAlbumArtCache();  // Empty the cover cache (playback stopped); NOT on track change (#157)
 void updateUI();
 void processUpdates();
 void triggerPendingOTA();  // Called from setup() if NVS_KEY_OTA_PENDING was saved before reboot — runs OTA at boot before background tasks start (full DMA headroom)
-String urlEncode(const char *url);
 // (cleanupBrowseData removed — browse rows now free their ItemData via LV_EVENT_DELETE)
-lv_obj_t *createSettingsSidebar(lv_obj_t *screen, int activeIdx);
 
 // HTML entity decoding helper (inline to avoid code duplication)
 inline String decodeHTMLEntities(const String& str) {
@@ -374,6 +325,16 @@ extern TaskHandle_t albumArtTaskHandle;
 extern StaticTask_t albumArtTaskTCB;
 extern StackType_t* art_task_stack;
 extern volatile bool art_shutdown_requested;
+
+// Progress of the blocking search or check the user is waiting on, 0..100.
+// The long jobs that run on the LVGL thread (discoverDevices, checkForUpdates)
+// report through it at the points where they already flush the screen; the UI
+// that started the job sets it for the length of the call and clears it after.
+// nullptr (the default) costs one compare. LVGL thread only.
+extern void (*ui_busy_progress)(int pct);
+static inline void uiBusyProgress(int pct) {
+    if (ui_busy_progress) ui_busy_progress(pct);
+}
 extern volatile bool art_abort_download;
 void albumArtTask(void *param);
 void createArtTask();   // PSRAM-stack wrapper — use instead of xTaskCreatePinnedToCore directly
@@ -401,7 +362,7 @@ void updateRadioModeUI();
 // Line-in mode UI adaptation
 void setLineInMode(bool enable);
 void lineInModeForget(void);
-void updateLineInUI();
+void updateLineInUI(const String& track);   // track: updateUI's locked copy of currentTrack
 
 // TV audio mode UI adaptation
 void setTvAudioMode(bool enable);

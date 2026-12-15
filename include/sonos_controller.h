@@ -27,10 +27,6 @@ typedef enum {
     CMD_SET_REPEAT,
     CMD_SEEK,
     CMD_PLAY_QUEUE_ITEM,
-    CMD_UPDATE_QUEUE,   // Refresh queue from network (safe: runs in network task, not UI thread)
-    CMD_UPDATE_STATE,
-    CMD_JOIN_GROUP,
-    CMD_LEAVE_GROUP,
     CMD_SET_DEVICE_VOLUME,   // value = level, value2 = device index
     CMD_CLEAR_QUEUE,
     CMD_SET_SLEEP_TIMER      // value = seconds; 0 turns the timer off (issue #173)
@@ -49,8 +45,6 @@ typedef enum {
     UPDATE_VOLUME,
     UPDATE_TRANSPORT,
     UPDATE_QUEUE,
-    UPDATE_ALBUM_ART,
-    UPDATE_ERROR,
     UPDATE_GROUPS
 } UIUpdateType_e;
 
@@ -74,7 +68,6 @@ struct SonosDevice {
     // drops its twin; this keeps the twin's address so a portable pair's second
     // battery can still be read (issue #165). 0.0.0.0 when there is none.
     IPAddress pairIP;
-    String name;
     String roomName;
     String rinconID;
 
@@ -121,7 +114,6 @@ struct SonosDevice {
     
     // Connection state
     bool connected;
-    uint32_t lastUpdateTime;
     uint32_t errorCount;
 
     // Group info
@@ -154,7 +146,6 @@ private:
     volatile uint32_t sleepSetMs      = 0;    // last setSleepTimer() from the UI
     volatile bool     sleepPollNow    = true; // read at the next chance: boot, room change, sheet
     WiFiUDP udp;
-    WiFiClient client;
     Preferences prefs;
 
     // FreeRTOS synchronization
@@ -172,33 +163,13 @@ private:
     String sendSOAP(const char* service, const char* action, const char* args);
     // H-7: explicit-target overload — addresses a specific device without mutating the
     // shared currentDeviceIndex that the polling task reads concurrently.
-    // out_code, when given, receives this call's HTTP result. Use it instead of
-    // lastSoapHttpCode() whenever the value decides anything - see below.
+    // out_code, when given, receives this call's HTTP result: the only way to tell a
+    // refusal (500) from a timeout, since both return "" (issue #169).
     // timeout_ms: SOAP_TIMEOUT_MS unless the call is a single user transport
     // command - see SOAP_TRANSPORT_TIMEOUT_MS for why only those.
     String sendSOAP(SonosDevice* dev, const char* service, const char* action,
                     const char* args, int* out_code = nullptr,
                     uint32_t timeout_ms = SOAP_TIMEOUT_MS);
-    // Why the last sendSOAP() failed. It returns an empty String for every
-    // failure - a refusal by the speaker and a timeout we gave up on look
-    // identical to the caller - and AddURIToQueue has to tell them apart: a 500
-    // is worth retrying, a timeout must never be (issue #169).
-    //
-    // NOT SAFE TO READ AFTER sendSOAP() RETURNS. One shared value across the
-    // three tasks that call sendSOAP(). The old comment here claimed it was safe
-    // because "the code is written while the mutex is still held, and read by the
-    // same task immediately on return" - but the read happens AFTER
-    // xSemaphoreGive(), and that give unblocks the polling task, which runs at
-    // priority 3 against mainAppTask's 1 and preempts before the caller's next
-    // statement. A -11 read timeout on AddURIToQueue could therefore be replaced
-    // by the poller's HTTP 500 from GetPositionInfo, making enqueueShouldRetry()
-    // see 500 >= 400, retry a call that must never be retried, and enqueue the
-    // favourite two or three times - the exact regression #169 exists to prevent.
-    //
-    // Kept for logging, where a stale value is harmless. Anything that DECIDES on
-    // the code must pass out_code and read its own local.
-    int last_soap_http_code = 0;
-
     // Waits for the queue to stop being empty, polling Browse Q:0 once a second
     // with the mutex released between calls. Returns the track count, or 0 if it
     // never filled. Only meaningful when the caller emptied the queue
@@ -225,10 +196,6 @@ private:
     void processCommand(CommandRequest_t* cmd);
     
 public:
-    // The HTTP status of the last SOAP request: 200, 500, or a negative
-    // HTTPClient error such as HTTPC_ERROR_READ_TIMEOUT (-11). See the member.
-    int lastSoapHttpCode() const { return last_soap_http_code; }
-
     // sendSOAP() returns "" for EVERY failure, and the HTTP code is how callers
     // tell them apart. A request that never left the panel - the network mutex
     // timed out before it was built - used to leave the PREVIOUS call's code
@@ -245,8 +212,6 @@ public:
     
     // Discovery
     int discoverDevices();
-    String getCachedDeviceIP();
-    void cacheDeviceIP(String ip);
     bool tryLoadCachedDevice();        // Try to load cached device from NVS (fast boot)
     void cacheSelectedDevice();        // Save selected device to NVS
     int getDeviceCount() { return deviceCount; }
@@ -265,14 +230,11 @@ public:
     void setShuffle(bool enable);
     void setRepeat(const char* mode);  // "NONE", "ONE", "ALL"
     void playQueueItem(int index);     // Play specific track from queue (1-based)
-    void requestQueueUpdate();         // Async queue refresh (runs in network task, safe from UI thread)
-    bool saveCurrentTrack(const char* playlistName = "Favorites");  // Save current track to playlist
     String browseContent(const char* objectID, int startIndex = 0, int count = 100);  // Browse ContentDirectory
     bool playURI(const char* uri, const char* metadata = "");  // Play URI with optional metadata
     bool playPlaylist(const char* playlistID, const char* title = "Playlist");  // Play a Sonos playlist by ID (e.g., "SQ:25")
     bool playContainer(const char* containerURI, const char* metadata = "");  // Play a container URI with DIDL metadata
     String listMusicServices();  // List available music services
-    String getCurrentTrackInfo();  // Get current track URI and metadata for analysis
 
     // Helper methods (public for UI)
     String extractXML(const String& xml, const char* tag);
@@ -306,11 +268,7 @@ public:
     // sleep sheet calls this as it opens, so it shows what is true now.
     void refreshSleepTimer() { sleepPollNow = true; }
 
-    void volumeUp(int step = 5);
-    void volumeDown(int step = 5);
     void setMute(bool mute);
-    int getVolume();
-    bool getMute();
     
     // State queries (thread-safe)
     bool updateTrackInfo();
@@ -328,17 +286,12 @@ public:
     bool updateTransportSettings();
     
     // Queue access
-    QueueHandle_t getCommandQueue() { return commandQueue; }
     QueueHandle_t getUIUpdateQueue() { return uiUpdateQueue; }
 
     // Task handles for stack monitoring
     TaskHandle_t getNetworkTaskHandle() { return networkTaskHandle; }
     TaskHandle_t getPollingTaskHandle() { return pollingTaskHandle; }
     
-    // Error handling
-    void handleNetworkError(const char* message);
-    void resetErrorCount();
-
     // Group management
     bool joinGroup(int deviceIndex, int coordinatorIndex);   // Join device to coordinator's group
 
@@ -348,8 +301,6 @@ public:
     int joinGroupCascade(int deviceIndex, int coordinatorIndex);
     bool leaveGroup(int deviceIndex);                        // Remove device from its group (make standalone)
     void updateGroupInfo();                                  // Refresh group membership info for all devices
-    int getGroupMemberCount(int coordinatorIndex);           // Get number of members in a group
-    bool isDeviceInGroup(int deviceIndex, int coordinatorIndex);  // Check if device is in coordinator's group
 
     // Refresh group membership for EVERY device from a single GetZoneGroupState call.
     // updateGroupInfo() costs one GetMediaInfo per device (N SOAPs, 50ms apart); this
@@ -384,6 +335,12 @@ public:
     // topology fetch - deliberately addresses one specific speaker and keeps
     // using the explicit-target sendSOAP() overload instead.
     SonosDevice* transportTarget();
+
+    // "x-rincon-queue:<RINCON>#0" for the queue the group actually plays: the
+    // transportTarget()'s, never a member's own. The clear/add SOAP calls already
+    // go to the coordinator, so pointing it at a member's queue played whatever
+    // stale list that member held. Empty when there is no device.
+    String transportQueueURI();
 
     // True when dev participates in a multi-speaker group (as coordinator or member),
     // i.e. when GroupRenderingControl should be used instead of RenderingControl.

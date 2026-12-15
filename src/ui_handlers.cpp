@@ -8,6 +8,8 @@
 #include "ui_icons.h"
 #include <vector>
 #include "config.h"
+#include "aura.h"
+#include "aura_ui.h"
 #include "ui_theme.h"
 #include "lyrics.h"
 #include "position_estimate.h"
@@ -189,24 +191,14 @@ void ev_mute(lv_event_t* e) {
     if (d) sonos.setMute(!d->isMuted);
 }
 
-void ev_queue_item(lv_event_t* e) {
-    static uint32_t last_click_ms = 0;
-    uint32_t now = millis();
-    if (now - last_click_ms < 1500) return;  // debounce: ignore rapid repeat taps
-    last_click_ms = now;
-    int trackNum = (int)(intptr_t)lv_obj_get_user_data((lv_obj_t*)lv_event_get_target(e));
-    sonos.playQueueItem(trackNum);
-    lv_screen_load(scr_main);
-}
-
 // ============================================================================
 // Navigation Event Handlers
 // ============================================================================
 void ev_devices(lv_event_t* e) {
-    // Amber draws Rooms as a modal over the player. Returns false for every
-    // other theme, which then loads the Speakers screen as before.
+    // Amber and Immersive draw Rooms as a modal over their player. Aura gets
+    // the Aura Rooms drawer, which builds itself over whatever screen is up.
     if (amberShowRooms()) return;
-    lv_screen_load(scr_devices);
+    auraShowRooms();
 }
 
 void ev_queue(lv_event_t* e) {
@@ -224,309 +216,20 @@ void ev_queue(lv_event_t* e) {
     }
     queue_fetch_start_index = start;
     queue_fetch_requested   = true;
-    refreshQueueList();
-    // Amber draws the queue as a drawer over the player. The windowed fetch above
-    // is requested either way, so the drawer and the screen show the same data.
+    // Amber and Immersive draw their own queue drawer over the player; Aura gets
+    // the Aura one. The windowed fetch above is requested either way.
     if (amberShowQueue()) return;
-    lv_screen_load(scr_queue);
+    auraShowQueue();
 }
 
 void ev_settings(lv_event_t* e) {
-    // General, not Speakers. createSettingsScreen() aliases scr_settings to
-    // scr_devices because it runs BEFORE createGeneralScreen() and needs a screen
-    // that already exists; by the time anyone taps the gear, General is built.
-    // The design canvas opens Settings on General, and it is the page whose
-    // controls are least likely to need a network round-trip to be meaningful.
-    lv_screen_load(scr_general ? scr_general : scr_settings);
+    // Every theme's gear opens the Aura settings on Appearance: the section
+    // whose controls never need a network round-trip to mean something.
+    auraOpenSettings(AURA_SET_APPEARANCE);
 }
 
 void ev_back_main(lv_event_t* e) {
     lv_screen_load(scr_main);
-}
-
-void ev_back_settings(lv_event_t* e) {
-    lv_screen_load(scr_settings);
-}
-
-void ev_groups(lv_event_t* e) {
-    sonos.updateGroupInfo();
-    refreshGroupsList();
-    lv_screen_load(scr_groups);
-}
-
-// ============================================================================
-// Speaker Discovery Event Handler
-// ============================================================================
-void ev_discover(lv_event_t* e) {
-    Serial.println("[SCAN] Scan button pressed");
-
-    // Disable scan button during discovery
-    if (btn_sonos_scan) {
-        lv_obj_add_state(btn_sonos_scan, LV_STATE_DISABLED);
-        lv_obj_set_style_bg_color(btn_sonos_scan, COL_BORDER, LV_STATE_DISABLED);
-    }
-
-    // Show spinner
-    if (spinner_scan) {
-        Serial.println("[SCAN] Showing spinner");
-        lv_obj_set_hidden(spinner_scan, false);
-        lv_obj_move_foreground(spinner_scan);  // Bring to front
-    } else {
-        Serial.println("[SCAN] ERROR: spinner_scan is NULL!");
-    }
-
-    lv_label_set_text(lbl_status, "Scanning for speakers...");
-    lv_obj_set_style_text_color(lbl_status, COL_ACCENT, 0);
-    lv_obj_clean(list_devices);
-    lv_refr_now(NULL);  // Force immediate screen refresh
-
-    int cnt = sonos.discoverDevices();
-
-    // Hide spinner
-    if (spinner_scan) {
-        lv_obj_set_hidden(spinner_scan, true);
-    }
-
-    // Re-enable scan button
-    if (btn_sonos_scan) {
-        lv_obj_remove_state(btn_sonos_scan, LV_STATE_DISABLED);
-    }
-
-    if (cnt == 0) {
-        lv_label_set_text(lbl_status, MDI_ALERT " No Sonos devices found on network");
-        lv_obj_set_style_text_color(lbl_status, COL_ERROR, 0);
-        return;
-    }
-
-    if (cnt < 0) {
-        lv_label_set_text(lbl_status, MDI_ALERT " Discovery failed - check network");
-        lv_obj_set_style_text_color(lbl_status, COL_ERROR, 0);
-        return;
-    }
-
-    lv_label_set_text_fmt(lbl_status, MDI_CHECK " Found %d Sonos device%s", cnt, cnt == 1 ? "" : "s");
-    lv_obj_set_style_text_color(lbl_status, COL_OK, 0);
-    refreshDeviceList();
-}
-
-// ============================================================================
-// WiFi Event Handlers
-// ============================================================================
-void ev_wifi_scan(lv_event_t* e) {
-    // Disable button and show loading state
-    if (btn_wifi_scan) {
-        lv_obj_add_state(btn_wifi_scan, LV_STATE_DISABLED);
-        lv_obj_set_style_bg_color(btn_wifi_scan, COL_BORDER, LV_STATE_DISABLED);
-    }
-    if (lbl_scan_text) {
-        lv_label_set_text(lbl_scan_text, MDI_REFRESH "  Scanning...");
-    }
-
-    lv_label_set_text(lbl_wifi_status, "Scanning for networks...");
-    lv_obj_set_style_text_color(lbl_wifi_status, COL_ACCENT, 0);
-    lv_obj_clean(list_wifi);
-    // Hide password strip if visible from a previous selection
-    lv_obj_set_hidden(pw_strip, true);
-    lv_obj_set_hidden(kb, true);
-    // Show spinner
-    if (spinner_wifi_scan) {
-        lv_obj_set_hidden(spinner_wifi_scan, false);
-        lv_obj_move_foreground(spinner_wifi_scan);
-    }
-    // lv_refr_now, NOT lv_timer_handler: we are inside an event callback, which
-    // runs inside the outer lv_timer_handler(), and LVGL's already_running guard
-    // makes a nested call return immediately without drawing. The spinner and
-    // the status text would never appear before the blocking scan below.
-    lv_refr_now(NULL);  // Update UI immediately
-
-    WiFi.disconnect();
-    vTaskDelay(pdMS_TO_TICKS(100));
-
-    int n = WiFi.scanNetworks();
-    wifiNetworkCount = min(n, 20);
-
-    // Hide spinner, re-enable button
-    if (spinner_wifi_scan) lv_obj_set_hidden(spinner_wifi_scan, true);
-    if (btn_wifi_scan)     lv_obj_remove_state(btn_wifi_scan, LV_STATE_DISABLED);
-    if (lbl_scan_text)     lv_label_set_text(lbl_scan_text, MDI_REFRESH " Scan");
-
-    if (n == 0) {
-        lv_label_set_text(lbl_wifi_status, MDI_ALERT " No networks found");
-        lv_obj_set_style_text_color(lbl_wifi_status, COL_ERROR, 0);
-        return;
-    }
-
-    if (n < 0) {
-        lv_label_set_text(lbl_wifi_status, MDI_ALERT " Scan failed - try again");
-        lv_obj_set_style_text_color(lbl_wifi_status, COL_ERROR, 0);
-        return;
-    }
-
-    lv_label_set_text_fmt(lbl_wifi_status, MDI_CHECK " Found %d network%s", n, n == 1 ? "" : "s");
-    lv_obj_set_style_text_color(lbl_wifi_status, COL_OK, 0);
-
-    // Deduplicate: for mesh networks (same SSID, multiple APs) keep best RSSI only
-    std::vector<int> unique_indices;
-    for (int i = 0; i < wifiNetworkCount; i++) {
-        String ssid = WiFi.SSID(i);
-        int32_t rssi = WiFi.RSSI(i);
-        bool found = false;
-        for (int& j : unique_indices) {
-            if (WiFi.SSID(j) == ssid) {
-                if (rssi > WiFi.RSSI(j)) j = i;  // keep stronger signal
-                found = true;
-                break;
-            }
-        }
-        if (!found) unique_indices.push_back(i);
-    }
-    wifiNetworkCount = min((int)unique_indices.size(), 20);
-
-    for (int ui = 0; ui < wifiNetworkCount; ui++) {
-        int i = unique_indices[ui];
-        wifiNetworks[ui] = WiFi.SSID(i);
-        int32_t rssi = WiFi.RSSI(i);
-
-        // Icon color only: green=strong, accent=medium, red=weak
-        lv_color_t icon_color;
-        if      (rssi > -60) icon_color = COL_OK;
-        else if (rssi > -75) icon_color = COL_ACCENT;
-        else                 icon_color = COL_ERROR;
-
-        lv_obj_t* btn = lv_button_create(list_wifi);
-        lv_obj_set_size(btn, lv_pct(100), SY(50));
-        lv_obj_set_user_data(btn, (void*)(intptr_t)ui);
-        lv_obj_set_style_bg_color(btn, COL_CARD, 0);
-        lv_obj_set_style_bg_color(btn, COL_BTN, LV_STATE_PRESSED);
-        lv_obj_set_style_radius(btn, 10, 0);
-        lv_obj_set_style_shadow_width(btn, 0, 0);
-        lv_obj_add_event_cb(btn, [](lv_event_t* e) {
-            int idx = (int)(intptr_t)lv_obj_get_user_data((lv_obj_t*)lv_event_get_target(e));
-            selectedSSID = wifiNetworks[idx];
-            // Show password strip + update SSID label
-            lv_label_set_text(lbl_pw_ssid, selectedSSID.c_str());
-            lv_obj_set_hidden(pw_strip, false);
-            lv_label_set_text_fmt(lbl_wifi_status, MDI_WIFI " %s", selectedSSID.c_str());
-            lv_obj_set_style_text_color(lbl_wifi_status, COL_TEXT, 0);
-            lv_obj_set_hidden(kb, false);
-        }, LV_EVENT_CLICKED, NULL);
-
-        lv_obj_t* icon = lv_label_create(btn);
-        lv_label_set_text(icon, MDI_WIFI);
-        lv_obj_set_style_text_font(icon, &lv_font_mdi_16, 0);
-        lv_obj_set_style_text_color(icon, icon_color, 0);
-        lv_obj_align(icon, LV_ALIGN_LEFT_MID, SX(10), 0);
-
-        lv_obj_t* ssid_lbl = lv_label_create(btn);
-        lv_label_set_text(ssid_lbl, wifiNetworks[ui].c_str());
-        lv_obj_set_style_text_color(ssid_lbl, COL_TEXT, 0);
-        lv_obj_set_style_text_font(ssid_lbl, &font_text_14, 0);
-        lv_obj_set_width(ssid_lbl, lv_pct(80));
-        lv_label_set_long_mode(ssid_lbl, LV_LABEL_LONG_DOT);
-        lv_obj_align(ssid_lbl, LV_ALIGN_LEFT_MID, SX(36), 0);
-    }
-    WiFi.scanDelete();
-}
-
-void ev_wifi_connect(lv_event_t* e) {
-    if (selectedSSID.length() == 0) {
-        lv_label_set_text(lbl_wifi_status, MDI_ALERT " Please select a network first");
-        lv_obj_set_style_text_color(lbl_wifi_status, COL_ERROR, 0);
-        return;
-    }
-
-    const char* pwd = lv_textarea_get_text(ta_password);
-
-    // Disable connect button during connection
-    if (btn_wifi_connect) {
-        lv_obj_add_state(btn_wifi_connect, LV_STATE_DISABLED);
-    }
-
-    lv_label_set_text_fmt(lbl_wifi_status, MDI_REFRESH " Connecting to %s...", selectedSSID.c_str());
-    lv_obj_set_style_text_color(lbl_wifi_status, COL_ACCENT, 0);
-    lv_obj_set_hidden(kb, true);
-    lv_refr_now(NULL);  // Update UI (nested lv_timer_handler would be a no-op)
-
-    WiFi.disconnect();
-    vTaskDelay(pdMS_TO_TICKS(100));
-    WiFi.begin(selectedSSID.c_str(), pwd);
-
-    // Issue #85: stash the entered creds so they still get persisted if this dialog's
-    // connect loop times out before WL_CONNECTED (a flaky radio can associate slightly
-    // later). checkWiFiReconnect() writes them to NVS once the link is actually up.
-    // Cleared below if the immediate save succeeds.
-    pending_wifi_ssid = selectedSSID;
-    pending_wifi_pass = pwd;
-    wifi_creds_need_save = true;
-
-    // Non-blocking connection with visual feedback (max 30 seconds — mesh/Orbi can be slow).
-    // MUST reset the hardware WDT each iteration: this function runs on mainAppTask which is
-    // registered with the 30s WDT. The loop itself takes up to 30s → WDT fires at loop end.
-    int tries = 0;
-    while (WiFi.status() != WL_CONNECTED && tries++ < 60) {
-        esp_task_wdt_reset();  // Feed WDT — loop runs up to 30s, WDT timeout = 30s
-        vTaskDelay(pdMS_TO_TICKS(500));
-        lv_label_set_text_fmt(lbl_wifi_status, MDI_REFRESH " Connecting to %s%s",
-            selectedSSID.c_str(),
-            tries % 4 == 0 ? "..." : tries % 4 == 1 ? ".  " : tries % 4 == 2 ? ".. " : " ..");
-        // Repaint AFTER updating the label, and with lv_refr_now: this runs
-        // inside an event callback, so a nested lv_timer_handler() hits LVGL's
-        // already_running guard and returns without drawing. The animated dots
-        // never rendered — the screen simply froze for up to 30s.
-        lv_refr_now(NULL);  // Keep UI responsive
-    }
-    esp_task_wdt_reset();  // Reset after loop exits (NVS write below can take ~100ms)
-
-    // Re-enable button
-    if (btn_wifi_connect) {
-        lv_obj_remove_state(btn_wifi_connect, LV_STATE_DISABLED);
-    }
-
-    if (WiFi.status() == WL_CONNECTED) {
-        // Save credentials to NVS
-        Serial.printf("[WIFI] Saving credentials to NVS: SSID='%s'\n", selectedSSID.c_str());
-        wifiPrefs.putString("ssid", selectedSSID);
-        wifiPrefs.putString("pass", pwd);
-        wifi_creds_need_save = false;  // issue #85: immediate save done; no deferred persist needed
-
-        // Verify write succeeded
-        String verifySSID = wifiPrefs.getString("ssid", "");
-        String verifyPass = wifiPrefs.getString("pass", "");
-
-        if (verifySSID == selectedSSID && verifyPass == pwd) {
-            Serial.println("[WIFI] Credentials successfully saved and verified in NVS");
-        } else {
-            Serial.println("[WIFI] WARNING: NVS verification failed! Credentials may not persist.");
-        }
-
-        String ip = WiFi.localIP().toString();
-        lv_label_set_text_fmt(lbl_wifi_status,
-            MDI_WIFI " Connected to %s  (%s)",
-            selectedSSID.c_str(), ip.c_str());
-        lv_obj_set_style_text_color(lbl_wifi_status, COL_OK, 0);
-
-        // Hide strip + keyboard, clear password field
-        lv_obj_set_hidden(pw_strip, true);
-        lv_obj_set_hidden(kb, true);
-        lv_textarea_set_text(ta_password, "");
-    } else {
-        // Determine failure reason
-        wl_status_t status = WiFi.status();
-        const char* reason = "Unknown error";
-
-        if (status == WL_CONNECT_FAILED) {
-            reason = "Authentication failed - check password";
-        } else if (status == WL_NO_SSID_AVAIL) {
-            reason = "Network not found";
-        } else if (status == WL_CONNECTION_LOST) {
-            reason = "Connection lost";
-        } else if (status == WL_DISCONNECTED) {
-            reason = "Connection timeout - check password and try again";
-        }
-
-        lv_label_set_text_fmt(lbl_wifi_status, MDI_ALERT " Failed: %s", reason);
-        lv_obj_set_style_text_color(lbl_wifi_status, COL_ERROR, 0);
-    }
 }
 
 // ============================================================================
@@ -637,6 +340,16 @@ static void checkForUpdates() {
         return;
     }
 
+    // The check's progress bar (ui_common.h). The GET is one blocking call, so
+    // it moves in steps: link held, each attempt, done. Display only.
+    auto checkStep = [](int pct) {
+        if (!ui_busy_progress) return;
+        ui_busy_progress(pct);
+        lv_tick_inc(10);
+        lv_refr_now(NULL);
+    };
+    checkStep(20);
+
     // CRITICAL: Wait for general SDIO cooldown (200ms since last network op)
     now = millis();
     unsigned long elapsed = now - last_network_end_ms;
@@ -665,6 +378,7 @@ static void checkForUpdates() {
             Serial.printf("[OTA] Free DMA before check: %d bytes\n",
                           heap_caps_get_free_size(MALLOC_CAP_DMA));
         }
+        checkStep(attempt == 1 ? 35 : 60);
 
         http.begin(client, apiUrl);
         http.addHeader("Accept", "application/vnd.github.v3+json");
@@ -691,6 +405,7 @@ static void checkForUpdates() {
         client.stop();
         vTaskDelay(pdMS_TO_TICKS(OTA_CHECK_CLEANUP_MS));
     }
+    checkStep(90);
 
     // Update timestamps before releasing mutex
     last_network_end_ms = millis();
@@ -1778,19 +1493,18 @@ static void performOTAUpdate() {
             // image fail its trial (analytics.h). Local NVS only.
             analyticsNoteInstall(download_url.c_str());
 
-            // INSTALL COMPLETE - Clean screen and show reboot message
-            lv_obj_clean(lv_screen_active());
-            lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(0x000000), 0);
-
-            lv_obj_t *reboot_label = lv_label_create(lv_screen_active());
-            lv_label_set_text(reboot_label, "REBOOTING...");
-            lv_obj_set_style_text_color(reboot_label, COL_TEXT, 0);
-            lv_obj_set_style_text_font(reboot_label, &font_text_24, 0);
-            lv_obj_center(reboot_label);
-
+            // Install complete. The install overlay lights its Restart step from
+            // this text (aura_settings_system.cpp); one frame of it, then go.
+            // There used to be a black "REBOOTING..." screen and a 1s hold here,
+            // from before display_prepare_for_restart() blanked the panel and
+            // ended the blue flash; it no longer does anything.
+            if (lbl_ota_status) lv_label_set_text(lbl_ota_status, MDI_REFRESH " Update installed, restarting");
+            // The steps are painted by the bar's draw callback, so the bar has
+            // to redraw too, not only the label.
+            if (bar_ota_progress) lv_obj_invalidate(bar_ota_progress);
             lv_tick_inc(10);
             lv_refr_now(NULL);
-            vTaskDelay(pdMS_TO_TICKS(1000));
+            vTaskDelay(pdMS_TO_TICKS(300));
 
             rebootNoteCause(reboot_log::CAUSE_OTA);
             display_prepare_for_restart();
@@ -2235,8 +1949,17 @@ static void displayCompletedArt() {
     // under art_mutex, on the paths where the track genuinely has no art - so a
     // track with no artwork cannot be dragged back into showing the previous
     // one.
+    //
+    // last_art_url alone turned out NOT to be that proof (#219): every path that
+    // gives up on a URL (a 404 after five tries, a timeout, a decode failure)
+    // sets last_art_url to it as a "don't ask again" memo, with no pixels behind
+    // it. This republished the previous track's cover or, on the first track
+    // since boot, uninitialised PSRAM - a flat pink square. art_buffer_url is set
+    // only where pixels are copied in, so requiring the two to match is the real
+    // proof. Both Strings are safe to read here: this whole function runs under
+    // art_mutex (taken at the top).
     if (!art_ready && !art_show_placeholder && art_buffer &&
-        last_art_url.length() > 0 &&
+        last_art_url.length() > 0 && art_buffer_url == last_art_url &&
         img_album       && lv_obj_is_hidden(img_album) &&
         art_placeholder && !lv_obj_is_hidden(art_placeholder)) {
         Serial.println("[ART] Holding art for this track but showing the placeholder - republishing");
@@ -2254,16 +1977,18 @@ static void displayCompletedArt() {
         art_dsc.data_size   = ART_PX * ART_PX * 2;
         art_dsc.data        = (const uint8_t*)art_buffer;
         lv_image_set_src(img_album, &art_dsc);
-        themeApplyArtGeometry(img_album);   // HERO (Classic) vs THUMB (Immersive)
+        themeApplyArtGeometry(img_album);   // centred full size (Aura) vs scaled (Immersive/Amber)
         artFadeIn(img_album);               // fade up; see the note on artFadeIn
         lv_obj_set_hidden(img_album, false);
         lv_obj_set_hidden(art_placeholder, true);
         art_ready = false;
         art_show_placeholder = false;
+        aura_art_gen++;                     // the clock faces' second view re-binds
     } else if (art_show_placeholder) {
         // Download failed or was abandoned — see showNoArtwork().
         showNoArtwork();
         art_show_placeholder = false;
+        aura_art_gen++;
     }
     // Ambient/Immersive themes paint a solid backdrop instead — themeUsesBlurBg()
     // keeps the blurred art hidden so it can't sit on top of that colour.
@@ -2283,6 +2008,9 @@ static void displayCompletedArt() {
         // Panel bg changes in setBackgroundColor are invisible (panels are transparent)
         // but slider_progress indicator/knob + button pressed highlights still update.
         setBackgroundColor(dominant_color);
+        // Aura's palette (player, drawers, Library, Settings, faces) follows the
+        // cover for every theme; the legacy animation above skips Aura widgets.
+        auraOnCoverColour(aura_cover_rgb);
         color_ready = false;
     }
     xSemaphoreGive(art_mutex);
@@ -2471,10 +2199,12 @@ static void updateAlbumArtRequest(SonosDevice* d) {
                                     // before the new art task iteration starts.
                 xSemaphoreGive(art_mutex);
             }
-            // Clear LRU cache: prevents cached art from the OLD track flashing for
-            // the NEW track if the art task picks up the new URL within the same
-            // updateUI frame (cache hit would bypass the placeholder entirely).
-            clearAlbumArtCache();
+            // The LRU cache is NOT cleared here any more. It used to be, against
+            // the OLD track's cover reappearing for the new one - but a cache hit
+            // needs this track's own URL or, for the album match, a key the art
+            // task only builds while the speaker still reports this exact cover
+            // URL (see the album key in albumArtTask). Clearing it on every
+            // change meant the #157 one-download-per-album cache never hit.
             // Show placeholder immediately (main thread = LVGL-safe)
             if (img_album)       lv_obj_set_hidden(img_album, true);
             if (art_placeholder) lv_obj_set_hidden(art_placeholder, false);
@@ -2575,7 +2305,6 @@ static void updateAlbumArtRequest(SonosDevice* d) {
         artForgetWhatWeHave();
     } else if (hasArt && artChanged) {
         String artURL = "";
-        bool usingStationLogo = false;  // Track if we're using station logo (PNG allowed)
 
         // Determine which art to use
         if (s_albumArtURL.length() > 0) {
@@ -2593,7 +2322,6 @@ static void updateAlbumArtRequest(SonosDevice* d) {
             // If no song art but have station logo, use the logo
             if (!hasSongArt && hasStationLogo) {
                 artURL = s_stationURL;
-                usingStationLogo = true;
                 Serial.println("[ART] Radio: Using station logo (no song art)");
             }
             // If song art is just a generic Sonos radio icon, prefer the actual station logo
@@ -2604,14 +2332,10 @@ static void updateAlbumArtRequest(SonosDevice* d) {
                     artURL.indexOf("x-sonosapi-radio") > 0 ||
                     artURL.indexOf("x-sonosapi-hls") > 0) {
                     artURL = s_stationURL;
-                    usingStationLogo = true;
                     Serial.println("[ART] Radio: Using station logo (replacing generic icon)");
                 }
             }
         }
-
-        // Set the flag for album art task to know if PNG is allowed
-        pending_is_station_logo = usingStationLogo;
 
         if (artURL.length() > 0) {
             // Note: Using ESP32-P4 hardware JPEG decoder - can handle full 640x640 Spotify images!
@@ -2929,7 +2653,7 @@ void updateUI() {
     // setLineInMode/setTvAudioMode(false) restores UI when transitioning back to music/radio.
     if (d->isLineIn) {
         setTvAudioMode(false);
-        updateLineInUI();
+        updateLineInUI(s_track);
         return;
     }
     if (d->isTvAudio) {
@@ -2949,17 +2673,29 @@ void processUpdates() {
     UIUpdate_t upd;
     bool need = false;
     bool queue_updated = false;
+    bool groups_updated = false;
     while (xQueueReceive(sonos.getUIUpdateQueue(), &upd, 0)) {
         need = true;
-        if (upd.type == UPDATE_QUEUE) queue_updated = true;
+        if (upd.type == UPDATE_QUEUE)  queue_updated = true;
+        if (upd.type == UPDATE_GROUPS) groups_updated = true;
     }
     if (need && (millis() - lastUpdate > 200)) { updateUI(); lastUpdate = millis(); }
     else displayCompletedArt();  // Run even without Sonos events (e.g. art ready while polling suppressed)
     // Auto-refresh queue list if the queue screen is visible when new data arrives
-    if (queue_updated) {
-        if (lv_screen_active() == scr_queue) refreshQueueList();
-        // The Amber drawer floats over scr_main, so the screen check above can
-        // never be true for it.
-        amberRefreshQueue();
+    if (queue_updated) amberRefreshQueue();   // no-op unless Amber's drawer is open
+    // Latched from the drained events, not keyed on whether updateUI() ran: an
+    // event inside the 200 ms window must still reach an open drawer.
+    uint32_t aura_what = (queue_updated ? AURA_UPD_QUEUE : 0) | (groups_updated ? AURA_UPD_GROUPS : 0);
+    if (aura_what) auraDrawersNotify(aura_what);
+    // updateUI() returns early on several paths (line-in, TV, no device), so the
+    // Aura player is synced here, after it. Not on every pass: a sync copies the
+    // device Strings under deviceMutex, and this loop runs every few ms. 100 ms
+    // is well under a frame of perceived lag; the player's 1 s tick covers gaps.
+    {
+        static uint32_t last_sync_ms = 0;
+        if (millis() - last_sync_ms >= 100) {
+            last_sync_ms = millis();
+            auraPlayerSync();
+        }
     }
 }
