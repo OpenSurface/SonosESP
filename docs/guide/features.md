@@ -59,8 +59,6 @@ listed under [Limitations](#limitations).
   and the groups check fill their own button as they go, so you can tell the
   panel is working.
 
-![The sleep timer drawer over the player, with presets from 15 to 90 minutes](/aura/sleep-timer.webp)
-
 ## Display
 
 - **Album art.** Covers are decoded by the ESP32-P4's built-in
@@ -78,7 +76,7 @@ listed under [Limitations](#limitations).
   On Aura they run as a reel over the cover: the current line is bright, the
   next ones are dimmed, and the reel slides up as the song moves on. In a long
   instrumental break, three dots fill in until the next line. Only time-synced
-  lyrics are shown, so songs without them simply show none. Switch them with
+  lyrics are shown, so songs without them show none. Switch them with
   the lyrics button on the player or **Settings → Appearance → Synced lyrics**.
 - **Themes.** Aura (the default) takes its colours from the cover.
   Immersive goes full-bleed with an oversized title and large lyrics. Amber is
@@ -126,7 +124,7 @@ listed under [Limitations](#limitations).
 
 ## Brightness and night mode
 
-- **Auto-dim.** After a spell without a touch the screen dims to the **Dim to**
+- **Auto-dim.** After a set time without a touch the screen dims to the **Dim to**
   level. Choose the wait in **Settings → Screen → Auto-dim after**: Off, 15 s,
   30 s (the default), 1 min, 2 min or 5 min. On the 4-inch the dimmed level can be as low as
   1%, on the 7-inch 5%. A new track does not wake the screen while the clock is

@@ -178,6 +178,14 @@ html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
     radial-gradient(52% 100% at 58% 0%, rgba(255, 174, 115, .085), transparent 72%),
     radial-gradient(30% 70% at 96% 0%, rgba(123, 92, 224, .06), transparent 72%);
 }
+/* The sidebar covers the glow's left end. It fades in past the sidebar's edge,
+   so there is no step where the two meet. */
+@media (min-width: 960px) {
+  .dark .VPContent.has-sidebar::before {
+    -webkit-mask-image: linear-gradient(90deg, transparent 20%, #000 46%);
+    mask-image: linear-gradient(90deg, transparent 20%, #000 46%);
+  }
+}
 .VPDoc, .VPPage { position: relative; z-index: 1; }
 @media (min-width: 960px) { .VPDoc { padding-top: 44px !important; } }
 
@@ -349,8 +357,10 @@ html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 }
 .vp-doc tr { background: transparent !important; border: 0; transition: background-color .16s ease; }
 .vp-doc tbody tr:hover { background: var(--au-fill) !important; }
+/* Column names are set as written: some hold file names and flash offsets,
+   which must not change case. */
 .vp-doc th {
-  font-size: 11px; font-weight: 600; letter-spacing: .13em; text-transform: uppercase;
+  font-size: 12.5px; font-weight: 600; letter-spacing: .01em;
   color: var(--au-ink3); background: var(--au-fill2);
   border: 0; border-bottom: 1px solid var(--au-line); padding: 13px 18px; text-align: start;
 }
@@ -360,6 +370,17 @@ html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 }
 .vp-doc tbody tr:first-child td { border-top: 0; }
 .vp-doc td:first-child { color: var(--au-ink); font-weight: 500; }
+/* A file name or an offset stays on one line. */
+.vp-doc th code, .vp-doc td code { white-space: nowrap; }
+/* A table that is mostly file names (the manual-flash list) is set a little
+   tighter, so every name fits the column on one line. */
+.vp-doc table:has(td:nth-child(4) code) th,
+.vp-doc table:has(td:nth-child(4) code) td { padding-inline: 12px; }
+.vp-doc table:has(td:nth-child(4) code) td code { font-size: 11.5px; padding: 2px 5px; }
+@media (max-width: 1199px) {
+  .vp-doc table:has(td:nth-child(4) code) { display: block; width: auto; max-width: 100%; overflow-x: auto; }
+}
+.vp-doc th code { display: block; width: fit-content; margin-top: 4px; font-weight: 500; }
 
 /* ── callouts: a raised card, the kind marked by a coloured dot ── */
 .vp-doc .custom-block {
@@ -501,28 +522,7 @@ html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
   position: relative; z-index: 1; min-height: min(72vh, 720px); padding: 72px 24px 96px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
 }
-/* A small panel showing the Aura clock face at 4:04. */
-.nf-screen {
-  position: relative; isolation: isolate; width: min(340px, 78vw); aspect-ratio: 5 / 3; padding: 9px;
-  border-radius: 24px; background: linear-gradient(160deg, #2a2a2d, #0d0d0e 40%, #060606);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), inset 0 1px 0 rgba(255, 255, 255, .14),
-    0 40px 80px -36px rgba(0, 0, 0, .9);
-}
-.nf-screen::before {
-  content: ''; position: absolute; z-index: -1; inset: -22% -16%;
-  background:
-    radial-gradient(46% 56% at 30% 54%, rgba(255, 174, 115, .26), transparent 72%),
-    radial-gradient(44% 54% at 76% 44%, rgba(123, 92, 224, .2), transparent 72%);
-  filter: blur(34px);
-}
-.nf-screen span {
-  display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 15px;
-  background: radial-gradient(120% 90% at 30% 0%, #241a12, #0c0b0a 70%);
-  color: #f6f3ee; font-size: clamp(4rem, 19vw, 5.6rem); font-weight: 700; letter-spacing: -.05em; line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-.nf-screen i { font-style: normal; color: #ffae73; margin: 0 .02em; position: relative; top: -.06em; }
-.nf h1 { margin: 44px 0 0; font-size: clamp(1.7rem, 4vw, 2.3rem); line-height: 1.1; letter-spacing: -.03em; font-weight: 700; color: var(--au-ink); }
+.nf h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.3rem); line-height: 1.1; letter-spacing: -.03em; font-weight: 700; color: var(--au-ink); }
 .nf p { margin: 12px 0 0; color: var(--au-ink2); font-size: 1.02rem; }
 .nf-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 30px; }
 

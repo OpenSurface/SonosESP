@@ -43,7 +43,7 @@ answer it.
 [Hardware](/guide/hardware#the-7-inch-board-versions-and-the-sticker)
 explains the versions in more detail.
 
-::: tip Guessing wrong does no harm
+::: tip If you pick the wrong one
 If you pick the older build and the backlight never comes on, you have the newer
 chip. Run the installer again and pick the other option. Nothing is damaged.
 :::
@@ -136,7 +136,7 @@ Download these from the
 [latest release](https://github.com/OpenSurface/SonosESP/releases/latest). They
 are the same four parts the browser installer writes:
 
-| Board | Bootloader (0x2000) | Partitions (0x8000) | boot_app0 (0xe000) | Firmware (0x10000) |
+| Board | Bootloader `0x2000` | Partitions `0x8000` | boot_app0 `0xe000` | Firmware `0x10000` |
 |---|---|---|---|---|
 | 4-inch, Revision v1.x or older | `bootloader.bin` | `partitions.bin` | `boot_app0.bin` | `firmware-4inch.bin` |
 | 4-inch, Revision v3.x | `bootloader-r3.bin` | `partitions.bin` | `boot_app0.bin` | `firmware-4inch-r3.bin` |
@@ -145,7 +145,7 @@ are the same four parts the browser installer writes:
 
 Each release also has a zip per board, for example
 `sonos-controller-firmware-7inch-r3-v2.4.1.zip`, holding the four parts. Inside
-the zip they are simply named `bootloader.bin`, `partitions.bin`,
+the zip they are named `bootloader.bin`, `partitions.bin`,
 `boot_app0.bin` and `firmware.bin`, even in the r3 zips, so don't mix files from
 different zips.
 

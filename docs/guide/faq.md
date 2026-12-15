@@ -7,7 +7,7 @@ description: Quick answers about SonosESP, the DIY touchscreen Sonos remote for 
 
 Short answers to the things people ask most about SonosESP, the touchscreen
 Sonos controller for GUITION ESP32-P4 panels. Most answers link to the page
-with the full story. If your question is not here, ask in
+with the details. If your question is not here, ask in
 [Discussions](https://github.com/OpenSurface/SonosESP/discussions).
 
 ## Buying and hardware

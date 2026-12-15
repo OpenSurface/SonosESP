@@ -16,6 +16,7 @@ import InstallPanel from './InstallPanel.vue'
 import HomePage from './HomePage.vue'
 import StatsPanel from './StatsPanel.vue'
 import Layout from './Layout.vue'
+import DrawerShots from './DrawerShots.vue'
 
 export default {
   extends: DefaultTheme,
@@ -24,5 +25,6 @@ export default {
     app.component('InstallPanel', InstallPanel)
     app.component('HomePage', HomePage)
     app.component('StatsPanel', StatsPanel)
+    app.component('DrawerShots', DrawerShots)
   }
 } satisfies Theme

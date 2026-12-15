@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { withBase } from 'vitepress'
 import AuraFrame from './AuraFrame.vue'
 import KofiButton from './KofiButton.vue'
@@ -33,16 +33,12 @@ const PAL = {
   ok:     { acc: '#7FD6A0', tone: '#2F8F64', tone2: '#1F6B5A' },   // AURA_HEX_OK
 } satisfies Record<string, Pal>
 
-/* ── Hero: the slab cycles through five captures ─────────────────────────── */
+/* ── Hero: the slab cycles through three captures ────────────────────────── */
 const heroShots = [
   { src: '/aura/player.webp', pal: PAL.navy, name: 'Player',
     alt: 'The SonosESP player: the album cover on the left, and on the right the room, the track, a progress bar, transport buttons and volume' },
-  { src: '/aura/clock-aura.webp', pal: PAL.orange, name: 'Clock, Aura face',
-    alt: 'The Aura clock face: 4:26 in large digits with an orange colon, an hourly forecast and a mini player' },
   { src: '/aura/clock-duo-photo.webp', pal: PAL.sand, name: 'Clock, Duo face',
     alt: 'The Duo clock face over a photo of a lake at dusk: the album cover beside the time, the forecast and transport buttons' },
-  { src: '/aura/lyrics.webp', pal: PAL.mono, name: 'Lyrics',
-    alt: 'Synced lyrics over the dimmed cover, the current line lit, with the player controls beside them' },
   { src: '/aura/clock-amber.webp', pal: PAL.gold, name: 'Clock, Amber face',
     alt: 'The Amber clock face: stacked hour and minutes in white and gold, weather details and a mini player' },
 ]
@@ -61,10 +57,10 @@ function pickHero(i: number) { heroIdx.value = i; restartHero() }
 
 /* ── Cover colour: four tracks ───────────────────────────────────────────── */
 const records = [
-  { src: '/aura/clock-aura.webp', pal: PAL.orange, title: 'Blind', artist: 'Neurosis',
-    alt: 'The Aura clock face while Blind by Neurosis plays: an orange colon, an orange play disc and a warm brown ground' },
   { src: '/aura/clock-duo-photo.webp', pal: PAL.sand, title: 'Almohada', artist: 'Cbarrgs',
     alt: 'The Duo clock face while Almohada by Cbarrgs plays: a sand-coloured colon, play disc and progress bar' },
+  { src: '/aura/clock-aura.webp', pal: PAL.orange, title: 'Blind', artist: 'Neurosis',
+    alt: 'The Aura clock face while Blind by Neurosis plays: an orange colon, an orange play disc and a warm brown ground' },
   { src: '/aura/player.webp', pal: PAL.navy, title: 'Le miroir', artist: 'Alcest',
     alt: 'The player while Le miroir by Alcest plays: a warm white play disc and progress bar on a near-black ground' },
   { src: '/aura/clock-duo.webp', pal: PAL.mono, title: 'There is Nothing New Under the Sun', artist: 'Slomosa',
@@ -74,10 +70,10 @@ const recIdx = ref(0)
 
 /* ── Clock faces ─────────────────────────────────────────────────────────── */
 const faces = [
-  { src: '/aura/clock-duo-photo.webp', pal: PAL.sand, name: 'Duo',
-    alt: 'The Duo clock face over a photo background: the album cover, the time, the forecast and transport buttons' },
   { src: '/aura/clock-aura.webp', pal: PAL.orange, name: 'Aura',
     alt: 'The Aura clock face: large digits, an hourly forecast and a mini player' },
+  { src: '/aura/clock-duo.webp', pal: PAL.mono, name: 'Duo',
+    alt: 'The Duo clock face: the album cover, the time, the forecast and transport buttons' },
   { src: '/aura/clock-dial.webp', pal: PAL.mono, name: 'Dial',
     alt: 'The Dial clock face: an analogue clock, the date and weather, and the current track with transport buttons' },
   { src: '/aura/clock-quiet.webp', pal: PAL.mono, name: 'Quiet',
@@ -122,7 +118,6 @@ const pageIdx = ref(0)
 const sectionPal: Record<string, () => Pal> = {
   hero:     () => heroShots[heroIdx.value].pal,
   colour:   () => records[recIdx.value].pal,
-  player:   () => PAL.navy,
   lyrics:   () => PAL.mono,
   rooms:    () => PAL.mono,
   library:  () => PAL.mono,
@@ -146,6 +141,9 @@ const secVars = (key: string) => {
   const p = sectionPal[key]()
   return { '--sa': p.acc, '--st': p.tone, '--s2': p.tone2 }
 }
+/* The site bar's Install button takes the same accent (nav.css reads
+   --nv-acc from <html>). Removed again when the visitor leaves the page. */
+function paintBar() { document.documentElement.style.setProperty('--nv-acc', sectionPal[active.value]().acc) }
 const live = ref(false)
 let ioReady = false
 function onResize() { live.value = ioReady && window.innerHeight <= 1500 }
@@ -187,6 +185,7 @@ function onHeroLeave() { tx = 0; ty = 0; kick() }
 
 let io: IntersectionObserver | null = null
 let heroIo: IntersectionObserver | null = null
+let stopBar: (() => void) | undefined
 const root = ref<HTMLElement | null>(null)
 const heroEl = ref<HTMLElement | null>(null)
 
@@ -216,6 +215,8 @@ onMounted(async () => {
     window.addEventListener('resize', onResize, { passive: true })
   }
   restartHero()
+  paintBar()
+  stopBar = watch(rootVars, paintBar)
   if (!reduced) {
     autoTimer = setInterval(() => {
       if (!live.value || document.hidden) return
@@ -227,6 +228,8 @@ onMounted(async () => {
 onUnmounted(() => {
   clearInterval(heroTimer)
   clearInterval(autoTimer)
+  stopBar?.()
+  document.documentElement.style.removeProperty('--nv-acc')
   if (raf) cancelAnimationFrame(raf)
   io?.disconnect(); heroIo?.disconnect()
   heroEl.value?.removeEventListener('pointermove', onHeroMove)
@@ -278,11 +281,13 @@ const one = (src: string, alt: string) => [{ src, alt }]
           <figure class="stage">
             <div class="st-scroll"><div class="st-in"><div class="st-float">
               <AuraFrame slab motion eager :shots="heroShots" :index="heroIdx" />
-            </div></div></div>
-            <div class="dots" role="group" aria-label="Screen shown">
-              <button v-for="(s, i) in heroShots" :key="s.src" type="button"
-                      :aria-pressed="i === heroIdx" :aria-label="s.name"
-                      @click="pickHero(i)"></button>
+            </div></div>
+              <!-- Inside the scroll box, so the dots step back with the device. -->
+              <div class="dots" role="group" aria-label="Screen shown">
+                <button v-for="(s, i) in heroShots" :key="s.src" type="button"
+                        :aria-pressed="i === heroIdx" :aria-label="s.name"
+                        @click="pickHero(i)"></button>
+              </div>
             </div>
           </figure>
         </div>
@@ -323,20 +328,6 @@ const one = (src: string, alt: string) => [{ src, alt }]
         </div>
       </section>
 
-      <!-- ══ Player ════════════════════════════════════════════════════════ -->
-      <section id="player" class="sec" data-sec="player" :style="secVars('player')">
-        <div class="wrap split wide-left">
-          <AuraFrame :shots="one('/aura/player.webp', heroShots[0].alt)" data-rv="frame" />
-          <div class="txt" data-rv>
-            <h2>Player</h2>
-            <p class="lede">
-              Cover, track, progress, transport and volume on one screen.
-              It plays whatever the speaker is playing.
-            </p>
-          </div>
-        </div>
-      </section>
-
       <!-- ══ Lyrics ════════════════════════════════════════════════════════ -->
       <section id="lyrics" class="sec" data-sec="lyrics" :style="secVars('lyrics')">
         <div class="wrap split wide-right">
@@ -349,7 +340,7 @@ const one = (src: string, alt: string) => [{ src, alt }]
             </p>
             <p class="fine">Tracks without synced lyrics keep the cover.</p>
           </div>
-          <AuraFrame :shots="one('/aura/lyrics.webp', heroShots[3].alt)" data-rv="frame" />
+          <AuraFrame :shots="one('/aura/lyrics.webp', 'Synced lyrics over the dimmed cover, the current line lit, with the player controls beside them')" data-rv="frame" />
         </div>
       </section>
 
@@ -532,10 +523,6 @@ const one = (src: string, alt: string) => [{ src, alt }]
       <section id="stats" class="sec stats" data-sec="stats" :style="secVars('stats')">
         <div class="wrap">
           <StatsPanel />
-          <p class="fine center">
-            Counted anonymously at startup. It can be turned off on the panel.
-            <a href="https://github.com/OpenSurface/SonosESP/blob/main/PRIVACY.md" target="_blank" rel="noopener">What is sent</a>
-          </p>
         </div>
       </section>
 
@@ -677,8 +664,10 @@ h1 { font-size: clamp(3.4rem, 6.6vw, 5.5rem); line-height: .95; letter-spacing: 
 /* The light opens from the middle. `scale` on its own, so it adds to the
    pointer and scroll offsets in the transform below. */
 @keyframes bloom { from { scale: .72; } to { scale: 1; } }
+/* Centred and capped, so on a very wide window the light stays behind the
+   device instead of spreading with the window. */
 .au-in {
-  position: absolute; inset: 0;
+  position: absolute; inset: 0 max(0px, calc((100% - 1600px) / 2));
   transform: translate3d(calc(var(--mx, 0) * -34px), calc(var(--my, 0) * -22px + var(--p, 0) * 80px), 0);
   animation: bloom 2.4s var(--out) both;
 }
@@ -723,7 +712,7 @@ h1 { font-size: clamp(3.4rem, 6.6vw, 5.5rem); line-height: .95; letter-spacing: 
 /* The device. Three nested boxes, one job each, so their transforms add up:
    .st-scroll steps back as the page scrolls, .st-in is the entrance, .st-float
    is the idle float. The tilt itself is on the slab (AuraFrame). */
-.stage :deep(.af) { margin-right: 0; margin-left: 12px; }
+.stage :deep(.af) { margin-right: 20px; margin-left: 12px; }
 .st-scroll {
   transform: translate3d(0, calc(var(--p, 0) * 70px), 0) scale(calc(1 - var(--p, 0) * .12));
   transform-origin: 50% 60%;
@@ -872,10 +861,6 @@ button.page:hover { background: rgba(246, 243, 238, .04); }
 .homes img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .8s var(--out); }
 .homes figure:hover img { transform: scale(1.04); }
 .homes + .fine { margin-top: 20px; }
-
-/* ── stats ── */
-.stats { padding-top: 0; }
-.stats .fine { margin-top: 0; }
 
 /* ── support ── */
 /* One sentence and Ko-fi's own button. */

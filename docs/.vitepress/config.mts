@@ -261,7 +261,10 @@ export default defineConfig({
 
     // "Install" is not in this list: it is the capsule at the end of the bar
     // and the first button of the phone menu (theme/Layout.vue).
+    // "Docs" is the index, and is the current item on the guide pages that
+    // have no link of their own here.
     nav: [
+      { text: 'Docs', link: '/guide/', activeMatch: '^/(guide/(?!features|hardware|faq)|MULTI_SCREEN_SUPPORT)' },
       { text: 'Features', link: '/guide/features' },
       { text: 'Hardware', link: '/guide/hardware' },
       { text: 'FAQ', link: '/guide/faq' },

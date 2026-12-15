@@ -5,7 +5,11 @@
 
    The cup is the Simple Icons "kofi" glyph (CC0), split into its three parts
    so each can take its own colour: the cup, the hole in the handle, the heart.
-   Nothing is loaded from ko-fi.com. */
+   Nothing is loaded from ko-fi.com.
+
+   White on Ko-fi's blue is 2.6:1, under the 4.5:1 that text normally needs.
+   That is Ko-fi's own button and it is kept as it is on purpose; the label is
+   bold, and the cup carries the meaning without it. */
 withDefaults(defineProps<{
   label?: string
   /* sm: the site bar (36 px). md: footer. lg: home page and the phone menu. */

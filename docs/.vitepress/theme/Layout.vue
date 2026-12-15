@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import DefaultTheme from 'vitepress/theme'
-import { withBase } from 'vitepress'
+import { computed } from 'vue'
+import { withBase, useData } from 'vitepress'
 import SiteFooter from './SiteFooter.vue'
 import KofiButton from './KofiButton.vue'
 
@@ -11,30 +12,31 @@ import KofiButton from './KofiButton.vue'
    - the site footer. VitePress's own footer is not used: it is hidden on
      pages with a sidebar, which is every guide page. */
 const { Layout } = DefaultTheme
+const { page } = useData()
+/* On the install page the Install button is the current page, not a call. */
+const onInstall = computed(() => page.value.relativePath === 'guide/install.md')
 </script>
 
 <template>
   <Layout>
-    <!-- Each button sits in its own box: VitePress measures the bar's children
-         to decide when links fold into the "more" menu, and it counts a box's
-         padding but not a margin. nav.css orders them among the bar's own parts. -->
+    <!-- Each button sits in its own box; nav.css orders them among the bar's
+         own parts. -->
     <template #nav-bar-content-after>
       <div class="nav-slot nav-slot-support">
         <KofiButton class="nav-kofi" size="sm" label="Ko-fi" />
       </div>
       <div class="nav-slot nav-slot-cta">
-        <a class="nav-cta" :href="withBase('/guide/install')">Install</a>
+        <a class="nav-cta" :href="withBase('/guide/install')" :aria-current="onInstall ? 'page' : undefined">Install</a>
       </div>
     </template>
     <template #nav-screen-content-after>
       <div class="screen-cta">
-        <a class="nav-cta" :href="withBase('/guide/install')">Install</a>
+        <a class="nav-cta" :href="withBase('/guide/install')" :aria-current="onInstall ? 'page' : undefined">Install</a>
         <KofiButton size="lg" />
       </div>
     </template>
     <template #not-found>
       <div class="nf">
-        <div class="nf-screen" aria-hidden="true"><span>4<i>:</i>04</span></div>
         <h1>Page not found</h1>
         <p>This address does not match a page on the site.</p>
         <div class="nf-actions">

@@ -1,11 +1,16 @@
 <script setup lang="ts">
-import { withBase } from 'vitepress'
+import { computed } from 'vue'
+import { withBase, useData } from 'vitepress'
 import { useLayout } from 'vitepress/theme'
 import KofiButton from './KofiButton.vue'
 
 /* On guide pages the sidebar is fixed down the left edge, so the footer
    starts where the content does. */
 const { hasSidebar } = useLayout()
+/* The home page ends with its own Support card, directly above this footer,
+   so the button is not repeated there. */
+const { page } = useData()
+const isHome = computed(() => page.value.relativePath === 'index.md')
 </script>
 
 <template>
@@ -19,7 +24,7 @@ const { hasSidebar } = useLayout()
           </a>
           <p>A touchscreen controller for Sonos, on the ESP32-P4. Free and open source.</p>
         </div>
-        <KofiButton />
+        <KofiButton v-if="!isHome" />
       </div>
       <nav class="site-ft-links" aria-label="Footer">
         <div>

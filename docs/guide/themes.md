@@ -98,11 +98,7 @@ in reach. Tap outside one, or its **×**, to close it.
   cancel. It uses the speaker's own sleep timer, so a timer set from the Sonos
   app or by voice shows up here too.
 
-![The Rooms drawer: the room this panel controls with its volume, and Find my other speakers](/aura/rooms.webp)
-
-![The Queue drawer: the tracks with their lengths, the current one highlighted, and Shuffle and Clear at the bottom](/aura/queue.webp)
-
-![The Sleep timer drawer with presets from 15 to 90 minutes](/aura/sleep-timer.webp)
+<DrawerShots />
 
 ![Settings, Speakers: the same rooms list as the Rooms drawer, with Find my other speakers](/aura/settings-speakers.webp)
 

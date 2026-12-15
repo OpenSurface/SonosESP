@@ -7,19 +7,19 @@ description: "The SonosESP documentation: features, install, first-time setup, h
 
 ## Getting started
 
-- [Features](/guide/features)
-- [Install](/guide/install)
-- [First-time setup](/guide/setup)
-- [Hardware](/guide/hardware)
+- [Features](/guide/features): what the panel shows and controls.
+- [Install](/guide/install): flash the firmware from a browser over USB.
+- [First-time setup](/guide/setup): join Wi-Fi and pick a speaker.
+- [Hardware](/guide/hardware): the two supported panels.
 
 ## Using it
 
-- [Music sources](/guide/sources)
-- [Themes](/guide/themes)
-- [Updating](/guide/updates)
+- [Music sources](/guide/sources): what the Library can browse and play.
+- [Themes](/guide/themes): the three themes, the drawers and the clock faces.
+- [Updating](/guide/updates): updates over Wi-Fi, Stable and Nightly.
 
 ## Help
 
-- [FAQ](/guide/faq)
-- [Troubleshooting](/TROUBLESHOOTING)
-- [7-inch screens](/MULTI_SCREEN_SUPPORT)
+- [FAQ](/guide/faq): short answers to common questions.
+- [Troubleshooting](/TROUBLESHOOTING): fixes for install, Wi-Fi, speaker and display problems.
+- [7-inch screens](/MULTI_SCREEN_SUPPORT): the 7-inch board versions and their builds.
