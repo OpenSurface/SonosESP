@@ -30,15 +30,14 @@ const PAL = {
   sand:   { acc: '#DEC993', tone: '#5B63B0', tone2: '#4F7F63' },
   mono:   { acc: '#EEE6DE', tone: '#8C8780', tone2: '#55524D' },
   gold:   { acc: '#E7B252', tone: '#B87A20', tone2: '#7A4A12' },
-  ok:     { acc: '#7FD6A0', tone: '#2F8F64', tone2: '#1F6B5A' },   // AURA_HEX_OK
 } satisfies Record<string, Pal>
 
 /* ── Hero: the slab cycles through three captures ────────────────────────── */
 const heroShots = [
-  { src: '/aura/player.webp', pal: PAL.navy, name: 'Player',
-    alt: 'The SonosESP player: the album cover on the left, and on the right the room, the track, a progress bar, transport buttons and volume' },
   { src: '/aura/clock-duo-photo.webp', pal: PAL.sand, name: 'Clock, Duo face',
     alt: 'The Duo clock face over a photo of a lake at dusk: the album cover beside the time, the forecast and transport buttons' },
+  { src: '/aura/player.webp', pal: PAL.navy, name: 'Player',
+    alt: 'The SonosESP player: the album cover on the left, and on the right the room, the track, a progress bar, transport buttons and volume' },
   { src: '/aura/clock-amber.webp', pal: PAL.gold, name: 'Clock, Amber face',
     alt: 'The Amber clock face: stacked hour and minutes in white and gold, weather details and a mini player' },
 ]
@@ -123,7 +122,7 @@ const sectionPal: Record<string, () => Pal> = {
   settings: () => pages[pageIdx.value].pal,
   updates:  () => PAL.orange,
   install:  () => PAL.gold,
-  stats:    () => PAL.ok,
+  stats:    () => PAL.orange,
   support:  () => PAL.orange,
 }
 const active = ref('hero')
@@ -140,11 +139,9 @@ const secVars = (key: string) => {
   return { '--sa': p.acc, '--st': p.tone, '--s2': p.tone2 }
 }
 /* The hairline under the site bar takes the same accent (nav.css reads
-   --nv-acc from <html>). Removed again when the visitor leaves the page.
-   The stats section's green stays on its bars: the site bar keeps the orange. */
+   --nv-acc from <html>). Removed again when the visitor leaves the page. */
 function paintBar() {
-  const p = active.value === 'stats' ? PAL.orange : sectionPal[active.value]()
-  document.documentElement.style.setProperty('--nv-acc', p.acc)
+  document.documentElement.style.setProperty('--nv-acc', sectionPal[active.value]().acc)
 }
 const live = ref(false)
 let ioReady = false
@@ -367,7 +364,7 @@ const one = (src: string, alt: string) => [{ src, alt }]
               <figcaption><b>Queue</b><span>Upcoming tracks. Tap one to play it. Shuffle or clear.</span></figcaption>
             </figure>
             <figure data-rv style="--i: 2">
-              <AuraFrame crop="drawer" :spill="false"
+              <AuraFrame crop="drawer-short" :spill="false"
                          :shots="one('/aura/sleep-timer.webp', 'The Sleep timer drawer: buttons for 15, 30, 45, 60 and 90 minutes')" />
               <figcaption><b>Sleep timer</b><span>15, 30, 45, 60 or 90 minutes.</span></figcaption>
             </figure>
@@ -423,7 +420,7 @@ const one = (src: string, alt: string) => [{ src, alt }]
         <div class="wrap split wide-right">
           <div class="txt" data-rv>
             <h2>Settings</h2>
-            <p class="lede">Six sections: the five below, and Network for Wi-Fi.</p>
+            <p class="lede">Six sections: Appearance, Screen, Clock, Speakers, Network and System.</p>
             <ol class="pages">
               <li v-for="(p, i) in pages" :key="p.name">
                 <button type="button" class="page" :aria-pressed="i === pageIdx" @click="pageIdx = i">
@@ -499,21 +496,23 @@ const one = (src: string, alt: string) => [{ src, alt }]
             </div>
           </div>
 
+          <!-- Not lazy-loaded: four small photos, fetched at low priority, so the
+               row is never a line of empty cards. -->
           <div class="homes" data-rv>
             <figure>
-              <img :src="withBase('/community/kitchen-7in.jpg')" width="1100" height="825" loading="lazy"
+              <img :src="withBase('/community/kitchen-7in.jpg')" width="1100" height="825" decoding="async" fetchpriority="low"
                    alt="A 7-inch panel running SonosESP beside a Sonos speaker on a kitchen table" />
             </figure>
             <figure>
-              <img :src="withBase('/community/bedside.jpg')" width="800" height="1173" loading="lazy"
+              <img :src="withBase('/community/bedside.jpg')" width="800" height="1173" decoding="async" fetchpriority="low"
                    alt="A 4-inch panel showing the clock on a bedside table, next to a lamp speaker" />
             </figure>
             <figure>
-              <img :src="withBase('/community/brennan-b3.jpg')" width="1100" height="566" loading="lazy"
+              <img :src="withBase('/community/brennan-b3.jpg')" width="1100" height="566" decoding="async" fetchpriority="low"
                    alt="A 4-inch panel on a stand on top of a hi-fi unit, showing a track playing" />
             </figure>
             <figure>
-              <img :src="withBase('/community/brennan-b2.jpg')" width="1100" height="442" loading="lazy"
+              <img :src="withBase('/community/brennan-b2.jpg')" width="1100" height="442" decoding="async" fetchpriority="low"
                    alt="A 4-inch panel beside a hi-fi unit, showing a track playing" />
             </figure>
           </div>
@@ -748,10 +747,10 @@ h1 { font-size: clamp(3.4rem, 6.6vw, 5.5rem); line-height: .95; letter-spacing: 
 }
 
 /* ── reveals ──
-   Everything is visible by default. Where the browser has scroll-driven
-   animations, a block rises into place as it enters the viewport: the
-   animation is tied to the block's own position, not to a script or a timer,
-   so anything inside the viewport is always fully shown. */
+   Where the browser has scroll-driven animations, a block rises into place as
+   it enters the viewport. Like the hero's entrance, it moves and never hides:
+   opacity is not animated, so a block that has not been scrolled to (a
+   full-page capture, a print) is still fully shown. */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .hp [data-rv] {
@@ -760,11 +759,12 @@ h1 { font-size: clamp(3.4rem, 6.6vw, 5.5rem); line-height: .95; letter-spacing: 
     .hp [data-rv='frame'] { animation-name: rv-frame; animation-range: entry 0% entry 60%; transform-origin: 50% 100%; }
   }
 }
-@keyframes rv-in { from { opacity: 0; transform: translate3d(0, 30px, 0); } to { opacity: 1; transform: none; } }
+@keyframes rv-in { from { transform: translate3d(0, 30px, 0); } to { transform: none; } }
 @keyframes rv-frame {
-  from { opacity: 0; transform: perspective(1400px) translate3d(0, 46px, 0) rotateX(9deg) scale(.95); }
-  to { opacity: 1; transform: perspective(1400px) translate3d(0, 0, 0) rotateX(0deg) scale(1); }
+  from { transform: perspective(1400px) translate3d(0, 46px, 0) rotateX(9deg) scale(.95); }
+  to { transform: perspective(1400px) translate3d(0, 0, 0) rotateX(0deg) scale(1); }
 }
+@media print { .hp [data-rv] { animation: none !important; } }
 
 /* ── splits ── */
 .split { display: grid; gap: clamp(36px, 6vw, 88px); align-items: center; }
@@ -811,7 +811,7 @@ h1 { font-size: clamp(3.4rem, 6.6vw, 5.5rem); line-height: .95; letter-spacing: 
 
 /* ── drawers ── */
 /* Three frames on one line, wide enough that the drawers' own text reads. */
-.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 2.6vw, 36px); }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 2.6vw, 36px); align-items: start; }
 .trio figure { margin: 0; }
 .trio figcaption { display: flex; flex-direction: column; gap: 5px; padding: 20px 6px 0; }
 .trio figcaption b { font-size: 17px; font-weight: 600; }
@@ -879,7 +879,8 @@ button.page:hover { background: rgba(246, 243, 238, .04); }
   .stage :deep(.af) { margin: 0; }
   .dots { margin-left: 0; }
   .split.wide-left, .split.wide-right { grid-template-columns: 1fr; }
-  .split.wide-right > .txt { order: 2; }
+  /* Heading and text first, then the capture, in every split. */
+  .split.wide-left > .txt { order: -1; }
   .need { grid-template-columns: 1fr; }
   .b1 { width: 110vw; right: -30%; top: 20%; }
   .b2 { width: 90vw; left: -20%; top: 44%; }

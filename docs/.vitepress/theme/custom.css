@@ -188,6 +188,8 @@ html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 }
 .VPDoc, .VPPage { position: relative; z-index: 1; }
 @media (min-width: 960px) { .VPDoc { padding-top: 44px !important; } }
+/* Phones: the page stands on the same 20 px gutter as the bar. */
+@media (max-width: 767px) { .VPDoc { padding-inline: 20px !important; } }
 
 /* ── sidebar ── */
 .VPSidebar { border-inline-end: 1px solid var(--au-line); }
@@ -539,21 +541,15 @@ html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .nf-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 30px; }
 
 /* ══ Site footer (SiteFooter.vue) ═════════════════════════════════════════ */
+/* Full width on every page. On guide pages it comes after the fixed sidebar
+   in the document and at the same level, so it passes over the sidebar's
+   lower end as the page reaches its foot. */
 .site-ft {
   position: relative; z-index: 1; border-top: 1px solid var(--au-line);
   background: var(--au-ground2); color: var(--au-ink2); font-family: var(--au-sans);
 }
 .site-ft a { text-decoration: none; }
 .site-ft-in { max-width: 1360px; margin: 0 auto; padding: 56px 32px 36px; }
-@media (min-width: 960px) {
-  .site-ft.has-sidebar { padding-inline-start: var(--vp-sidebar-width); }
-  .site-ft.has-sidebar .site-ft-in { max-width: 1096px; margin: 0; padding-inline: 64px 32px; }
-}
-@media (min-width: 1440px) {
-  .site-ft.has-sidebar {
-    padding-inline-start: calc((100vw - (var(--vp-layout-max-width) - 64px)) / 2 + var(--vp-sidebar-width) - 32px);
-  }
-}
 .site-ft-top { display: flex; align-items: center; justify-content: space-between; gap: 32px 48px; flex-wrap: wrap; }
 .site-ft-brand { max-width: 380px; }
 .site-ft-logo { display: inline-flex; align-items: center; gap: 11px; font-size: 19px; font-weight: 700; letter-spacing: -.01em; color: var(--au-ink); }

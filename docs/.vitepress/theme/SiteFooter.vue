@@ -1,15 +1,14 @@
 <script setup lang="ts">
 import { withBase } from 'vitepress'
-import { useLayout } from 'vitepress/theme'
 import KofiButton from './KofiButton.vue'
 
-/* On guide pages the sidebar is fixed down the left edge, so the footer
-   starts where the content does. */
-const { hasSidebar } = useLayout()
+/* The same full-width footer on every page. `kofi` is off on the home page,
+   whose Support section, right above the footer, already has the button. */
+withDefaults(defineProps<{ kofi?: boolean }>(), { kofi: true })
 </script>
 
 <template>
-  <footer class="site-ft" :class="{ 'has-sidebar': hasSidebar }">
+  <footer class="site-ft">
     <div class="site-ft-in">
       <div class="site-ft-top">
         <div class="site-ft-brand">
@@ -22,7 +21,7 @@ const { hasSidebar } = useLayout()
           </a>
           <p>A touchscreen controller for Sonos, on the ESP32-P4. Free and open source.</p>
         </div>
-        <KofiButton />
+        <KofiButton v-if="kofi" />
       </div>
       <nav class="site-ft-links" aria-label="Footer">
         <div>

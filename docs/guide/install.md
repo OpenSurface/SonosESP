@@ -138,10 +138,10 @@ are the same four parts the browser installer writes:
 
 | Board | Bootloader `0x2000` | Partitions `0x8000` | boot_app0 `0xe000` | Firmware `0x10000` |
 |---|---|---|---|---|
-| 4-inch, Revision v1.x or older | `bootloader.bin` | `partitions.bin` | `boot_app0.bin` | `firmware-4inch.bin` |
-| 4-inch, Revision v3.x | `bootloader-r3.bin` | `partitions.bin` | `boot_app0.bin` | `firmware-4inch-r3.bin` |
-| 7-inch, Board V1 or V2 | `bootloader.bin` | `partitions.bin` | `boot_app0.bin` | `firmware-7inch.bin` |
-| 7-inch, Board V3 (P4V3X) | `bootloader-r3.bin` | `partitions.bin` | `boot_app0.bin` | `firmware-7inch-r3.bin` |
+| 4-inch, v1.x or older | `bootloader.bin` | `partitions.bin` | `boot_app0.bin` | `firmware-4inch.bin` |
+| 4-inch, v3.x | `bootloader-r3.bin` | `partitions.bin` | `boot_app0.bin` | `firmware-4inch-r3.bin` |
+| 7-inch, V1 or V2 | `bootloader.bin` | `partitions.bin` | `boot_app0.bin` | `firmware-7inch.bin` |
+| 7-inch, V3 (P4V3X) | `bootloader-r3.bin` | `partitions.bin` | `boot_app0.bin` | `firmware-7inch-r3.bin` |
 
 Each release also has a zip per board, for example
 `sonos-controller-firmware-7inch-r3-v2.4.1.zip`, holding the four parts. Inside

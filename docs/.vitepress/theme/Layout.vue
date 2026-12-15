@@ -12,7 +12,8 @@ import KofiButton from './KofiButton.vue'
    - the site footer. VitePress's own footer is not used: it is hidden on
      pages with a sidebar, which is every guide page. */
 const { Layout } = DefaultTheme
-const { page } = useData()
+const { page, frontmatter } = useData()
+const onHome = computed(() => frontmatter.value.pageClass === 'home-page')
 /* On the install page the Install button is the current page, not a call. */
 const onInstall = computed(() => page.value.relativePath === 'guide/install.md')
 </script>
@@ -47,7 +48,7 @@ const onInstall = computed(() => page.value.relativePath === 'guide/install.md')
       </div>
     </template>
     <template #layout-bottom>
-      <SiteFooter />
+      <SiteFooter :kofi="!onHome" />
     </template>
   </Layout>
 </template>

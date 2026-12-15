@@ -20,9 +20,9 @@ const props = withDefaults(defineProps<{
   index?: number
   slab?: boolean
   /* 'drawer' shows only the drawer: the right-hand 348 of the capture's 800
-     px, and the top 372 of its 480, which is where the three drawers hold
-     their content. */
-  crop?: 'full' | 'drawer'
+     px, and the top 372 of its 480, which is where the drawers hold their
+     content. 'drawer-short' stops at 286: the Sleep timer ends there. */
+  crop?: 'full' | 'drawer' | 'drawer-short'
   eager?: boolean
   spill?: boolean
   /* The hero's extras: a slow zoom on the screen in view and a reflection
@@ -42,7 +42,7 @@ watch(() => props.index, (_now, before) => { was.value = before; swapped.value =
 </script>
 
 <template>
-  <div class="af" :class="{ slab, motion, swapped, drawer: crop === 'drawer' }">
+  <div class="af" :class="{ slab, motion, swapped, drawer: crop !== 'full', short: crop === 'drawer-short' }">
     <div v-if="spill" class="af-spill" aria-hidden="true">
       <img v-for="(s, i) in shots" :key="s.src" :class="{ on: i === index }"
            :src="withBase(s.src)" alt="" width="800" height="480"
@@ -138,6 +138,7 @@ watch(() => props.index, (_now, before) => { was.value = before; swapped.value =
 
 /* ── drawer crop ── */
 .af.drawer .af-screen { aspect-ratio: 348 / 372; }
+.af.drawer.short .af-screen { aspect-ratio: 348 / 286; }
 .af.drawer .af-screen img { inset: 0 0 auto auto; width: calc(100% * 800 / 348); max-width: none; height: auto; }
 .af.drawer .af-body { padding: 8px; border-radius: 24px; }
 .af.drawer .af-screen { border-radius: 16px; }

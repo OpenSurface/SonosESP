@@ -109,8 +109,7 @@ switch speakers in **Settings → Speakers** there.
 ## The clock screensaver
 
 When the panel is resting it can show a large clock, with the weather and
-an optional photo behind it, instead of the player. Think of it as a bedside or
-kitchen clock that knows what's playing.
+an optional photo behind it, instead of the player.
 
 ::: warning The clock is off until you turn it on
 Out of the box the panel stays on the player. To use the clock, set

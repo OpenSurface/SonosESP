@@ -9,7 +9,8 @@
 
    White on Ko-fi's blue is 2.6:1, under the 4.5:1 that text normally needs.
    That is Ko-fi's own button and it is kept as it is on purpose; the label is
-   bold, and the cup carries the meaning without it. */
+   bold with a faint shadow under it, and the cup carries the meaning without
+   it. */
 withDefaults(defineProps<{
   label?: string
   /* sm: the site bar (36 px). md: footer. lg: home page and the phone menu. */
@@ -35,11 +36,11 @@ withDefaults(defineProps<{
   height: 44px; padding: 0 20px 0 16px; border-radius: 999px;
   background: var(--kofi); color: #fff !important;
   font-family: var(--au-sans); font-size: 15px; font-weight: 700; line-height: 1; letter-spacing: 0;
-  white-space: nowrap; text-decoration: none !important;
-  transition: background-color .16s ease, transform .12s ease;
+  white-space: nowrap; text-decoration: none !important; text-shadow: 0 1px 1px rgba(0, 40, 60, .28);
+  transition: background-color .16s ease, box-shadow .16s ease, transform .16s ease;
 }
-.kofi:hover { --kofi: #1f9bcf; }
-.kofi:active { transform: scale(.98); }
+.kofi:hover { --kofi: #1f9bcf; transform: translateY(-1px); box-shadow: 0 6px 18px -6px rgba(41, 171, 224, .7); }
+.kofi:active { transform: scale(.98); box-shadow: none; }
 .kofi:focus-visible { outline: 2px solid #29abe0; outline-offset: 3px; border-radius: 999px; }
 .kofi-cup { flex: none; width: 24px; height: 24px; }
 .kofi-hole { fill: var(--kofi); transition: fill .16s ease; }
@@ -56,6 +57,6 @@ withDefaults(defineProps<{
 }
 @media (prefers-reduced-motion: reduce) {
   .kofi, .kofi-hole { transition: none; }
-  .kofi:active { transform: none; }
+  .kofi:hover, .kofi:active { transform: none; }
 }
 </style>

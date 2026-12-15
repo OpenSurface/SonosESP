@@ -6,7 +6,8 @@
    logo and wordmark | links, starting on the page's text column | light/dark |
    search | GitHub | Ko-fi (their own button) | Install. Ko-fi's blue is the
    only colour in the bar: Install is the ink colour, the same on every page.
-   Under 1100 px: logo | search | Ko-fi | Install | menu.
+   From 960 to 1099 px: logo | the first four links | search | Ko-fi | Install |
+   menu. Under 960 px: logo | search | Ko-fi | Install | menu.
 
    How it sits on VitePress:
    - The glass is painted on .VPNavBar::before, VitePress's own surface, never
@@ -15,7 +16,8 @@
    - VitePress starts that surface after the sidebar column
      (--vp-nav-col-offset). It is set to 0 here so the band spans the window.
    - There is no "more" menu. From 1100 px up everything is in the bar; under
-     1100 px the links, GitHub and light/dark are in the menu. VitePress
+     1100 px GitHub, light/dark and the links that do not fit are in the menu
+     (all of the links under 960 px). VitePress
      would fold parts into a flyout between 768 and 1280 px; that flyout is
      switched off here and the bar is sized to fit without it.
    ═════════════════════════════════════════════════════════════════════════ */
@@ -26,8 +28,8 @@
    no button takes it. It is a registered colour, so the change eases. */
 @property --nv-acc { syntax: '<color>'; inherits: true; initial-value: #ffae73; }
 html { --nv-acc: #ffae73; transition: --nv-acc 1.1s cubic-bezier(.4, 0, .2, 1); }
-/* The home page opens on the player, whose accent is warm white. */
-html:has(.home-page) { --nv-acc: #eee6de; }
+/* The home page opens on the Duo clock, whose accent is sand. */
+html:has(.home-page) { --nv-acc: #dec993; }
 @media (prefers-reduced-motion: reduce) { html { transition: none; } }
 
 :root, .dark, .home-page {
@@ -194,20 +196,32 @@ html:not(.dark) .home-page .VPNav .VPNavBarTitle .logo.dark { display: inline; }
    sized to fit from 960 px up, so the flyout is off, and anything VitePress
    marked as folded is put back in the bar. */
 .VPNav .VPNavBarExtra { display: none !important; }
-@media (min-width: 1100px) {
+@media (min-width: 960px) {
+  .VPNav .VPNavBar .content-body > .menu.collapsed,
   .VPNav .VPNavBarMenu .list > li.collapsed,
   .VPNav .VPNavBarAppearance.collapsed,
   .VPNav .VPNavBarSocialLinks.collapsed {
     position: static; visibility: visible; max-width: none; overflow: visible;
   }
 }
-/* Under 1100 px the links, GitHub and light/dark live in the menu. */
+/* Under 1100 px GitHub and light/dark live in the menu. */
 @media (max-width: 1099px) {
-  .VPNav .VPNavBar .content-body > .menu,
   .VPNav .VPNavBar .content-body > .social-links,
   .VPNav .VPNavBar .content-body > .appearance { display: none; }
   .VPNav .VPNavBarHamburger { display: flex; }
   .VPNav .VPNavScreen { display: block; }
+}
+/* From 960 to 1099 px the bar keeps the first four links; Troubleshooting and
+   Releases are in the menu. */
+@media (min-width: 960px) and (max-width: 1099px) {
+  .VPNav .VPNavBarMenu .list > li:nth-child(n + 5) { display: none; }
+  .VPNav .VPNavBar .content-body > .menu { margin-inline-end: auto; }
+  .VPNav .VPNavBarMenuLink.VPNavMenuLink { padding: 0 11px; }
+  .VPNav .VPNavBarMenuLink.VPNavMenuLink::before { inset-inline: 11px; }
+}
+/* Under 960 px all of the links are in the menu. */
+@media (max-width: 959px) {
+  .VPNav .VPNavBar .content-body > .menu { display: none; }
 }
 /* The home page is dark in either palette, so it has no light/dark switch.
    The switch is the first part of the right-hand group, so nothing else in
@@ -264,15 +278,21 @@ html:not(.dark) .home-page .VPNav .VPNavBarTitle .logo.dark { display: inline; }
   height: 36px; padding: 0 18px; border-radius: 999px; line-height: 1; white-space: nowrap; text-decoration: none;
   background: var(--nv-ink); color: var(--nv-ground);
   font-size: 14px; font-weight: 600; letter-spacing: -.005em;
-  transition: background-color .16s ease, transform .16s ease;
+  transition: box-shadow .16s ease, transform .16s ease;
 }
-.nav-cta:hover { background: color-mix(in srgb, var(--nv-ink) 86%, var(--nv-ground)); transform: translateY(-1px); }
-.nav-cta:active { transform: scale(.98); background: color-mix(in srgb, var(--nv-ink) 76%, var(--nv-ground)); }
+/* Pointed at, it stays at full ink, lifts a pixel and gains a soft ring. */
+.nav-cta:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--nv-ink) 16%, transparent), 0 8px 20px -8px color-mix(in srgb, var(--nv-ink) 55%, transparent);
+}
+.nav-cta:active { transform: scale(.98); box-shadow: none; }
 /* On the install page the button leads nowhere new: it is an outline there. */
 .nav-cta[aria-current='page'] {
   background: transparent; color: var(--nv-ink); box-shadow: inset 0 0 0 1px var(--nv-line2) !important;
 }
 .nav-cta[aria-current='page']:hover { background: var(--nv-fill2); transform: none; }
+/* In the phone menu the Install page is already the highlighted link above. */
+.screen-cta .nav-cta[aria-current='page'] { display: none; }
 .nav-cta:focus-visible { outline: 2px solid var(--nv-mark); outline-offset: 3px; border-radius: 999px; }
 
 /* ══ round icon buttons: search, GitHub, light/dark ═══════════════════════ */
@@ -447,24 +467,40 @@ html:not(.dark) .home-page .VPNav .VPNavBarTitle .logo.dark { display: inline; }
 /* ══ the row under the bar on narrow guide pages (Menu / On this page) ════ */
 
 .VPLocalNav { border-bottom: 1px solid var(--nv-line); }
-/* Beside the sidebar the row holds only "On this page": no second hairline
-   under the bar's own. */
-@media (min-width: 960px) { .VPLocalNav { --vp-local-nav-divider-color: transparent; --nv-line: transparent; } }
-.VPLocalNav .menu, .VPLocalNav .VPLocalNavOutlineDropdown > button {
+.VPLocalNav .menu {
   height: 44px; padding-block: 0; font-size: 13px; font-weight: 500; line-height: 1; color: var(--nv-ink2);
 }
+/* "On this page" is a small capsule, like the buttons in the bar. */
+.VPLocalNav .VPLocalNavOutlineDropdown { position: relative; }
+.VPLocalNav .VPLocalNavOutlineDropdown > button {
+  display: inline-flex; align-items: center; gap: 3px; height: 30px; margin: 7px 32px 7px 0; padding: 0 8px 0 13px;
+  border-radius: 999px; background: var(--nv-fill2); box-shadow: inset 0 0 0 1px var(--nv-line);
+  font-size: 13px; font-weight: 500; line-height: 1; color: var(--nv-ink2);
+  transition: background-color .18s ease, color .18s ease;
+}
+.VPLocalNav .VPLocalNavOutlineDropdown > button .icon { margin: 0; font-size: 14px; }
+.VPLocalNav .VPLocalNavOutlineDropdown > button:hover,
+.VPLocalNav .VPLocalNavOutlineDropdown > button.open { background: var(--nv-fill3); }
 .VPLocalNav .menu:hover, .VPLocalNav .VPLocalNavOutlineDropdown > button:hover,
 .VPLocalNav .VPLocalNavOutlineDropdown > button.open { color: var(--nv-ink); }
-.VPLocalNav .menu:focus-visible, .VPLocalNav .VPLocalNavOutlineDropdown > button:focus-visible {
-  outline: 2px solid var(--nv-mark); outline-offset: -6px; border-radius: 12px;
-}
+.VPLocalNav .menu:focus-visible { outline: 2px solid var(--nv-mark); outline-offset: -6px; border-radius: 12px; }
+.VPLocalNav .VPLocalNavOutlineDropdown > button:focus-visible { outline: 2px solid var(--nv-mark); outline-offset: 2px; }
+/* Phones: the row stands on the same 20 px gutter as the bar and the page. */
 @media (max-width: 767px) {
-  .VPLocalNav .menu, .VPLocalNav .VPLocalNavOutlineDropdown > button { padding-inline: 16px; }
+  .VPLocalNav .menu { padding-inline: 20px; }
+  .VPLocalNav .VPLocalNavOutlineDropdown > button { margin-inline-end: 20px; }
 }
 .VPLocalNavOutlineDropdown .items {
-  top: 48px !important;
+  top: 44px !important; inset-inline: auto 20px !important; width: min(320px, calc(100vw - 40px));
   border-radius: 16px !important; border: 1px solid var(--au-line2) !important;
   background: var(--au-raised) !important;
+}
+/* Beside the sidebar the row holds only the capsule, on the left edge of the
+   text column, and there is no second hairline under the bar's own. */
+@media (min-width: 960px) {
+  .VPLocalNav { border-bottom-color: transparent; --vp-local-nav-divider-color: transparent; }
+  .VPLocalNav.has-sidebar .container { justify-content: flex-start; padding-inline-start: max(64px, calc((100% - 688px) / 2)); }
+  .VPLocalNavOutlineDropdown .items { inset-inline: 0 auto !important; }
 }
 
 /* ══ reduced motion: states still change, nothing moves ═══════════════════ */

@@ -76,7 +76,7 @@ function readPage(srcDir: string, rel: string): PageInfo {
     const m = fm?.[1].match(new RegExp(`^${key}:\\s*(.+)$`, 'm'))
     return m ? m[1].trim().replace(/^(['"])(.*)\1$/, '$2') : ''
   }
-  // Site-relative links ("/guide/install", "/panel.png") are relative to the
+  // Site-relative links ("/guide/install", "/panel.webp") are relative to the
   // /SonosESP/ base, which a reader of the bare Markdown does not know.
   const body = (fm ? raw.slice(fm[0].length) : raw).replace(/\]\(\/(?!\/)/g, `](${SITE_URL}`)
   const h1 = body.match(/^#\s+(.+)$/m)?.[1] ?? rel
@@ -151,6 +151,9 @@ export default defineConfig({
   srcDir: '.',
   cleanUrls: true,
   lastUpdated: true,
+  // docs/public holds files that are served as they are. A README.md in there
+  // is a note for whoever edits the folder, not a page.
+  srcExclude: ['public/**'],
 
   // Written to dist/sitemap.xml. Submit it in Search Console and Bing Webmaster
   // Tools: crawlers only read robots.txt from the host root, so one under

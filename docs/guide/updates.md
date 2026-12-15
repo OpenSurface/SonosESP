@@ -11,8 +11,7 @@ computer again. This is often called an OTA (over-the-air) update.
 ## Check for an update
 
 1. Tap the **gear** on the player, then choose **System**, the last item in
-   the left-hand list. The top card shows the version you have, for example
-   **SonosESP 2.5.0**.
+   the left-hand list. The top card shows the version you have.
 2. Tap **Check now**. The button fills up while it checks. If you're up to
    date, the card says so, for example **Up to date · checked today at 18:02**.
 3. If there's something newer, the card says **Version X is available**, with

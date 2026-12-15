@@ -1,6 +1,8 @@
 ---
 title: "Screenshots over serial"
 description: "Capture real screenshots of the SonosESP panel over USB serial with tools/screenshot.py, and how the frame grab works if you want to change it."
+prev: false
+next: false
 ---
 
 # Screenshots over serial

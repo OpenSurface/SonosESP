@@ -132,7 +132,7 @@ Here is everything you need:
 
 Both boards run SonosESP from the same code, with the same features; each gets its own build. The 4-inch is the compact one; the 7-inch gives you a bigger screen. Other ESP32 boards are not supported.
 
-![GUITION JC4880P443C, the 4-inch ESP32-P4 touchscreen board SonosESP runs on](docs/public/panel.png)
+![GUITION JC4880P443C, the 4-inch ESP32-P4 touchscreen board SonosESP runs on](docs/public/panel.webp)
 
 <details>
 <summary><b>Full specs</b></summary>

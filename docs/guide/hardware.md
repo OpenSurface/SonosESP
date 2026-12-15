@@ -26,7 +26,7 @@ because product titles vary between sellers.
 | **Power and USB** | USB-C | USB-C |
 | **Where to look** | [Search AliExpress](https://www.aliexpress.com/w/wholesale-JC4880P443C.html) | [Search AliExpress](https://www.aliexpress.com/w/wholesale-JC1060P470C.html) |
 
-![The GUITION JC4880P443C, the 4-inch ESP32-P4 touchscreen that SonosESP runs on](/panel.png)
+![The GUITION JC4880P443C, the 4-inch ESP32-P4 touchscreen that SonosESP runs on](/panel.webp)
 
 A few naming notes:
 

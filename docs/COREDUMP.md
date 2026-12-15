@@ -1,6 +1,8 @@
 ---
 title: "Reading a crash off the device"
 description: "How to read a SonosESP crash off the panel: the [COREDUMP] lines to paste into an issue, and how developers decode the full backtrace with esp-coredump."
+prev: false
+next: false
 ---
 
 # Reading a crash off the device
