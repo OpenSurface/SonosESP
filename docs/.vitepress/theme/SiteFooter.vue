@@ -19,7 +19,10 @@ const isHome = computed(() => page.value.relativePath === 'index.md')
       <div class="site-ft-top">
         <div class="site-ft-brand">
           <a class="site-ft-logo" :href="withBase('/')">
-            <img :src="withBase('/logo.svg')" alt="" width="32" height="32" />
+            <svg viewBox="9 9 46 46" width="30" height="30" aria-hidden="true">
+              <path fill="currentColor" d="M21 9H43A12 12 0 0 1 55 21V26.72A20 20 0 0 0 26.72 55H21A12 12 0 0 1 9 43V21A12 12 0 0 1 21 9Z"/>
+              <circle cx="41" cy="41" r="14" fill="#FFAE73"/>
+            </svg>
             <span>Sonos<span class="site-esp">ESP</span></span>
           </a>
           <p>A touchscreen controller for Sonos, on the ESP32-P4. Free and open source.</p>

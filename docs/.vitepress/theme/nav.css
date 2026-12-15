@@ -134,9 +134,12 @@ html:has(.home-page) { --nv-acc: #eee6de; }
   font-size: 17px; font-weight: 700; letter-spacing: -.015em; color: var(--nv-ink);
 }
 .VPNav .VPNavBarTitle .title .logo {
-  width: 30px; height: 30px; margin-inline-end: 11px; border-radius: 7px;
-  box-shadow: 0 4px 16px -4px color-mix(in srgb, var(--nv-acc) 60%, transparent);
+  width: 30px; height: 30px; margin-inline-end: 11px;
 }
+/* The home page is dark in either appearance, so its bar always takes the
+   mark drawn for a dark ground. */
+html:not(.dark) .home-page .VPNav .VPNavBarTitle .logo.light { display: none; }
+html:not(.dark) .home-page .VPNav .VPNavBarTitle .logo.dark { display: inline; }
 /* "ESP" is a step quieter than "Sonos". It is never the accent: Install is
    the only filled colour in the bar. */
 .VPNav .VPNavBarTitle .site-esp { color: var(--nv-ink3); font-weight: 600; }

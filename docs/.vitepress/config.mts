@@ -257,7 +257,14 @@ export default defineConfig({
     // rather than through a component in the nav-bar-title-before slot: that
     // slot sits INSIDE the title's own <a>, so the two could both render and did.
     siteTitle: 'Sonos<span class="site-esp">ESP</span>',
-    logo: { src: '/logo.svg', alt: '', width: 30, height: 30 },
+    // The mark without its tile, so it fills its 30 px box: a warm-white cover on
+    // the dark bar, a near-black one on the light bar. logo.svg (with the tile)
+    // is the master the favicon and app icons are drawn from.
+    logo: {
+      light: { src: '/logo-light.svg', width: 30, height: 30 },
+      dark: { src: '/logo-dark.svg', width: 30, height: 30 },
+      alt: ''
+    },
 
     // "Install" is not in this list: it is the capsule at the end of the bar
     // and the first button of the phone menu (theme/Layout.vue).

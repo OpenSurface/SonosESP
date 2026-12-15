@@ -545,7 +545,7 @@ html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .site-ft-top { display: flex; align-items: center; justify-content: space-between; gap: 32px 48px; flex-wrap: wrap; }
 .site-ft-brand { max-width: 380px; }
 .site-ft-logo { display: inline-flex; align-items: center; gap: 11px; font-size: 19px; font-weight: 700; letter-spacing: -.01em; color: var(--au-ink); }
-.site-ft-logo img { border-radius: 9px; }
+.site-ft-logo svg { flex: none; }
 .site-ft-logo .site-esp { color: var(--au-ink3); font-weight: 600; }
 .site-ft-brand p { margin: 12px 0 0; font-size: 14px; line-height: 1.6; color: var(--au-ink3); }
 .site-ft-links {
