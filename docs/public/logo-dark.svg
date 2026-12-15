@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="9 9 46 46" role="img" aria-label="SonosESP">
-  <path fill="#F6F3EE" d="M21 9H43A12 12 0 0 1 55 21V26.72A20 20 0 0 0 26.72 55H21A12 12 0 0 1 9 43V21A12 12 0 0 1 21 9Z"/>
-  <circle cx="41" cy="41" r="14" fill="#FFAE73"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 56 56" role="img" aria-label="SonosESP"><rect x="7.5" y="15.5" width="49.0" height="33.0" rx="8" fill="none" stroke="#F6F3EE" stroke-width="5"/><rect x="14" y="22" width="20" height="20" rx="4" fill="#FFAE73"/><rect x="38" y="26" width="13" height="4.5" rx="2.25" fill="#F6F3EE"/><rect x="38" y="33.5" width="8.5" height="4.5" rx="2.25" fill="#F6F3EE" opacity="0.5"/></svg>

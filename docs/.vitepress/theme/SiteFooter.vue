@@ -13,9 +13,11 @@ withDefaults(defineProps<{ kofi?: boolean }>(), { kofi: true })
       <div class="site-ft-top">
         <div class="site-ft-brand">
           <a class="site-ft-logo" :href="withBase('/')">
-            <svg viewBox="9 9 46 46" width="30" height="30" aria-hidden="true">
-              <path fill="currentColor" d="M21 9H43A12 12 0 0 1 55 21V26.72A20 20 0 0 0 26.72 55H21A12 12 0 0 1 9 43V21A12 12 0 0 1 21 9Z"/>
-              <circle cx="41" cy="41" r="14" fill="#FFAE73"/>
+            <svg viewBox="4 4 56 56" width="30" height="30" aria-hidden="true">
+              <rect x="7.5" y="15.5" width="49" height="33" rx="8" fill="none" stroke="currentColor" stroke-width="5"/>
+              <rect x="14" y="22" width="20" height="20" rx="4" fill="#FFAE73"/>
+              <rect x="38" y="26" width="13" height="4.5" rx="2.25" fill="currentColor"/>
+              <rect x="38" y="33.5" width="8.5" height="4.5" rx="2.25" fill="currentColor" opacity=".5"/>
             </svg>
             <span>Sonos<span class="site-esp">ESP</span></span>
           </a>
