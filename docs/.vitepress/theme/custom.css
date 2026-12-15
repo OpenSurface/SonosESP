@@ -259,6 +259,11 @@ html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* The "#" beside a heading: out in the margin, in the accent, on hover. */
 .vp-doc .header-anchor { text-decoration: none; color: var(--au-accent); font-weight: 500; }
 .vp-doc hr { border: 0; border-top: 1px solid var(--au-line); margin: 44px 0; }
+/* A heading draws its own rule. A "---" written just before one would make
+   two, so it is dropped; and a heading straight under the page title needs
+   no rule at all. */
+.vp-doc hr:has(+ h2) { display: none; }
+.vp-doc h1 + h2 { margin-top: 34px; padding-top: 0; border-top: 0; }
 
 /* Lists: accent dots, and numbers in a ring like the install steps. */
 .vp-doc ul { padding-inline-start: 1.15rem; }
@@ -381,6 +386,13 @@ html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
   .vp-doc table:has(td:nth-child(4) code) { display: block; width: auto; max-width: 100%; overflow-x: auto; }
 }
 .vp-doc th code { display: block; width: fit-content; margin-top: 4px; font-weight: 500; }
+/* Phones: a table of up to three columns is set tighter so it fits the
+   screen; wider ones scroll inside their own box. */
+@media (max-width: 520px) {
+  .vp-doc table:not(:has(th:nth-child(4))) { display: table; width: 100%; table-layout: auto; }
+  .vp-doc table:not(:has(th:nth-child(4))) th,
+  .vp-doc table:not(:has(th:nth-child(4))) td { padding: 11px 10px; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
+}
 
 /* ── callouts: a raised card, the kind marked by a coloured dot ── */
 .vp-doc .custom-block {

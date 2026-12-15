@@ -134,7 +134,7 @@ const STRUCTURED_DATA = {
   operatingSystem: 'ESP32-P4 firmware',
   license: 'https://www.gnu.org/licenses/gpl-3.0.html',
   url: SITE_URL,
-  image: `${SITE_URL}og-card.png`,
+  image: `${SITE_URL}og-card.jpg`,
   sameAs: ['https://github.com/OpenSurface/SonosESP'],
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
 }
@@ -156,8 +156,8 @@ export default defineConfig({
   // Tools: crawlers only read robots.txt from the host root, so one under
   // /SonosESP/ would be ignored and nothing else advertises the sitemap.
   // The hostname carries the /SonosESP/ base because page URLs here do not.
-  // srcDir '.' also renders docs/public/demo-art/README.md (the artwork licence
-  // note) as a page; it is not something a search result should lead to.
+  // srcDir '.' also renders any README.md under docs/public/ as a page; those
+  // are not something a search result should lead to.
   sitemap: {
     hostname: SITE_URL,
     transformItems: (items) => items.filter((item) => !item.url.includes('public/')),
@@ -219,7 +219,7 @@ export default defineConfig({
     }],
     // Link preview card. og:image was pointing at the 2.1 MB animated GIF on
     // raw.githubusercontent.com: several scrapers reject GIFs outright, the rest
-    // show a single arbitrary frame, and nothing animates it. og-card.png is a
+    // show a single arbitrary frame, and nothing animates it. og-card.jpg is a
     // static 1200x630 built from the player capture.
     //
     // og:title and og:description were missing entirely, so every share fell
@@ -227,12 +227,12 @@ export default defineConfig({
     // relative ones are not resolved by most crawlers.
     ['meta', { property: 'og:type',        content: 'website' }],
     ['meta', { property: 'og:site_name',   content: 'SonosESP' }],
-    ['meta', { property: 'og:image',       content: 'https://opensurface.github.io/SonosESP/og-card.png' }],
+    ['meta', { property: 'og:image',       content: 'https://opensurface.github.io/SonosESP/og-card.jpg' }],
     ['meta', { property: 'og:image:width',  content: '1200' }],
     ['meta', { property: 'og:image:height', content: '630' }],
     ['meta', { property: 'og:image:alt',   content: 'The SonosESP player on a touchscreen panel: an album cover, the track, a progress bar and playback controls.' }],
     ['meta', { name: 'twitter:card',        content: 'summary_large_image' }],
-    ['meta', { name: 'twitter:image',       content: 'https://opensurface.github.io/SonosESP/og-card.png' }],
+    ['meta', { name: 'twitter:image',       content: 'https://opensurface.github.io/SonosESP/og-card.jpg' }],
     ['script', { type: 'application/ld+json' }, JSON.stringify(STRUCTURED_DATA)],
   ],
 
@@ -269,9 +269,10 @@ export default defineConfig({
     // "Install" is not in this list: it is the capsule at the end of the bar
     // and the first button of the phone menu (theme/Layout.vue).
     // "Docs" is the index, and is the current item on the guide pages that
-    // have no link of their own here.
+    // have no link of their own here. The install page has one: the Install
+    // capsule, which turns into an outline there.
     nav: [
-      { text: 'Docs', link: '/guide/', activeMatch: '^/(guide/(?!features|hardware|faq)|MULTI_SCREEN_SUPPORT)' },
+      { text: 'Docs', link: '/guide/', activeMatch: '^/(guide/(?!features|hardware|faq|install)|MULTI_SCREEN_SUPPORT)' },
       { text: 'Features', link: '/guide/features' },
       { text: 'Hardware', link: '/guide/hardware' },
       { text: 'FAQ', link: '/guide/faq' },
@@ -292,6 +293,9 @@ export default defineConfig({
     },
 
     search: { provider: 'local' },
+
+    // The date alone; the default adds the time to the second.
+    lastUpdated: { formatOptions: { dateStyle: 'medium' } },
 
     // No `footer` here: VitePress hides its own footer on pages with a sidebar,
     // which is every guide page. theme/SiteFooter.vue is the footer everywhere.

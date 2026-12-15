@@ -19,8 +19,9 @@ const props = withDefaults(defineProps<{
   shots: Shot[]
   index?: number
   slab?: boolean
-  /* 'drawer' shows only the right-hand 45% of the screen, where a drawer
-     opens, at 3:4. */
+  /* 'drawer' shows only the drawer: the right-hand 348 of the capture's 800
+     px, and the top 372 of its 480, which is where the three drawers hold
+     their content. */
   crop?: 'full' | 'drawer'
   eager?: boolean
   spill?: boolean
@@ -136,8 +137,8 @@ watch(() => props.index, (_now, before) => { was.value = before; swapped.value =
 @keyframes af-zoom { from { scale: 1.03; } to { scale: 1; } }
 
 /* ── drawer crop ── */
-.af.drawer .af-screen { aspect-ratio: 3 / 4; }
-.af.drawer .af-screen img { object-fit: cover; object-position: 100% 0; }
+.af.drawer .af-screen { aspect-ratio: 348 / 372; }
+.af.drawer .af-screen img { inset: 0 0 auto auto; width: calc(100% * 800 / 348); max-width: none; height: auto; }
 .af.drawer .af-body { padding: 8px; border-radius: 24px; }
 .af.drawer .af-screen { border-radius: 16px; }
 .af.drawer .af-glass { display: none; }

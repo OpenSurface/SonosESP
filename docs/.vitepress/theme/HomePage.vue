@@ -55,16 +55,14 @@ function restartHero() {
 }
 function pickHero(i: number) { heroIdx.value = i; restartHero() }
 
-/* ── Cover colour: four tracks ───────────────────────────────────────────── */
+/* ── Cover colour: three tracks, three accents ───────────────────────────── */
 const records = [
-  { src: '/aura/clock-duo-photo.webp', pal: PAL.sand, title: 'Almohada', artist: 'Cbarrgs',
-    alt: 'The Duo clock face while Almohada by Cbarrgs plays: a sand-coloured colon, play disc and progress bar' },
   { src: '/aura/clock-aura.webp', pal: PAL.orange, title: 'Blind', artist: 'Neurosis',
     alt: 'The Aura clock face while Blind by Neurosis plays: an orange colon, an orange play disc and a warm brown ground' },
+  { src: '/aura/clock-duo-photo.webp', pal: PAL.sand, title: 'Almohada', artist: 'Cbarrgs',
+    alt: 'The Duo clock face while Almohada by Cbarrgs plays: a sand-coloured colon, play disc and progress bar' },
   { src: '/aura/player.webp', pal: PAL.navy, title: 'Le miroir', artist: 'Alcest',
     alt: 'The player while Le miroir by Alcest plays: a warm white play disc and progress bar on a near-black ground' },
-  { src: '/aura/clock-duo.webp', pal: PAL.mono, title: 'There is Nothing New Under the Sun', artist: 'Slomosa',
-    alt: 'The Duo clock face while Slomosa plays: a black and white cover, and every control in warm white' },
 ]
 const recIdx = ref(0)
 
@@ -141,9 +139,13 @@ const secVars = (key: string) => {
   const p = sectionPal[key]()
   return { '--sa': p.acc, '--st': p.tone, '--s2': p.tone2 }
 }
-/* The site bar's Install button takes the same accent (nav.css reads
-   --nv-acc from <html>). Removed again when the visitor leaves the page. */
-function paintBar() { document.documentElement.style.setProperty('--nv-acc', sectionPal[active.value]().acc) }
+/* The hairline under the site bar takes the same accent (nav.css reads
+   --nv-acc from <html>). Removed again when the visitor leaves the page.
+   The stats section's green stays on its bars: the site bar keeps the orange. */
+function paintBar() {
+  const p = active.value === 'stats' ? PAL.orange : sectionPal[active.value]()
+  document.documentElement.style.setProperty('--nv-acc', p.acc)
+}
 const live = ref(false)
 let ioReady = false
 function onResize() { live.value = ioReady && window.innerHeight <= 1500 }
@@ -361,7 +363,7 @@ const one = (src: string, alt: string) => [{ src, alt }]
             </figure>
             <figure data-rv style="--i: 1">
               <AuraFrame crop="drawer" :spill="false"
-                         :shots="one('/aura/queue.webp', 'The Queue drawer: numbered tracks with their lengths, the current one marked, and Shuffle and Clear buttons')" />
+                         :shots="one('/aura/queue.webp', 'The Queue drawer: numbered tracks with their lengths, the current one marked')" />
               <figcaption><b>Queue</b><span>Upcoming tracks. Tap one to play it. Shuffle or clear.</span></figcaption>
             </figure>
             <figure data-rv style="--i: 2">
@@ -503,7 +505,7 @@ const one = (src: string, alt: string) => [{ src, alt }]
                    alt="A 7-inch panel running SonosESP beside a Sonos speaker on a kitchen table" />
             </figure>
             <figure>
-              <img :src="withBase('/community/bedside.jpg')" width="1100" height="1613" loading="lazy"
+              <img :src="withBase('/community/bedside.jpg')" width="800" height="1173" loading="lazy"
                    alt="A 4-inch panel showing the clock on a bedside table, next to a lamp speaker" />
             </figure>
             <figure>
@@ -808,14 +810,12 @@ h1 { font-size: clamp(3.4rem, 6.6vw, 5.5rem); line-height: .95; letter-spacing: 
 .face b::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--sw); }
 
 /* ── drawers ── */
-.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(20px, 3.4vw, 44px); max-width: 1040px; }
+/* Three frames on one line, wide enough that the drawers' own text reads. */
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 2.6vw, 36px); }
 .trio figure { margin: 0; }
-.trio figure:nth-child(2) { margin-top: 40px; }
-.trio figcaption { display: flex; flex-direction: column; gap: 5px; padding: 22px 6px 0; }
+.trio figcaption { display: flex; flex-direction: column; gap: 5px; padding: 20px 6px 0; }
 .trio figcaption b { font-size: 17px; font-weight: 600; }
 .trio figcaption span { font-size: 14.5px; line-height: 1.5; color: var(--ink3); }
-#rooms .wrap { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: clamp(32px, 5vw, 72px); align-items: center; }
-#rooms .sh { margin-bottom: 0; }
 
 /* ── settings ── */
 .pages { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 4px; }
@@ -880,9 +880,7 @@ button.page:hover { background: rgba(246, 243, 238, .04); }
   .dots { margin-left: 0; }
   .split.wide-left, .split.wide-right { grid-template-columns: 1fr; }
   .split.wide-right > .txt { order: 2; }
-  #rooms .wrap { grid-template-columns: 1fr; }
   .need { grid-template-columns: 1fr; }
-  .faces { grid-template-columns: repeat(5, minmax(150px, 1fr)); overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
   .b1 { width: 110vw; right: -30%; top: 20%; }
   .b2 { width: 90vw; left: -20%; top: 44%; }
   .b3 { width: 60vw; top: 60%; }
@@ -900,14 +898,17 @@ button.page:hover { background: rgba(246, 243, 238, .04); }
   .facts dt { letter-spacing: .12em; font-size: 10px; }
   .facts dd { font-size: 13.5px; }
   .dots { margin-top: 28px; }
-  /* The three drawers become one row to swipe. */
-  .trio {
-    display: flex; gap: 16px; max-width: none; margin: 0 -20px; padding: 0 20px 8px;
-    overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
-  }
-  .trio::-webkit-scrollbar { display: none; }
-  .trio figure { flex: 0 0 66%; scroll-snap-align: center; }
-  .trio figure:nth-child(2) { margin-top: 0; }
+  /* The three drawers stack: the frame, and its caption beside it. */
+  .trio { grid-template-columns: 1fr; gap: 18px; }
+  .trio figure { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); gap: 16px; align-items: center; }
+  .trio figcaption { padding: 0; }
+  .trio :deep(.af-body) { padding: 5px; border-radius: 16px; }
+  .trio :deep(.af-screen) { border-radius: 11px; }
+  /* Five faces on two lines, none cut off. */
+  .faces { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  .face { flex: 0 0 calc((100% - 12px) / 3); padding: 5px 5px 9px; border-radius: 14px; }
+  .face-img { border-radius: 9px; }
+  .face b { margin: 8px 3px 0; font-size: 13px; gap: 6px; }
   .boards { grid-template-columns: 1fr; }
   .also { grid-template-columns: 1fr; }
   .homes { grid-template-columns: 1fr 1fr; }
@@ -915,6 +916,12 @@ button.page:hover { background: rgba(246, 243, 238, .04); }
   .rec { padding: 14px; gap: 12px; }
   .sup { grid-template-columns: 1fr; padding: 24px 20px; }
   .sup .kofi { width: 100%; }
+}
+/* The narrowest phones: the four facts on two lines. */
+@media (max-width: 360px) {
+  .facts { grid-template-columns: auto auto; justify-content: start; gap: 14px 0; }
+  .facts div:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .facts div:nth-child(even) { padding-left: 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hp { transition: none; }

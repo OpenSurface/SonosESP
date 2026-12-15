@@ -9,7 +9,7 @@ const shots = [
   { name: 'Rooms', src: '/aura/rooms.webp',
     alt: 'The Rooms drawer: the room this panel controls with its volume, and Find my other speakers' },
   { name: 'Queue', src: '/aura/queue.webp',
-    alt: 'The Queue drawer: the tracks with their lengths, the current one highlighted, and Shuffle and Clear at the bottom' },
+    alt: 'The Queue drawer: the tracks with their lengths, the current one highlighted' },
   { name: 'Sleep timer', src: '/aura/sleep-timer.webp',
     alt: 'The Sleep timer drawer with presets from 15 to 90 minutes' },
 ]

@@ -3,9 +3,10 @@
    and nowhere else (custom.css is the rest of the site).
 
    One full-width sheet of glass with a hairline under it. Left to right:
-   logo and wordmark | links, starting on the page's text column | search |
-   GitHub | light/dark | Ko-fi (their own button) | Install (the one filled
-   accent). On phones: logo | search | Ko-fi | Install | menu.
+   logo and wordmark | links, starting on the page's text column | light/dark |
+   search | GitHub | Ko-fi (their own button) | Install. Ko-fi's blue is the
+   only colour in the bar: Install is the ink colour, the same on every page.
+   Under 1100 px: logo | search | Ko-fi | Install | menu.
 
    How it sits on VitePress:
    - The glass is painted on .VPNavBar::before, VitePress's own surface, never
@@ -13,16 +14,16 @@
      of the fixed phone menu and clip the menu to the bar's height.
    - VitePress starts that surface after the sidebar column
      (--vp-nav-col-offset). It is set to 0 here so the band spans the window.
-   - There is no "more" menu. From 960 px up everything is in the bar; under
-     960 px the links, GitHub and light/dark are in the phone menu. VitePress
+   - There is no "more" menu. From 1100 px up everything is in the bar; under
+     1100 px the links, GitHub and light/dark are in the menu. VitePress
      would fold parts into a flyout between 768 and 1280 px; that flyout is
      switched off here and the bar is sized to fit without it.
    ═════════════════════════════════════════════════════════════════════════ */
 
 /* The accent: the site's orange on the guide pages. On the home page it is
-   the accent of the capture in view (HomePage.vue writes --nv-acc on <html>),
-   so Install in the bar and Install in the hero are the same colour. It is a
-   registered colour, so the change eases. */
+   the accent of the capture in view (HomePage.vue writes --nv-acc on <html>).
+   It only tints the hairline under the bar and the light that falls from it;
+   no button takes it. It is a registered colour, so the change eases. */
 @property --nv-acc { syntax: '<color>'; inherits: true; initial-value: #ffae73; }
 html { --nv-acc: #ffae73; transition: --nv-acc 1.1s cubic-bezier(.4, 0, .2, 1); }
 /* The home page opens on the player, whose accent is warm white. */
@@ -193,30 +194,33 @@ html:not(.dark) .home-page .VPNav .VPNavBarTitle .logo.dark { display: inline; }
    sized to fit from 960 px up, so the flyout is off, and anything VitePress
    marked as folded is put back in the bar. */
 .VPNav .VPNavBarExtra { display: none !important; }
-@media (min-width: 960px) {
+@media (min-width: 1100px) {
   .VPNav .VPNavBarMenu .list > li.collapsed,
   .VPNav .VPNavBarAppearance.collapsed,
   .VPNav .VPNavBarSocialLinks.collapsed {
     position: static; visibility: visible; max-width: none; overflow: visible;
   }
 }
-/* Under 960 px the links, GitHub and light/dark live in the menu. */
-@media (max-width: 959px) {
+/* Under 1100 px the links, GitHub and light/dark live in the menu. */
+@media (max-width: 1099px) {
   .VPNav .VPNavBar .content-body > .menu,
   .VPNav .VPNavBar .content-body > .social-links,
   .VPNav .VPNavBar .content-body > .appearance { display: none; }
   .VPNav .VPNavBarHamburger { display: flex; }
   .VPNav .VPNavScreen { display: block; }
 }
-/* The home page is dark in either palette, so it has no light/dark switch. */
+/* The home page is dark in either palette, so it has no light/dark switch.
+   The switch is the first part of the right-hand group, so nothing else in
+   the bar moves when it is absent. */
 .home-page .VPNav .VPNavBar .content-body > .appearance,
 .home-page .VPNav .VPNavScreen > .container > .appearance { display: none; }
+.home-page .VPNav .VPNavBar .content-body > .search { margin-inline-start: auto; }
 .home-page .VPNav .VPNavScreen > .container > .social-links { margin-top: 22px; align-self: flex-start; }
 
 /* ══ search ═══════════════════════════════════════════════════════════════ */
 
 .VPNav .VPNavBar .content-body > .search {
-  order: 2; gap: 0; margin-inline: auto 0; padding-inline: 12px 10px;
+  order: 3; gap: 0; margin-inline: 0; padding-inline: 0 8px;
 }
 .VPNav .VPNavBarSearchButton {
   display: flex; align-items: center; justify-content: center; gap: 0;
@@ -240,7 +244,7 @@ html:not(.dark) .home-page .VPNav .VPNavBarTitle .logo.dark { display: inline; }
 /* ══ Ko-fi and Install ════════════════════════════════════════════════════ */
 
 .VPNav .nav-slot { display: flex; align-items: center; flex: none; }
-.VPNav .nav-slot-support { order: 5; padding-inline-end: 8px; }
+.VPNav .nav-slot-support { order: 5; padding-inline-end: 14px; }
 .VPNav .nav-slot-cta { order: 6; }
 
 /* Ko-fi: their own button (KofiButton.vue), at the bar's 36 px. Under
@@ -252,34 +256,29 @@ html:not(.dark) .home-page .VPNav .VPNavBarTitle .logo.dark { display: inline; }
   }
 }
 
-/* Install: the one accent-filled button in the bar. */
+/* Install: filled with the ink colour (warm white on the dark bar, near-black
+   on the light one). It is the same on every page and does not follow the
+   page accent, so Ko-fi's blue is the only colour beside it. */
 .nav-cta {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
   height: 36px; padding: 0 18px; border-radius: 999px; line-height: 1; white-space: nowrap; text-decoration: none;
-  background: var(--nv-acc); color: var(--nv-on-acc);
+  background: var(--nv-ink); color: var(--nv-ground);
   font-size: 14px; font-weight: 600; letter-spacing: -.005em;
-  box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--nv-acc) 80%, transparent);
-  transition: background-color .16s ease, transform .16s ease, box-shadow .16s ease;
+  transition: background-color .16s ease, transform .16s ease;
 }
-.nav-cta:hover {
-  background: color-mix(in srgb, var(--nv-acc) 72%, #fff); transform: translateY(-1px);
-  box-shadow: 0 10px 26px -8px color-mix(in srgb, var(--nv-acc) 95%, transparent);
-}
-.nav-cta:active { transform: scale(.98); background: color-mix(in srgb, var(--nv-acc) 92%, #000); }
+.nav-cta:hover { background: color-mix(in srgb, var(--nv-ink) 86%, var(--nv-ground)); transform: translateY(-1px); }
+.nav-cta:active { transform: scale(.98); background: color-mix(in srgb, var(--nv-ink) 76%, var(--nv-ground)); }
 /* On the install page the button leads nowhere new: it is an outline there. */
 .nav-cta[aria-current='page'] {
   background: transparent; color: var(--nv-ink); box-shadow: inset 0 0 0 1px var(--nv-line2) !important;
 }
 .nav-cta[aria-current='page']:hover { background: var(--nv-fill2); transform: none; }
 .nav-cta:focus-visible { outline: 2px solid var(--nv-mark); outline-offset: 3px; border-radius: 999px; }
-/* On paper a glow reads as a smudge: a flat fill and a small shadow. */
-:root:not(.dark) .Layout:not(.home-page) .VPNav .nav-cta { box-shadow: 0 1px 2px rgba(23, 20, 15, .22); }
-:root:not(.dark) .Layout:not(.home-page) .VPNav .nav-cta:not([aria-current]):hover { background: #ffb988; box-shadow: 0 3px 8px -2px rgba(23, 20, 15, .3); }
 
 /* ══ round icon buttons: search, GitHub, light/dark ═══════════════════════ */
 
-.VPNav .VPNavBar .content-body > .social-links { order: 3; margin-inline-end: 0; padding-inline-end: 8px; }
-.VPNav .VPNavBar .content-body > .appearance { order: 4; padding-inline-end: 14px; }
+.VPNav .VPNavBar .content-body > .appearance { order: 2; margin-inline-start: auto; padding-inline: 12px 8px; }
+.VPNav .VPNavBar .content-body > .social-links { order: 4; margin-inline-end: 0; padding-inline-end: 14px; }
 
 .VPNav .VPSocialLink, .VPNav .VPSwitchAppearance {
   display: flex; align-items: center; justify-content: center; flex: none;
@@ -308,22 +307,16 @@ html:not(.dark) .home-page .VPNav .VPNavBarTitle .logo.dark { display: inline; }
 .VPNav .VPSwitchAppearance .icon { width: 17px; height: 17px; overflow: visible; border-radius: 0; }
 .VPNav .VPSwitchAppearance .icon [class^='vpi-'] { inset: 0; width: 17px; height: 17px; color: inherit; }
 
-/* ══ small laptops (960 to 1179 px) ══════════════════════════════════════
-   Everything closes up so the whole bar fits: the title column is as wide as
-   the wordmark, and Releases (also in the footer) waits for 1100 px. */
-@media (min-width: 960px) and (max-width: 1179px) {
+/* ══ small laptops (1100 to 1179 px): the links close up so all six fit ══ */
+@media (min-width: 1100px) and (max-width: 1179px) {
   .VPNav .VPNavBarMenuLink.VPNavMenuLink { padding: 0 10px; }
   .VPNav .VPNavBarMenuLink.VPNavMenuLink::before { inset-inline: 10px; }
-  .VPNav .VPNavBar .content-body > .search { padding-inline: 4px 8px; }
-  .VPNav .VPNavBar .content-body > .appearance { padding-inline-end: 10px; }
-}
-@media (min-width: 960px) and (max-width: 1099px) {
-  .VPNav .VPNavBar .container > .title { min-width: 0 !important; max-width: none !important; }
-  .VPNav .VPNavBar { --nv-menu-gap: 14px; }
-  .VPNav .VPNavBarMenu .list > li:has(> a[target='_blank']) { display: none; }
+  .VPNav .VPNavBar .content-body > .appearance { padding-inline: 6px 8px; }
+  .VPNav .VPNavBar .content-body > .social-links,
+  .VPNav .nav-slot-support { padding-inline-end: 10px; }
 }
 
-/* ══ phones and tablets (under 960 px): logo | search | Ko-fi | Install | menu */
+/* ══ under 1100 px: logo | search | Ko-fi | Install | menu ════════════════ */
 
 .VPNav .VPNavBar .content-body > .hamburger { order: 7; }
 .VPNav .VPNavBarHamburger {
@@ -352,11 +345,14 @@ html:not(.dark) .home-page .VPNav .VPNavBarTitle .logo.dark { display: inline; }
 .VPNav .VPNavBarHamburger.active .bottom,
 .VPNav .VPNavBarHamburger.active:hover .bottom { top: 6.2px; transform: rotate(-45deg); background-color: var(--nv-ink); }
 
+@media (max-width: 1099px) {
+  .VPNav .VPNavBar .content-body { gap: 8px; }
+  .VPNav .VPNavBar .content-body > .search,
+  .home-page .VPNav .VPNavBar .content-body > .search { margin: 0; padding: 0; }
+  .VPNav .nav-slot-support { padding: 0 4px 0 0; }
+}
 @media (max-width: 959px) {
   .VPNav .VPNavBarTitle .title { margin-inline-start: 0; padding-inline: 0 8px; }
-  .VPNav .VPNavBar .content-body { gap: 8px; }
-  .VPNav .VPNavBar .content-body > .search { margin: 0; padding: 0; }
-  .VPNav .nav-slot-support { padding: 0; }
 }
 @media (max-width: 767px) {
   /* The bar stands on the page's own 20 px gutter, both sides. */
@@ -373,6 +369,11 @@ html:not(.dark) .home-page .VPNav .VPNavBarTitle .logo.dark { display: inline; }
   .VPNav .VPNavBarTitle .title { font-size: 15px; padding-inline-end: 4px; }
   .VPNav .VPNavBarTitle .title .logo { margin-inline-end: 8px; }
   .VPNavBar .nav-cta { padding: 0 12px; }
+}
+/* Under 340 px the mark stands alone; the name does not fit beside the buttons. */
+@media (max-width: 340px) {
+  .VPNav .VPNavBarTitle .title > span { display: none; }
+  .VPNav .VPNavBarTitle .title .logo { margin-inline-end: 0; }
 }
 
 /* ══ the phone menu ═══════════════════════════════════════════════════════ */
@@ -446,6 +447,9 @@ html:not(.dark) .home-page .VPNav .VPNavBarTitle .logo.dark { display: inline; }
 /* ══ the row under the bar on narrow guide pages (Menu / On this page) ════ */
 
 .VPLocalNav { border-bottom: 1px solid var(--nv-line); }
+/* Beside the sidebar the row holds only "On this page": no second hairline
+   under the bar's own. */
+@media (min-width: 960px) { .VPLocalNav { --vp-local-nav-divider-color: transparent; --nv-line: transparent; } }
 .VPLocalNav .menu, .VPLocalNav .VPLocalNavOutlineDropdown > button {
   height: 44px; padding-block: 0; font-size: 13px; font-weight: 500; line-height: 1; color: var(--nv-ink2);
 }

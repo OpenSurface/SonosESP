@@ -380,7 +380,7 @@ GPL-3.0-or-later, see [LICENSE](LICENSE), with two additional terms in [NOTICE](
 - **Keep the credit.** Any copy or fork you share, modified or not, must keep "Based on SonosESP by OpenSurface" with a link to this repository, on its About screen and in its README. That holds however the copy was made, AI tools included.
 - **Say it is modified.** A modified version must not be presented as the original SonosESP.
 
-Releases up to 2.4.1 were MIT licensed and stay that way; the old text is in [LICENSES/MIT.txt](LICENSES/MIT.txt). Album covers and photos in the docs and screenshots are not covered by the license; see [docs/public/aura/README.md](docs/public/aura/README.md) and [docs/public/demo-art/README.md](docs/public/demo-art/README.md).
+Releases up to 2.4.1 were MIT licensed and stay that way; the old text is in [LICENSES/MIT.txt](LICENSES/MIT.txt). Album covers and photos in the docs and screenshots are not covered by the license; see [docs/public/aura/README.md](docs/public/aura/README.md).
 
 SonosESP is an independent project. It is not affiliated with or endorsed by Sonos, Inc., and "Sonos" is a trademark of Sonos, Inc., used here only to say which speakers it works with.
 
