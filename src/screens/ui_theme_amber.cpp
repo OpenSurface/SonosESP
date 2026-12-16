@@ -42,6 +42,16 @@
 #include <time.h>
 #include <ctype.h>
 
+// ── Sky glyphs for the shelf clock ──────────────────────────────────────────
+// The shelf clock (#199) draws its weather out of the lv_font_amber_wx_* face,
+// which carries exactly three skies, so fog, sleet, snow and thunder collapse
+// onto rain there. Declared in amber.h.
+const char* amberSky(int wmo) {
+    if (wmo <= 1)  return AMB_WX_SUN;     // 0 clear, 1 mainly clear
+    if (wmo <= 48) return AMB_WX_CLOUD;   // 2-3 cloud, 45/48 fog
+    return AMB_WX_RAIN;                   // 51+ drizzle, rain, snow, storm
+}
+
 // ── Grid ────────────────────────────────────────────────────────────────────
 #define AP_ART        344                  // artwork column width AND art edge
 #define AP_SHELF_Y    AP_ART               // 344
@@ -190,7 +200,7 @@ static void shelfClockTick(void) {
     if (ap_clk_date && t.tm_yday != last_day) {
         last_day = t.tm_yday;
         // "%-d" is not portable to newlib, so the zero-padded day stays and the
-        // whole string is uppercased in place - same as amberFaceTick().
+        // whole string is uppercased in place.
         strftime(buf, sizeof(buf), "%A %d %B", &t);
         for (char* c = buf; *c; c++) *c = (char)toupper((unsigned char)*c);
         lv_label_set_text(ap_clk_date, buf);
@@ -213,8 +223,7 @@ static void shelfClockTick(void) {
             // exactly three glyphs, at U+E000..U+E002. wmoGlyph() returns
             // Weather-Icons codepoints at U+F0xx, which live in a different
             // font entirely — pairing the two renders a tofu box, which is
-            // precisely what the first cut of this did. It also keeps the
-            // player's sky icon identical to the Amber screensaver face.
+            // precisely what the first cut of this did.
             lv_label_set_text(ap_clk_wx_icon, amberSky(clock_wx_wmo));
             // Bare degree, no C/F suffix: clock_wx_temp is already in the unit
             // the user picked (Open-Meteo is queried with it), and the Amber
@@ -608,8 +617,7 @@ void buildAmberPlayer() {
     // hanging below them, which is where a descender-free glyph lands.
     lv_obj_set_style_pad_bottom(ap_clk_ampm, SY(10), 0);
 
-    // "SUNDAY 05 OCTOBER" - same formatting as the Amber screensaver face, so
-    // the two clocks in this product read as the same clock.
+    // "SUNDAY 05 OCTOBER".
     ap_clk_date = ambCaption(clk_left, AMB_TEXT3, "", 3);
 
     // ── Weather, right column ───────────────────────────────────────────
@@ -639,8 +647,7 @@ void buildAmberPlayer() {
     ap_clk_wx_icon = ambLabel(ap_clk_wx, &font_icon_wx_32, AMB_TEXT2, "");
     ap_clk_wx_temp = ambLabel(ap_clk_wx, &font_text_20,    AMB_TEXT,  "");
 
-    // Seconds, as a hairline that fills across the minute. Lifted straight from
-    // the Amber face (AF_SEC_W) - it is the detail that makes a static time
+    // Seconds, as a hairline that fills across the minute - the detail that makes a static time
     // feel live without a ticking colon redrawing 5 glyphs every second.
     // IGNORE_LAYOUT keeps both out of the flex column so they can hold the
     // bottom edge regardless of how tall the rows above come out.

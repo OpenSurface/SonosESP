@@ -361,13 +361,13 @@ void setup() {
     clock_mode           = wifiPrefs.getInt(NVS_KEY_CLOCK_MODE,    CLOCK_DEFAULT_MODE);
     clock_timeout_min    = wifiPrefs.getInt(NVS_KEY_CLOCK_TIMEOUT,  CLOCK_DEFAULT_TIMEOUT);
     clock_tz_idx         = wifiPrefs.getInt(NVS_KEY_CLOCK_TZ,       CLOCK_DEFAULT_TZ_IDX);
-    clock_picsum_enabled = wifiPrefs.getBool(NVS_KEY_CLOCK_PICSUM,  (bool)CLOCK_DEFAULT_PICSUM);
     clock_refresh_min    = wifiPrefs.getInt(NVS_KEY_CLOCK_REFRESH,  CLOCK_DEFAULT_REFRESH);
     clock_bg_kw_idx      = wifiPrefs.getInt(NVS_KEY_CLOCK_KW,       CLOCK_DEFAULT_KW_IDX);
     clock_12h            = wifiPrefs.getBool(NVS_KEY_CLOCK_12H,     (bool)CLOCK_DEFAULT_12H);
     clock_style          = wifiPrefs.getInt(NVS_KEY_CLOCK_STYLE,   CLOCK_DEFAULT_STYLE);
-    clockFaceMigrate();      // rewrite pre-1.11 indices (Classic was removed)
+    clockFaceMigrate();      // rewrite older face indices; the photo switch becomes a face option
     clockFaceClampStyle();   // registry-driven: survives a face being removed by a downgrade
+    clockFaceLoadOpts();     // every face's option byte, NVS -> RAM (clockBgTask reads RAM only)
     // Clamp indices in case lists changed between firmware versions
     if (clock_tz_idx    < 0 || clock_tz_idx    >= CLOCK_ZONES_COUNT)   clock_tz_idx    = 0;
     // The photo list changed from 25 keywords to 13 regions when the source moved
@@ -389,10 +389,15 @@ void setup() {
         clock_custom_lon = (lon_s.length() > 0) ? lon_s.toFloat() : 0.0f;
         strlcpy(clock_custom_name, name_s.c_str(), sizeof(clock_custom_name));
     }
-    Serial.printf("[CLOCK] mode=%d timeout=%dmin tz=%s photo=%s refresh=%dmin region=%s 12h=%s weather=%s city=%s\n",
+    {
+        const ClockFaceOpts fo = clockFaceOpts(clock_style);
+        Serial.printf("[CLOCK] face=%s player=%d weather=%d photo=%d low=%d\n", clockFaceCurrent()->id,
+                      (int)fo.player, (int)fo.weather, (int)fo.photo, (int)fo.low_light);
+    }
+    Serial.printf("[CLOCK] mode=%d timeout=%dmin tz=%s refresh=%dmin region=%s 12h=%s weather=%s city=%s\n",
                   clock_mode, clock_timeout_min,
                   CLOCK_ZONES[clock_tz_idx].name,
-                  clock_picsum_enabled ? "on" : "off", clock_refresh_min,
+                  clock_refresh_min,
                   CLOCK_BG_REGIONS[clock_bg_kw_idx].label,
                   clock_12h ? "yes" : "no",
                   clock_weather_enabled ? "on" : "off",

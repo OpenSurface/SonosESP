@@ -562,21 +562,27 @@
 // Clock face style (independent of CLOCK_MODE_*, which controls WHEN it appears)
 // Face indices. These are persisted in NVS, so the order is fixed — see the
 // CLOCK_FACE_SCHEMA migration in clock_face.cpp, which maps every older
-// numbering (pre-1.11 Classic, then StandBy/Orbit/Monolith/Horizon) onto these.
-#define CLOCK_STYLE_AURA       0  // Aura: big digits, forecast and the player bar
-#define CLOCK_STYLE_DUO        1  // Aura: the cover beside the clock, full play controls
-#define CLOCK_STYLE_DIAL       2  // Aura: hands, with the track around the rim
-#define CLOCK_STYLE_QUIET      3  // Aura: just the time
-#define CLOCK_STYLE_AMBER      4  // Amber: warm flat clock, weather column, paused track
+// numbering (pre-1.11 Classic, StandBy/Orbit/Monolith/Horizon, then the 2.x
+// Aura/Duo/Dial/Quiet/Amber) onto these. One face per file: src/aura/clock_face_<id>.cpp.
+#define CLOCK_STYLE_AURA       0  // heavy hour, light minute, the cover's colour
+#define CLOCK_STYLE_SLEEVE     1  // the cover is half the screen (was Duo)
+#define CLOCK_STYLE_ALMANAC    2  // the day as a sun arc, forecast on it
+#define CLOCK_STYLE_TUNER      3  // warm hi-fi bands with a needle (was Amber)
+#define CLOCK_STYLE_ORBIT      4  // hands inside a ring that is the track (was Dial)
+#define CLOCK_STYLE_HAIRLINE   5  // light time and one thin line (was Quiet)
 // The fallback for a device that has never chosen a face, the clamp target for
-// an index a downgrade left behind, and where the migration sends removed
-// faces. Duo keeps the clock and the player on one screen.
-#define CLOCK_DEFAULT_STYLE    CLOCK_STYLE_DUO
+// an index a downgrade left behind, and where the migration sends removed faces.
+#define CLOCK_DEFAULT_STYLE    CLOCK_STYLE_AURA
+// Per-face options, one byte each (CK_OPT_* in clock_face.h): "clk_o_<id>".
+#define NVS_KEY_CLOCK_FACE_OPT_PREFIX "clk_o_"
+// The face is deleted when the clock is left, after the fade back to the player.
+#define CLOCK_FACE_FREE_DELAY_MS 500
+// Inside night hours a touch shows the day state for this long (SYSTEM 6).
+#define CK_NIGHT_PEEK_MS       10000
 
 #define CLOCK_DEFAULT_MODE       0    // Disabled by default
 #define CLOCK_DEFAULT_TIMEOUT    5    // 5 minutes inactivity before clock
 #define CLOCK_DEFAULT_TZ_IDX     0    // Index 0 = UTC
-#define CLOCK_DEFAULT_PICSUM     1    // Enable random photo background
 #define CLOCK_DEFAULT_REFRESH    10   // Refresh background every 10 minutes
 #define CLOCK_DEFAULT_KW_IDX     0    // Index 0 = Random (no keyword)
 #define CLOCK_DEFAULT_12H        0    // 0 = 24h, 1 = 12h
@@ -603,7 +609,8 @@
 #define NVS_KEY_CLOCK_MODE      "clk_mode"
 #define NVS_KEY_CLOCK_TIMEOUT   "clk_timeout"
 #define NVS_KEY_CLOCK_TZ        "clk_tz"
-#define NVS_KEY_CLOCK_PICSUM    "clk_picsum"
+#define NVS_KEY_CLOCK_PICSUM_LEGACY "clk_picsum"   // the old global photo switch: read once by the
+                                                    // schema-3 face migration, then removed
 #define NVS_KEY_CLOCK_REFRESH   "clk_refresh"
 #define NVS_KEY_CLOCK_KW        "clk_kw"
 #define NVS_KEY_CLOCK_12H       "clk_12h"

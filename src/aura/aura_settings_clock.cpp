@@ -1,14 +1,15 @@
 /**
- * Aura settings - Clock: when it shows, the face, 12/24-hour, the photo
- * backdrop, weather and its location, and the time zone. Sub-pages: Face and
+ * Aura settings - Clock: when it shows, the face and that face's options
+ * (Now playing, Weather, Photo background, Low light), 12/24-hour, the photo
+ * source, weather and its location, and the time zone. Sub-pages: Face and
  * Location; pickers are option dialogs, coordinates use the number pad.
  * Design: screens/SettingsMore.py (clock, faces, pickers, coordinates) and
  * Extras.py location(). Semantics and NVS keys: legacy ui_clock_settings.cpp
  * (deleted in 2.5.0; see git history).
  *
  * Faces come from the CLOCK_FACES registry (clock_face.h), never a fixed list:
- * the four Aura faces get the design's thumbnails by name, any other face a
- * plain one.
+ * each face may paint its own thumbnail (ClockFaceDef.thumb); a face without
+ * one shows its name.
  */
 #include "aura_settings_int.h"
 #include "ui_common.h"
@@ -34,6 +35,15 @@ static lv_obj_t* s_refresh_val = nullptr;
 static lv_obj_t* s_loc_val = nullptr;
 static lv_obj_t* s_loc_desc = nullptr;
 static lv_obj_t* s_tz_val = nullptr;
+
+// The current face's four options: the switches and the descriptions that
+// depend on other settings (the Weather master, night hours).
+static lv_obj_t* s_opt_player = nullptr;
+static lv_obj_t* s_opt_weather = nullptr;
+static lv_obj_t* s_opt_weather_desc = nullptr;
+static lv_obj_t* s_opt_photo = nullptr;
+static lv_obj_t* s_opt_low = nullptr;
+static lv_obj_t* s_opt_low_desc = nullptr;
 
 static lv_obj_t* s_face_scr = nullptr;
 static lv_obj_t* s_face_card = nullptr;
@@ -73,13 +83,30 @@ static void locationChanged(void) {
 
 static void minText(lv_obj_t* l, int m) { lv_label_set_text_fmt(l, "%d min", m); }
 
-static const ClockFaceDef* faceAt(int i) { return (i >= 0 && i < CLOCK_FACE_COUNT) ? &CLOCK_FACES[i] : nullptr; }
+static const ClockFaceDef* faceAt(int i) { return (i >= 0 && i < CLOCK_FACE_COUNT) ? CLOCK_FACES[i] : nullptr; }
+
+static void swSet(lv_obj_t* sw, bool on) {
+    if (sw) lv_obj_set_state(sw, LV_STATE_CHECKED, on);
+}
 
 // ── the Clock page values ───────────────────────────────────────────────────
 static void clockRefresh(void) {
     const ClockFaceDef* f = faceAt(clock_style);
     lv_label_set_text(s_face_val, f ? f->name : "");
     lv_label_set_text(s_face_desc, f ? f->desc : "");
+    // The option rows act on the face picked above: re-read them, so coming
+    // back from the Face page shows the new face's options.
+    const ClockFaceOpts o = clockFaceOpts(clock_style);
+    swSet(s_opt_player, o.player);
+    swSet(s_opt_weather, o.weather);
+    swSet(s_opt_photo, o.photo);
+    swSet(s_opt_low, o.low_light);
+    if (s_opt_weather_desc)
+        lv_label_set_text(s_opt_weather_desc, clock_weather_enabled ? "Temperature and forecast"
+                                                                    : "Turn on Weather below first");
+    if (s_opt_low_desc)
+        lv_label_set_text(s_opt_low_desc, night_enabled ? "Dim red during night hours"
+                                                        : "Night mode is off in Settings > Screen");
     const int r = (clock_bg_kw_idx >= 0 && clock_bg_kw_idx < CLOCK_BG_REGION_COUNT) ? clock_bg_kw_idx : 0;
     lv_label_set_text(s_region_val, CLOCK_BG_REGIONS[r].label);
     minText(s_refresh_val, clock_refresh_min);
@@ -122,9 +149,26 @@ static void h24Changed(lv_event_t* e) {
     wifiPrefs.putBool(NVS_KEY_CLOCK_12H, clock_12h);
 }
 
-static void photoChanged(lv_event_t* e) {
-    clock_picsum_enabled = lv_obj_has_state((lv_obj_t*)lv_event_get_current_target(e), LV_STATE_CHECKED);
-    wifiPrefs.putBool(NVS_KEY_CLOCK_PICSUM, clock_picsum_enabled);
+// The four per-face options: user data says which one. They act on the CURRENT
+// face; clockFaceSetOpts() persists the byte and re-applies a live clock.
+enum { OPT_PLAYER = 0, OPT_WEATHER, OPT_PHOTO, OPT_LOW };
+static void optChanged(lv_event_t* e) {
+    const bool on = lv_obj_has_state((lv_obj_t*)lv_event_get_current_target(e), LV_STATE_CHECKED);
+    ClockFaceOpts o = clockFaceOpts(clock_style);
+    switch ((int)(intptr_t)lv_event_get_user_data(e)) {
+        case OPT_PLAYER:  o.player = on; break;
+        case OPT_WEATHER: o.weather = on; break;
+        case OPT_PHOTO:   o.photo = on; break;
+        default:          o.low_light = on; break;
+    }
+    clockFaceSetOpts(clock_style, o, true);
+}
+
+static lv_obj_t* optToggle(lv_obj_t* card, const char* label, const char* desc, bool on, int which,
+                           lv_obj_t** desc_out) {
+    lv_obj_t* sw = asToggle(card, label, desc, on, nullptr, desc_out);
+    lv_obj_add_event_cb(sw, optChanged, LV_EVENT_VALUE_CHANGED, (void*)(intptr_t)which);
+    return sw;
 }
 
 static void regionText(int i, char* buf, size_t n) { strlcpy(buf, CLOCK_BG_REGIONS[i].label, n); }
@@ -168,6 +212,7 @@ static void refreshClick(lv_event_t*) {
 static void weatherChanged(lv_event_t* e) {
     clock_weather_enabled = lv_obj_has_state((lv_obj_t*)lv_event_get_current_target(e), LV_STATE_CHECKED);
     wifiPrefs.putBool(NVS_KEY_CLOCK_WEATHER_EN, clock_weather_enabled);
+    clockRefresh();   // the face's Weather row explains the master
 }
 
 static void unitChanged(lv_event_t* e) {
@@ -196,79 +241,17 @@ static void openLocation(lv_event_t*) { asLoad(s_loc_scr); }
 static void backToClock(lv_event_t*) { asLoad(s_scr); }
 
 // ── Face sub-page ───────────────────────────────────────────────────────────
-// The Dial sketch: ring, rim arc and two hands, painted from the live palette.
-static void dialThumbDraw(lv_event_t* e) {
-    lv_obj_t* o = (lv_obj_t*)lv_event_get_current_target(e);
-    lv_layer_t* layer = lv_event_get_layer(e);
-    lv_area_t a;
-    lv_obj_get_coords(o, &a);
-    const int32_t cx = a.x1 + SMIN(8 + 28), cy = a.y1 + SMIN(8 + 28);
-    lv_draw_arc_dsc_t arc;
-    lv_draw_arc_dsc_init(&arc);
-    arc.center.x = cx;
-    arc.center.y = cy;
-    arc.radius = SMIN(25);
-    arc.width = SMIN(3);
-    arc.color = lv_color_hex(aura_pal.raised);
-    arc.start_angle = 0;
-    arc.end_angle = 360;
-    lv_draw_arc(layer, &arc);
-    arc.color = lv_color_hex(aura_pal.accent);
-    arc.rounded = 1;
-    arc.start_angle = 270;
-    arc.end_angle = 30;
-    lv_draw_arc(layer, &arc);
-    lv_draw_line_dsc_t ln;
-    lv_draw_line_dsc_init(&ln);
-    ln.color = lv_color_hex(aura_pal.text);
-    ln.round_start = 1;
-    ln.round_end = 1;
-    ln.width = SMIN(3);
-    ln.p1.x = cx;
-    ln.p1.y = cy;
-    ln.p2.x = cx - SMIN(2);
-    ln.p2.y = cy + SMIN(12);
-    lv_draw_line(layer, &ln);
-    ln.width = SMIN(2);
-    ln.p2.x = cx + SMIN(10);
-    ln.p2.y = cy + SMIN(14);
-    lv_draw_line(layer, &ln);
-}
-
-static void thumbBar(lv_obj_t* t, int x, int y, int w, int h, AuraFill fill) {
-    auraBox(t, x, y, w, h, fill, h / 2 > 0 ? h / 2 : 1);
-}
-
-static void thumbDisc(lv_obj_t* t, int x, int y, int d, AuraFill fill) {
-    lv_obj_t* b = auraBox(t, x, y, d, d, fill, 999);
-    lv_obj_set_size(b, SMIN(d), SMIN(d));
-}
-
-static void buildThumb(lv_obj_t* row, const char* name) {
+// A 120x72 sketch: the face paints its own (ClockFaceDef.thumb), in the Aura
+// settings palette; a face without one shows its name.
+static void buildThumb(lv_obj_t* row, const ClockFaceDef* f) {
     lv_obj_t* t = auraBox(row, AS_PAD, 10, 120, 72, AU_FILL_BG, 8);
     lv_obj_set_style_clip_corner(t, true, LV_PART_MAIN);
-    if (strcmp(name, "Aura") == 0) {
-        lv_obj_t* l = auraLabel(t, &font_text_24, AU_TEXT, "18:24", 0);
-        lv_obj_align(l, LV_ALIGN_TOP_MID, 0, SY(6));
-        auraBox(t, 10, 46, 100, 16, AU_FILL_RAISED, 8);
-        thumbDisc(t, 92, 49, 10, AU_FILL_ACCENT);
-    } else if (strcmp(name, "Duo") == 0) {
-        auraBox(t, 10, 10, 38, 38, AU_FILL_RAISED, 0);
-        lv_obj_t* l = auraLabel(t, &font_text_20, AU_TEXT, "18:24", 0);
-        asPos(l, 56, 16);
-        thumbBar(t, 10, 56, 56, 4, AU_FILL_LINE);
-        thumbDisc(t, 98, 52, 12, AU_FILL_ACCENT);
-    } else if (strcmp(name, "Dial") == 0) {
-        lv_obj_add_event_cb(t, dialThumbDraw, LV_EVENT_DRAW_MAIN_END, nullptr);
-        thumbBar(t, 74, 16, 36, 5, AU_FILL_TEXT2);
-        thumbBar(t, 74, 28, 26, 4, AU_FILL_ACCENT);
-        thumbDisc(t, 74, 46, 12, AU_FILL_ACCENT);
-    } else {
-        // "Quiet", and any face the registry gains later.
-        lv_obj_t* l = auraLabel(t, &font_text_24, AU_TEXT, "18:24", 0);
-        lv_obj_align(l, LV_ALIGN_TOP_MID, 0, SY(14));
-        thumbBar(t, 44, 52, 32, 3, AU_FILL_LINE);
+    if (f->thumb) {
+        f->thumb(t);
+        return;
     }
+    lv_obj_t* l = auraLabel(t, &font_text_14, AU_TEXT2, f->name, 0);
+    lv_obj_center(l);
 }
 
 static void faceClick(lv_event_t* e);
@@ -276,11 +259,11 @@ static void faceClick(lv_event_t* e);
 static void fillFaces(lv_event_t*) {
     lv_obj_clean(s_face_card);
     for (int i = 0; i < CLOCK_FACE_COUNT; i++) {
-        const ClockFaceDef* f = &CLOCK_FACES[i];
+        const ClockFaceDef* f = CLOCK_FACES[i];
         const bool on = (i == clock_style);
         lv_obj_t* row = auraTap(s_face_card, -1, -1, AS_CW, 92, AU_FILL_NONE, 0, faceClick, (void*)(intptr_t)i);
         if (i) auraHair(row, AS_PAD, 0, AS_CW - 2 * AS_PAD);
-        buildThumb(row, f->name);
+        buildThumb(row, f);
         lv_obj_t* n = auraLabel(row, &font_text_16, on ? AU_ACCENT : AU_TEXT, f->name, 320);
         asPos(n, AS_PAD + 136, 24);
         lv_obj_t* d = auraLabel(row, &font_text_14, AU_TEXT3, f->desc ? f->desc : "", 330);
@@ -436,19 +419,30 @@ void asBuildClock(void) {
     lv_obj_add_event_cb(after, afterChanged, LV_EVENT_VALUE_CHANGED, nullptr);
     asOnSliderEnd(after, afterEnd, nullptr);
 
+    // The face, then what it shows. The rows below the Face row act on the
+    // face named in it; clockRefresh() re-reads them when the face changes.
+    const ClockFaceOpts o = clockFaceOpts(clock_style);
     lv_obj_t* c2 = asCard(list);
     s_face_val = asChoice(c2, "Face", "", "", openFace, nullptr, nullptr, &s_face_desc);
-    asToggle(c2, "24-hour time", nullptr, !clock_12h, h24Changed, nullptr);
+    s_opt_player = optToggle(c2, "Now playing", "Cover, track and play controls", o.player, OPT_PLAYER, nullptr);
+    s_opt_weather = optToggle(c2, "Weather", "Temperature and forecast", o.weather, OPT_WEATHER,
+                              &s_opt_weather_desc);
+    s_opt_photo = optToggle(c2, "Photo background", "Bing's daily photo behind this face", o.photo, OPT_PHOTO,
+                            nullptr);
+    s_opt_low = optToggle(c2, "Low light at night", "Dim red during night hours", o.low_light, OPT_LOW,
+                          &s_opt_low_desc);
+
+    lv_obj_t* ct = asCard(list);
+    asToggle(ct, "24-hour time", nullptr, !clock_12h, h24Changed, nullptr);
 
     lv_obj_t* c3 = asCard(list);
-    asToggle(c3, "Photo background", "Bing's daily photo behind the clock", clock_picsum_enabled, photoChanged,
-             nullptr);
-    s_region_val = asChoice(c3, "Region", nullptr, "", regionClick, nullptr, nullptr, nullptr);
+    s_region_val = asChoice(c3, "Region", "For faces with Photo background on", "", regionClick, nullptr, nullptr,
+                            nullptr);
     s_refresh_val = asChoice(c3, "New photo every", nullptr, "", refreshClick, nullptr, nullptr, nullptr);
 
     lv_obj_t* c4 = asCard(list);
-    asToggle(c4, "Weather", "Temperature, wind and a 6-hour forecast", clock_weather_enabled, weatherChanged,
-             nullptr);
+    asToggle(c4, "Weather", "Fetch the forecast for the clock and the player", clock_weather_enabled,
+             weatherChanged, nullptr);
     s_loc_val = asChoice(c4, "Location", "", "", openLocation, nullptr, nullptr, &s_loc_desc);
     asPick(c4, "Temperature", nullptr, "\xC2\xB0" "C\n\xC2\xB0" "F", clock_wx_fahrenheit ? 1 : 0, 140, unitChanged);
 

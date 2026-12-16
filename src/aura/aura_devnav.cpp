@@ -9,8 +9,14 @@
  *       | bar rooms|check N (a search / check pill frozen at N%, for a capture)
  *       | toast (the "new version" popup, as a background check would raise it)
  *       | do wifiscan | do check (run the real Wi-Fi scan / update check)
- *       | face N (clock face N for this boot, not saved) | photo 0|1 (photo ground, not saved)
  *       | lyr 0|1 (lyrics over the cover, not saved)
+ *   Clock faces (nothing below writes NVS):
+ *       | face <id or N> (the clock face, rebuilt in place when the clock is up)
+ *       | clockopt <id> <player 0|1> <weather 0|1> <photo 0|1> <low 0|1>
+ *       | night 0|1|auto (force the night state) | demo 0|1 (sample track, weather, 10:42)
+ *       | time HH:MM|off (fixed displayed time) | pause 0|1 (demo: paused state)
+ *       | fakephoto (a synthetic photo, no network)
+ *       | clock (opens the clock; when it is already up, re-applies the face at once)
  *
  * Runs on the LVGL thread (screenshotPoll), so screen loads are legal here.
  */
@@ -34,6 +40,16 @@ volatile bool aura_dev_force_clock = false;
 
 static bool s_boot_up = false;
 
+// A face by registry id ("aura") or index ("0").
+static int faceArg(const char* s) {
+    if (!s || !*s) return -1;
+    if (*s >= '0' && *s <= '9') {
+        const int i = atoi(s);
+        return (i >= 0 && i < CLOCK_FACE_COUNT) ? i : -1;
+    }
+    return clockFaceIndexById(s);
+}
+
 static void toPlayer(void) {
     if (s_boot_up) { s_boot_up = false; bootScreenFinish(scr_main); }
     if (clock_state != CLOCK_IDLE) exitClockScreen();   // never strand the clock state machine
@@ -55,7 +71,11 @@ bool auraDevNavCommand(const char* cmd) {
         int s = atoi(a + 4);
         if (s >= 0 && s < AURA_SET_COUNT) { toPlayer(); auraOpenSettings((AuraSection)s); }
     }
-    else if (!strcmp(a, "clock"))   { toPlayer(); aura_dev_force_clock = true; }
+    else if (!strcmp(a, "clock")) {
+        // Already up: re-apply in place, so a capture a few seconds later is ready.
+        if (clock_state == CLOCK_ACTIVE) clockStyleChanged();
+        else { toPlayer(); aura_dev_force_clock = true; }
+    }
     else if (!strcmp(a, "lyrics"))  { extern void lyricsDevInject(void); toPlayer(); lyricsDevInject(); }
     else if (!strcmp(a, "scan"))    { toPlayer(); sonos.discoverDevices(); sonos.refreshGroupTopology(true); }
     else if (!strcmp(a, "boot")) {
@@ -75,13 +95,44 @@ bool auraDevNavCommand(const char* cmd) {
     else if (!strcmp(a, "do check"))    { extern void auraSysDevCheck(void); toPlayer(); auraSysDevCheck(); }
     else if (!strcmp(a, "about"))       { extern void auraSysDevAbout(void); toPlayer(); auraSysDevAbout(); }
     else if (!strncmp(a, "face ", 5)) {
-        clock_style = atoi(a + 5);
+        const int i = faceArg(a + 5);
+        if (i < 0) { Serial.println("[nav] face <id|N>"); return true; }
+        clock_style = i;
         clockFaceClampStyle();
         clockStyleChanged();
     }
-    else if (!strncmp(a, "photo ", 6)) {
-        clock_picsum_enabled = atoi(a + 6) != 0;
-        clockStyleChanged();
+    else if (!strncmp(a, "clockopt ", 9)) {
+        char id[16];
+        int p, w, ph, lo;
+        if (sscanf(a + 9, "%15s %d %d %d %d", id, &p, &w, &ph, &lo) != 5 || faceArg(id) < 0) {
+            Serial.println("[nav] clockopt <id> <player> <weather> <photo> <low>");
+            return true;
+        }
+        ClockFaceOpts o;
+        o.player = p != 0;
+        o.weather = w != 0;
+        o.photo = ph != 0;
+        o.low_light = lo != 0;
+        clockFaceSetOpts(faceArg(id), o, false);   // RAM only; re-applies a live clock
+    }
+    else if (!strncmp(a, "night ", 6)) {
+        clockFaceDevNight(!strcmp(a + 6, "auto") ? -1 : atoi(a + 6));
+    }
+    else if (!strncmp(a, "demo ", 5)) {
+        clockFaceDevDemo(atoi(a + 5) != 0);
+        if (clock_state == CLOCK_ACTIVE) clockStyleChanged();
+    }
+    else if (!strncmp(a, "pause ", 6)) {
+        clockFaceDevPause(atoi(a + 6) != 0);
+    }
+    else if (!strncmp(a, "time ", 5)) {
+        int h, m;
+        if (sscanf(a + 5, "%d:%d", &h, &m) == 2 && h >= 0 && h < 24 && m >= 0 && m < 60) clockFaceDevTime(h * 60 + m);
+        else clockFaceDevTime(-1);
+    }
+    else if (!strcmp(a, "fakephoto")) {
+        extern void clockDevFakePhoto(void);
+        clockDevFakePhoto();
     }
     else if (!strncmp(a, "lyr ", 4)) {
         lyrics_enabled = atoi(a + 4) != 0;
@@ -96,7 +147,11 @@ bool auraDevNavCommand(const char* cmd) {
         int t = atoi(a + 6);
         if (t >= 0 && t < THEME_COUNT) { toPlayer(); themeSet((uint8_t)t); }
     }
-    else { Serial.println("[nav] player|rooms|queue|sleep|library|update|set N|clock|theme N|boot|lyrics|scan"); return true; }
+    else {
+        Serial.println("[nav] player|rooms|queue|sleep|library|update|set N|clock|theme N|boot|lyrics|scan");
+        Serial.println("[nav] face ID|clockopt ID P W PH L|night 0|1|auto|demo 0|1|time HH:MM|off|pause 0|1|fakephoto");
+        return true;
+    }
     Serial.printf("[nav] %s\n", a);
     return true;
 }

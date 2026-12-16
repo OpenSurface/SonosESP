@@ -61,10 +61,12 @@ Then type a command on the serial port before `screenshot`:
 | `nav library` | The Library |
 | `nav update` | Settings → System, as the update popup opens it |
 | `nav set 0` … `nav set 5` | Settings: Appearance, Screen, Clock, Speakers, Network, System |
-| `nav clock` | The clock, now |
+| `nav clock` | The clock, now (when it is already up: re-applies the face at once) |
 | `nav boot` | The start-up screen (`nav player` dismisses it) |
 | `nav theme N` | Switch to theme N (0 Aura, 1 Immersive, 2 Amber) |
-| `nav face N` · `nav photo 0\|1` | Clock face N, photo background off or on, for this boot only |
+| `nav face ID` · `nav clockopt ID P W PH L` | Clock face by id or index; its Now playing, Weather, Photo and Low light options (0/1). Not saved |
+| `nav night 0\|1\|auto` · `nav time HH:MM\|off` | Force the clock's night state; a fixed displayed time |
+| `nav demo 0\|1` · `nav pause 0\|1` · `nav fakephoto` | Sample track and weather at 10:42 (no city); its paused state; a synthetic photo |
 | `nav lyrics` · `nav lyr 0\|1` | Made-up lyrics over the cover, now; lyrics off or on, not saved |
 | `nav toast` | The *Version 2.5.0 is ready* popup |
 | `nav bar rooms N` · `nav bar check N` | A search or update-check button frozen at N% |
