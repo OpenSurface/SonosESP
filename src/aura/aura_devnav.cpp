@@ -60,6 +60,14 @@ static void toPlayer(void) {
 bool auraDevNavCommand(const char* cmd) {
     if (strncmp(cmd, "nav ", 4) != 0) return false;
     const char* a = cmd + 4;
+    // The real boot screen, still waiting for the saved speaker (main.cpp,
+    // bootWaitTick), owns the screen until it hands over: loading scr_main
+    // under it would leave bootScreenActive() holding the loop back, and
+    // `nav boot` would orphan it. Only a dev-nav boot screen is ours to drive.
+    if (bootScreenActive() && !s_boot_up) {
+        Serial.println("[nav] boot screen still up - try again after the hand-off");
+        return true;
+    }
     resetScreenTimeout();   // keep auto-dim and the clock out of the capture
     if      (!strcmp(a, "player"))  toPlayer();
     else if (!strcmp(a, "rooms"))   { toPlayer(); auraShowRooms(); }
