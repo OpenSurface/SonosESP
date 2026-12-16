@@ -69,6 +69,9 @@ static uint32_t s_boot_wait_from_ms = 0;
 static bool     s_boot_landed       = false;  // rows final; the next tick hands over
 static const uint32_t BOOT_WAIT_POLL_MS = 250;
 static const uint32_t BOOT_WAIT_HOLD_MS = 300;  // result on screen before the fade, as setup's delay(300)
+// Past BOOT_SPEAKER_WAIT_MS, the longest the wait is stretched for something
+// already under way (a speaker found but its name behind a busy lock).
+static const uint32_t BOOT_WAIT_GRACE_MS = 10000;
 
 // The saved network's name, which is the name setup() shows for a join (it is
 // the one WiFi.begin() was given). Read from RAM: WiFi.SSID() is an RPC to the
@@ -83,51 +86,59 @@ static const char* bootSpeakersNone(void) {
     return WiFi.status() != WL_CONNECTED ? "Waiting for network" : "None - scan in Settings";
 }
 
-static void bootWaitTick(lv_timer_t* t) {
-    bootScreenGoLive();   // idempotent; the first tick is the first on LVGL's real clock
-
-    if (s_boot_landed) {
-        // The result has been on screen for BOOT_WAIT_HOLD_MS: hand over.
-        lv_timer_delete(t);
-        // Auto-dim and the clock count from the player appearing, not from
-        // power-on; the wait could otherwise dim the player as it arrives.
-        resetScreenTimeout();
-        bootScreenFinish(scr_main);
-        return;
-    }
-
-    if (s_boot_wifi_pending && WiFi.status() == WL_CONNECTED) bootWifiLand(true);
-
-    // A speaker is up once deferredDiscoveryTask has selected it and started
-    // the tasks; sonos_started is set last. The polling task owns the device
-    // Strings from then on, so the room is copied under deviceMutex. A busy
-    // lock just means the next tick.
-    String room;
-    bool found = false;
-    if (sonos_started) {
-        SonosDevice* dev = sonos.getCurrentDevice();
-        if (dev && xSemaphoreTake(sonos.getDeviceMutex(), pdMS_TO_TICKS(20))) {
-            room = dev->roomName;
-            xSemaphoreGive(sonos.getDeviceMutex());
-            found = true;
-        }
-    }
-    const uint32_t waited = millis() - s_boot_wait_from_ms;
-    if (!found && waited < BOOT_SPEAKER_WAIT_MS) return;
-
-    if (found) {
-        bootScreenCheck(BOOT_CHECK_SPEAKERS, room.length() ? room.c_str() : nullptr, true);
-        Serial.printf("[BOOT] Speaker found %lus after setup - handing over\n",
-                      (unsigned long)(waited / 1000));
-    } else {
-        if (s_boot_wifi_pending) bootWifiLand(false);
-        bootScreenCheck(BOOT_CHECK_SPEAKERS, bootSpeakersNone(), false);
-        Serial.printf("[BOOT] No speaker after %lus - handing over; the loop keeps retrying\n",
-                      (unsigned long)(BOOT_SPEAKER_WAIT_MS / 1000));
-    }
+// The rows are final: keep them on screen for BOOT_WAIT_HOLD_MS, then the
+// next tick hands over.
+static void bootWaitLanded(lv_timer_t* t) {
     s_boot_landed = true;
     lv_timer_set_period(t, BOOT_WAIT_HOLD_MS);
     lv_timer_reset(t);
+}
+
+static void bootWaitHandOver(lv_timer_t* t) {
+    lv_timer_delete(t);
+    // Auto-dim and the clock count from the player appearing, not from
+    // power-on; the wait could otherwise dim the player as it arrives.
+    resetScreenTimeout();
+    bootScreenFinish(scr_main);
+}
+
+static void bootWaitTick(lv_timer_t* t) {
+    bootScreenGoLive();   // idempotent; the first tick is the first on LVGL's real clock
+
+    if (s_boot_landed) { bootWaitHandOver(t); return; }
+
+    if (s_boot_wifi_pending && WiFi.status() == WL_CONNECTED) bootWifiLand(true);
+
+    const uint32_t waited = millis() - s_boot_wait_from_ms;
+
+    // A speaker is up once deferredDiscoveryTask has selected it and started
+    // the tasks; sonos_started is set last. That alone decides it was found.
+    // The polling task owns the device Strings from then on, so the room NAME
+    // is copied under deviceMutex; a busy lock only holds the name back to the
+    // next tick (bounded), it never turns a found speaker into a failure.
+    SonosDevice* dev = sonos_started ? sonos.getCurrentDevice() : nullptr;
+    if (dev) {
+        String room;
+        if (xSemaphoreTake(sonos.getDeviceMutex(), pdMS_TO_TICKS(20))) {
+            room = dev->roomName;
+            xSemaphoreGive(sonos.getDeviceMutex());
+        } else if (waited < BOOT_SPEAKER_WAIT_MS + BOOT_WAIT_GRACE_MS) {
+            return;
+        }
+        bootScreenCheck(BOOT_CHECK_SPEAKERS, room.length() ? room.c_str() : "Ready", true);
+        Serial.printf("[BOOT] Speaker found %lus after setup - handing over\n",
+                      (unsigned long)(waited / 1000));
+        bootWaitLanded(t);
+        return;
+    }
+
+    if (waited < BOOT_SPEAKER_WAIT_MS) return;
+
+    if (s_boot_wifi_pending) bootWifiLand(false);
+    bootScreenCheck(BOOT_CHECK_SPEAKERS, bootSpeakersNone(), false);
+    Serial.printf("[BOOT] No speaker after %lus - handing over; the loop keeps retrying\n",
+                  (unsigned long)(waited / 1000));
+    bootWaitLanded(t);
 }
 
 // From setup(), before mainAppTask exists, so creating the timer is safe.
