@@ -23,8 +23,9 @@
  * When setup() ends without the saved speaker, the screen stays up and keeps
  * searching (main.cpp, BOOT_SPEAKER_WAIT_MS). By then mainAppTask runs LVGL on
  * a real clock, so bootScreenGoLive() switches the other way: no pumping (it is
- * already inside lv_timer_handler), the waiting rings spin, and the final fade
- * is an lv_anim, so nothing here blocks the LVGL task.
+ * already inside lv_timer_handler), the waiting rings spin, the final fade
+ * is an lv_anim, so nothing here blocks the LVGL task, and a tap skips the
+ * wait (bootScreenTapped).
  */
 
 #include "ui_common.h"
@@ -64,6 +65,7 @@ static uint32_t  bt_shown_ms = 0;
 // Set by bootScreenGoLive(): LVGL now runs on mainAppTask (see the top).
 static bool      bt_live = false;
 static lv_obj_t* bt_next = nullptr;   // where the live fade lands
+static bool      bt_tapped = false;   // live only: the user asked to skip the wait
 
 // ── Frame pump ──────────────────────────────────────────────────────────────
 // Live, the caller is already inside lv_timer_handler() on a real clock, and
@@ -180,6 +182,7 @@ void bootScreenCreate(void) {
     auraInit();                     // idempotent; the neutral palette until a cover arrives
     bt_shown_ms = millis();
     bt_live = false;                // pumped mode until bootScreenGoLive()
+    bt_tapped = false;
     bt_scr = auraScreen();
     lv_screen_load(bt_scr);
 
@@ -236,12 +239,24 @@ void bootScreenCheck(BootCheck which, const char* value, bool ok) {
     bootPump(15);
 }
 
+// A tap anywhere on a live boot screen: only noted here; the wait's own timer
+// (main.cpp) acts on it, so the hand-off stays in one place. Every child is
+// non-clickable (auraBox, labels, the ring), so the press reaches the screen.
+static void onTap(lv_event_t*) {
+    bt_tapped = true;
+}
+
 void bootScreenGoLive(void) {
     if (!bt_scr || bt_live) return;
     bt_live = true;
     for (int i = 0; i < BOOT_CHECK_COUNT; i++) {
         if (bt_ring[i] && !lv_obj_has_flag(bt_ring[i], LV_OBJ_FLAG_HIDDEN)) spinStart(bt_ring[i]);
     }
+    lv_obj_add_event_cb(bt_scr, onTap, LV_EVENT_CLICKED, nullptr);
+}
+
+bool bootScreenTapped(void) {
+    return bt_live && bt_tapped;
 }
 
 bool bootScreenActive(void) {
@@ -256,7 +271,8 @@ void bootScreenStatus(const char* msg) {
         lv_label_set_text(bt_status, msg);
         lv_obj_set_hidden(bt_status, false);
     }
-    lv_refr_now(NULL);
+    // Live, this runs inside lv_timer_handler(), whose next refresh draws it.
+    if (!bt_live) lv_refr_now(NULL);
 }
 
 void bootScreenFinish(lv_obj_t* next) {

@@ -56,8 +56,13 @@ void bootScreenStatus(const char* msg);
 //   - waiting rings spin, since there is now a clock to spin them;
 //   - bootScreenCheck() only changes widgets;
 //   - bootScreenFinish() fades with an lv_anim and returns at once.
+//   - a tap anywhere on the screen is noted for bootScreenTapped().
 // Idempotent.
 void bootScreenGoLive(void);
+
+// True once the user has tapped the live boot screen to skip the wait. Never
+// true in pumped mode (setup() hands over on its own there).
+bool bootScreenTapped(void);
 
 // True from bootScreenCreate() until bootScreenFinish() has loaded the next
 // screen. mainAppTask holds back the player sync, auto-dim, the clock trigger

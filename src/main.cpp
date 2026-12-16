@@ -58,17 +58,19 @@ bool sonosDeferredLoadBusy() { return deferred_discovery_running; }
 //
 // It hands over through bootScreenFinish(scr_main), as setup() does, once a
 // speaker is running, or after BOOT_SPEAKER_WAIT_MS with the rows landed on
-// the same failure texts setup() uses. While the boot screen is up,
-// mainAppTask holds back everything that keys off the player being on screen
-// (see bootScreenActive() in its loop).
+// the same failure texts setup() uses, or at once when the user taps it.
+// While the boot screen is up, mainAppTask holds back everything that keys
+// off the player being on screen (see bootScreenActive() in its loop).
 // ============================================================================
 static bool     s_boot_may_wait     = false;  // saved Wi-Fi + cached speaker (setup decides)
 static bool     s_boot_wifi_pending = false;  // Wi-Fi row still on "Connecting..."
 static String   s_boot_ssid;                  // what the Wi-Fi row says once joined
 static uint32_t s_boot_wait_from_ms = 0;
 static bool     s_boot_landed       = false;  // rows final; the next tick hands over
+static bool     s_boot_hint         = false;  // "Tap to continue" shown
 static const uint32_t BOOT_WAIT_POLL_MS = 250;
 static const uint32_t BOOT_WAIT_HOLD_MS = 300;  // result on screen before the fade, as setup's delay(300)
+static const uint32_t BOOT_WAIT_HINT_MS = 5000; // "Tap to continue" from this far into the wait
 // Past BOOT_SPEAKER_WAIT_MS, the longest the wait is stretched for something
 // already under way: a cache load still in flight at the cap, or a speaker
 // found but its name behind a busy lock.
@@ -90,6 +92,7 @@ static const char* bootSpeakersNone(void) {
 // The rows are final: keep them on screen for BOOT_WAIT_HOLD_MS, then the
 // next tick hands over.
 static void bootWaitLanded(lv_timer_t* t) {
+    bootScreenStatus(nullptr);   // the "Tap to continue" hint has nothing left to skip
     s_boot_landed = true;
     lv_timer_set_period(t, BOOT_WAIT_HOLD_MS);
     lv_timer_reset(t);
@@ -108,9 +111,27 @@ static void bootWaitTick(lv_timer_t* t) {
 
     if (s_boot_landed) { bootWaitHandOver(t); return; }
 
-    if (s_boot_wifi_pending && WiFi.status() == WL_CONNECTED) bootWifiLand(true);
-
     const uint32_t waited = millis() - s_boot_wait_from_ms;
+
+    // A way out. When the speaker is gone for good (unplugged, replaced, a new
+    // IP the cache GET cannot follow) or Wi-Fi will not join, the wait helps
+    // nothing, and Settings and Search are on the other side of it. A tap
+    // hands over at once, rows as they are; the loop keeps retrying behind
+    // the player exactly as it does after the cap.
+    if (bootScreenTapped()) {
+        Serial.printf("[BOOT] Tapped after %lus - handing over; the loop keeps retrying\n",
+                      (unsigned long)(waited / 1000));
+        bootWaitHandOver(t);
+        return;
+    }
+    // Offered once the wait is clearly not a quick one, so a speaker that
+    // turns up in a few seconds never flashes the line past.
+    if (!s_boot_hint && waited >= BOOT_WAIT_HINT_MS) {
+        s_boot_hint = true;
+        bootScreenStatus("Tap to continue");
+    }
+
+    if (s_boot_wifi_pending && WiFi.status() == WL_CONNECTED) bootWifiLand(true);
 
     // A speaker is up once deferredDiscoveryTask has selected it and started
     // the tasks; sonos_started is set last. That alone decides it was found.
@@ -151,6 +172,7 @@ static void bootWaitTick(lv_timer_t* t) {
 static void bootWaitStart(void) {
     s_boot_wait_from_ms = millis();
     s_boot_landed = false;
+    s_boot_hint = false;
     lv_timer_create(bootWaitTick, BOOT_WAIT_POLL_MS, nullptr);
     Serial.printf("[BOOT] No speaker yet - searching on the boot screen for up to %lus\n",
                   (unsigned long)(BOOT_SPEAKER_WAIT_MS / 1000));
