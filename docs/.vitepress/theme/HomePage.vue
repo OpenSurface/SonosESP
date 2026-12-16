@@ -13,33 +13,34 @@ import KofiButton from './KofiButton.vue'
 
    Sampled values, docs/public/aura/*.webp:
      player            play disc   #EEE6DE   (ink on navy, so warm white)
-     clock-aura        colon       #FFAE73
      update-popup      play disc   #FFAE73
      settings-screen   slider fill #FFAE73
-     clock-duo-photo   play disc   #DEC993
-     clock-amber       minutes     #E7B252   (the Amber theme's own gold)
-     lyrics, rooms, queue, library, clock-duo/dial/quiet, the other settings
+     clock-aura, clock-aura-photo, clock-sleeve, clock-almanac, clock-orbit,
+     clock-hairline    play disc   #DF4732   (lifted to #F0715C, see `red`)
+     clock-tuner       digits      #F6B35A   (the Amber theme's own gold)
+     clock-aura-mono, lyrics, rooms, queue, library, the other settings
                        play disc   #EEE6DE   (a black and white cover)
    Every one of them is light enough to pass WCAG AA as text on the page's
-   #0B0B0C ground (the lowest, #E7B252, is 10.3:1), and the buttons filled with
-   them carry #14110E ink (10:1 or better). */
+   #0B0B0C ground, and the buttons filled with them carry #14110E ink. The one
+   exception is the red cover's #DF4732 (3.8:1), so `red` lifts it to #F0715C
+   (6.8:1) for the page; the captures keep the panel's own colour. */
 type Pal = { acc: string; tone: string; tone2: string }
 const PAL = {
   navy:   { acc: '#EEE6DE', tone: '#4F6BB5', tone2: '#2B3FA0' },
   orange: { acc: '#FFAE73', tone: '#C2470F', tone2: '#8E1F16' },
-  sand:   { acc: '#DEC993', tone: '#5B63B0', tone2: '#4F7F63' },
   mono:   { acc: '#EEE6DE', tone: '#8C8780', tone2: '#55524D' },
-  gold:   { acc: '#E7B252', tone: '#B87A20', tone2: '#7A4A12' },
+  gold:   { acc: '#F6B35A', tone: '#B87A20', tone2: '#7A4A12' },
+  red:    { acc: '#F0715C', tone: '#C2382A', tone2: '#7E1D14' },
 } satisfies Record<string, Pal>
 
 /* ── Hero: the slab cycles through three captures ────────────────────────── */
 const heroShots = [
-  { src: '/aura/clock-duo-photo.webp', pal: PAL.sand, name: 'Clock, Duo face',
-    alt: 'The Duo clock face over a photo of a lake at dusk: the album cover beside the time, the forecast and transport buttons' },
+  { src: '/aura/clock-aura-photo.webp', pal: PAL.red, name: 'Clock, Aura face',
+    alt: 'The Aura clock face over a photo of horses on a beach at dusk: a heavy hour and a light minute, the weather and the playing track' },
   { src: '/aura/player.webp', pal: PAL.navy, name: 'Player',
     alt: 'The SonosESP player: the album cover on the left, and on the right the room, the track, a progress bar, transport buttons and volume' },
-  { src: '/aura/clock-amber.webp', pal: PAL.gold, name: 'Clock, Amber face',
-    alt: 'The Amber clock face: stacked hour and minutes in white and gold, weather details and a mini player' },
+  { src: '/aura/clock-tuner.webp', pal: PAL.gold, name: 'Clock, Tuner face',
+    alt: 'The Tuner clock face: the time in gold, a day band and a track band with needles, the weather and a mini player' },
 ]
 const heroIdx = ref(0)
 const HERO_MS = 6000
@@ -56,10 +57,10 @@ function pickHero(i: number) { heroIdx.value = i; restartHero() }
 
 /* ── Cover colour: three tracks, three accents ───────────────────────────── */
 const records = [
-  { src: '/aura/clock-aura.webp', pal: PAL.orange, title: 'Blind', artist: 'Neurosis',
-    alt: 'The Aura clock face while Blind by Neurosis plays: an orange colon, an orange play disc and a warm brown ground' },
-  { src: '/aura/clock-duo-photo.webp', pal: PAL.sand, title: 'Almohada', artist: 'Cbarrgs',
-    alt: 'The Duo clock face while Almohada by Cbarrgs plays: a sand-coloured colon, play disc and progress bar' },
+  { src: '/aura/clock-aura.webp', pal: PAL.red, title: 'Resolution', artist: 'Thievery Corporation',
+    alt: 'The Aura clock face while Resolution by Thievery Corporation plays: a red play disc and progress bar on a dark warm ground' },
+  { src: '/aura/clock-aura-mono.webp', pal: PAL.mono, title: 'Hopopono', artist: 'GoGo Penguin',
+    alt: 'The Aura clock face while Hopopono by GoGo Penguin plays: a black and white cover, so a warm white play disc and progress bar' },
   { src: '/aura/player.webp', pal: PAL.navy, title: 'Le miroir', artist: 'Alcest',
     alt: 'The player while Le miroir by Alcest plays: a warm white play disc and progress bar on a near-black ground' },
 ]
@@ -67,16 +68,18 @@ const recIdx = ref(0)
 
 /* ── Clock faces ─────────────────────────────────────────────────────────── */
 const faces = [
-  { src: '/aura/clock-aura.webp', pal: PAL.orange, name: 'Aura',
-    alt: 'The Aura clock face: large digits, an hourly forecast and a mini player' },
-  { src: '/aura/clock-duo.webp', pal: PAL.mono, name: 'Duo',
-    alt: 'The Duo clock face: the album cover, the time, the forecast and transport buttons' },
-  { src: '/aura/clock-dial.webp', pal: PAL.mono, name: 'Dial',
-    alt: 'The Dial clock face: an analogue clock, the date and weather, and the current track with transport buttons' },
-  { src: '/aura/clock-quiet.webp', pal: PAL.mono, name: 'Quiet',
-    alt: 'The Quiet clock face: the time in large digits and one line naming the current track' },
-  { src: '/aura/clock-amber.webp', pal: PAL.gold, name: 'Amber',
-    alt: 'The Amber clock face: stacked hour and minutes, weather details, a mini player and an hourly forecast' },
+  { src: '/aura/clock-aura.webp', pal: PAL.red, name: 'Aura',
+    alt: 'The Aura clock face: a heavy hour and a light minute, the date, the weather and the playing track' },
+  { src: '/aura/clock-sleeve.webp', pal: PAL.red, name: 'Sleeve',
+    alt: 'The Sleeve clock face: the album cover fills the left half, the time, the date and the weather beside it' },
+  { src: '/aura/clock-almanac.webp', pal: PAL.red, name: 'Almanac',
+    alt: 'The Almanac clock face: the time under a sun arc for the day, the forecast along it, the playing track below' },
+  { src: '/aura/clock-tuner.webp', pal: PAL.gold, name: 'Tuner',
+    alt: 'The Tuner clock face: the time in gold, a day band and a track band with needles, and the weather' },
+  { src: '/aura/clock-orbit.webp', pal: PAL.red, name: 'Orbit',
+    alt: 'The Orbit clock face: clock hands inside a ring that shows the track, with the date, the weather and the track beside it' },
+  { src: '/aura/clock-hairline.webp', pal: PAL.red, name: 'Hairline',
+    alt: 'The Hairline clock face: a light time over one thin line that shows the track, the date and the weather above' },
 ]
 const faceIdx = ref(0)
 /* The two pickers above step by themselves while their section owns the page,
@@ -100,8 +103,8 @@ const pages = [
     note: 'Brightness, auto-dim, night mode.',
     alt: 'Settings, Screen: a brightness slider, auto-dim times, a dim level and night mode' },
   { name: 'Clock', src: '/aura/settings-clock.webp', pal: PAL.mono,
-    note: 'When the clock shows, the face, 24-hour time, photo background.',
-    alt: 'Settings, Clock: when to show the clock, the delay, the face, 24-hour time and the photo background switch' },
+    note: 'When the clock shows, the face and what each face shows.',
+    alt: 'Settings, Clock: when to show the clock, the delay, Return to the player, and the face with its Now playing switch' },
   { name: 'Speakers', src: '/aura/settings-speakers.webp', pal: PAL.mono,
     note: 'The room this panel controls, its volume, its group.',
     alt: 'Settings, Speakers: the Living Room speaker with its volume, and a button to find other speakers' },
@@ -393,9 +396,9 @@ const one = (src: string, alt: string) => [{ src, alt }]
           <header class="sh center" data-rv>
             <h2>Clock faces</h2>
             <p class="lede">
-              Five faces. The clock can show when music pauses, when it stops,
-              or after a set time without a touch. Options: photo background,
-              weather, night mode.
+              Six faces. The clock can show when music pauses, when it stops,
+              or after a set time without a touch. Each face has its own
+              switches: player, weather, photo background, low light.
             </p>
           </header>
           <div class="faces-stage">

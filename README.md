@@ -52,7 +52,7 @@ SonosESP is a dedicated Sonos remote that sits on a shelf, a desk or a bedside t
 
 - Album art, and since 2.5.0 the **Aura** look: one colour from the cover repaints the whole screen (the player, the drawers, the clock and Settings) and fades to the next on a track change. Immersive fills the screen with the cover's colour; Amber keeps its own warm palette.
 - Synced lyrics from [LRCLIB](https://lrclib.net/), shown on Aura as a reel over the cover that slides line by line. No API key needed.
-- Three player themes (Aura, Immersive and Amber) and five clock faces (Aura, Duo, Dial, Quiet and Amber). See [Player themes](#player-themes) and [Clock faces](#clock-faces).
+- Three player themes (Aura, Immersive and Amber) and six clock faces (Aura, Sleeve, Almanac, Tuner, Orbit and Hairline), each with its own switches for the player, the weather, a photo background and low light at night. See [Player themes](#player-themes) and [Clock faces](#clock-faces).
 - A clock with weather from [Open-Meteo](https://open-meteo.com/) and a daily photo background from Bing. It can come up when the panel is resting, or be the home screen.
 - Auto-dim after a quiet spell, and a night mode that keeps the screen darker or off between two times.
 - Accented titles and artists display properly (Beyoncé, Björk, Sigur Rós).
@@ -73,11 +73,11 @@ SonosESP is a dedicated Sonos remote that sits on a shelf, a desk or a bedside t
   </tr>
   <tr>
     <td width="50%"><img src="docs/public/aura/library.webp" alt="The Library: tiles for Favorites, Sonos Playlists, Internet Radio, Music Library, Music Shares and Line-In"/></td>
-    <td width="50%"><img src="docs/public/aura/clock-duo.webp" alt="The Duo clock face: the album cover beside a large clock, the weather and an hourly forecast, with play controls"/></td>
+    <td width="50%"><img src="docs/public/aura/clock-sleeve.webp" alt="The Sleeve clock face: the album cover fills the left half, the time, the date and the weather beside it"/></td>
   </tr>
   <tr>
     <td align="center"><sub>The Library</sub></td>
-    <td align="center"><sub>The Duo clock face</sub></td>
+    <td align="center"><sub>The Sleeve clock face</sub></td>
   </tr>
 </table>
 
@@ -237,28 +237,33 @@ All three have the sleep timer and the battery indicator. Aura replaced the old 
 
 ## Clock faces
 
-The clock is off by default. Turn it on in **Settings → Clock → Show the clock**, and choose a look under **Face**, which shows a preview of each. Every face can show the daily photo background and the weather. You can also make the clock your home screen: **Settings → Appearance → Home screen → Clock with player**. Tap it for the player, and it comes back 15 seconds after your last touch.
+The clock is off by default. Turn it on in **Settings → Clock → Show the clock**, and choose a look under **Face**, which shows a preview of each. You can also make the clock your home screen: **Settings → Appearance → Home screen → Clock with player**. Tap it for the player, and it comes back 15 seconds after your last touch.
 
 | Face | Look |
 |---|---|
-| **Aura** | Big digits, the forecast and the player |
-| **Duo** *(default)* | The cover beside the clock, with play controls |
-| **Dial** | Hands, with the track around the rim |
-| **Quiet** | Just the time |
-| **Amber** | Warm flat clock with weather, a forecast and the paused track. Matches the Amber player |
+| **Aura** *(default)* | A heavy hour and a light minute, in the cover's colour |
+| **Sleeve** | The cover fills half the screen, the time beside it |
+| **Almanac** | The day as a sun arc, with the forecast on it |
+| **Tuner** | Warm hi-fi bands with a needle. Matches the Amber player |
+| **Orbit** | Clock hands inside a ring that is the track |
+| **Hairline** | A light time and one thin line |
+
+Each face has four switches of its own under the face in **Settings → Clock**: **Now playing** (cover, track and play controls), **Weather**, **Photo background** (Bing's daily photo) and **Low light at night** (a dim red version inside the night hours). The face rearranges itself for whatever is switched off.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/public/aura/clock-aura.webp" alt="The Aura clock face: large digits, the date, the weather and a six-hour forecast, with the playing track at the bottom"/></td>
-    <td width="50%"><img src="docs/public/aura/clock-dial.webp" alt="The Dial clock face: an analogue clock beside the date, the weather and the playing track"/></td>
+    <td width="50%"><img src="docs/public/aura/clock-aura.webp" alt="The Aura clock face: a heavy hour and a light minute, the date, the weather and the playing track at the bottom"/></td>
+    <td width="50%"><img src="docs/public/aura/clock-orbit.webp" alt="The Orbit clock face: clock hands inside a ring that shows the track's progress, with the date, the weather and the track beside it"/></td>
   </tr>
   <tr>
     <td align="center"><sub>Aura</sub></td>
-    <td align="center"><sub>Dial</sub></td>
+    <td align="center"><sub>Orbit</sub></td>
   </tr>
 </table>
 
-With a sleep timer running, the Aura face shows when the music stops, for example **Until 22:15** (Amber shows **UNTIL 22:15**). The play controls on the faces work without leaving the clock; tap anywhere else to go back to the player. Panels on the StandBy, Orbit, Monolith or Horizon faces, which were removed in 2.5.0, move to Duo. More in the [themes guide](https://opensurface.github.io/SonosESP/guide/themes).
+The play controls on the faces work without leaving the clock; tap anywhere else to go back to the player. Turn on **Settings → Clock → Return to the player** and the panel also goes back to the player by itself when music starts.
+
+After the update to the new faces, each panel keeps the nearest look: Aura stays Aura, Duo becomes Sleeve, Dial becomes Orbit, Quiet becomes Hairline and Amber becomes Tuner. A panel that never picked a face was on Duo and moves to Sleeve. Your photo background setting moves to the face you are on; on a new panel it starts off. Rolling back to 2.5.x picks a different face. More in the [themes guide](https://opensurface.github.io/SonosESP/guide/themes).
 
 ## Updating
 

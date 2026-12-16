@@ -97,30 +97,32 @@ listed under [Limitations](#limitations).
 - **Clock screensaver.** It is off until you set
   **Settings → Clock → Show the clock**. You can have it appear after a period
   of inactivity (5 minutes by default), whenever the music is paused, or when
-  it is stopped. There are five faces: Aura, Duo (the default), Dial, Quiet and
-  Amber. Most of them keep play controls on the clock, so you can pause or skip
-  without leaving it.
+  it is stopped. There are six faces: Aura (the default), Sleeve, Almanac,
+  Tuner, Orbit and Hairline. Each has its own switches for the player, the
+  weather, a photo background and a dim red look at night, and the face
+  rearranges itself for what is off. With the player on, you can pause or skip
+  without leaving the clock. **Return to the player** (off by default) goes
+  back to the full-screen player when music starts.
 - **Clock as home screen.** Set **Settings → Appearance → Home screen** to
   **Clock with player** and the panel rests on the clock. Tap it for the
   player; it comes back 15 seconds after your last touch.
 - **Weather.** Current temperature and conditions and a 6-hour forecast, from
-  [Open-Meteo](https://open-meteo.com/). When nothing is playing, the Aura face
-  adds sunrise, sunset, humidity and wind; the Amber face also shows how warm
-  it feels and the UV index. No API key needed. Pick a city or enter
+  [Open-Meteo](https://open-meteo.com/), with today's high and low and the
+  sunrise and sunset. Almanac draws the day as the sun's arc with the forecast
+  on it; Tuner also shows how warm it feels. No API key needed. Pick a city or enter
   coordinates yourself, or let the panel guess your location from your
   internet connection.
 - **Photo backgrounds.** The clock can sit on Bing's daily photograph. Choose a
   region, or shuffle all of them, and how often it changes.
-- **Sleep timer on the clock.** With a sleep timer running, the Aura clock face
-  shows **Until** and the time the music stops (the Amber face shows
-  **UNTIL**).
+- **Sleep timer on the clock.** With a sleep timer running, the clock faces
+  show **Until** and the time the music stops.
 - **Clock on the player.** On Aura, the line under the cover shows the time,
   the date and the weather instead of the next track. It is on by default;
   switch it with **Settings → Appearance → Clock on the player**. On Amber the
   same switch puts a clock on the shelf under the artwork, in place of the
   lyrics.
 
-![The Duo clock face over the day's Bing photo, with the album cover, the time, the weather and play controls](/aura/clock-duo-photo.webp)
+![The Aura clock face over the day's Bing photo, with the time, the date, the weather and the playing track](/aura/clock-aura-photo.webp)
 
 ## Brightness and night mode
 

@@ -1,6 +1,6 @@
 ---
 title: Player themes and clock faces
-description: SonosESP has three now-playing themes, led by Aura, which takes its colours from the album cover, and five clock faces, with Duo as the default. See what each looks like, how to switch, and how to make the clock your home screen.
+description: SonosESP has three now-playing themes, led by Aura, which takes its colours from the album cover, and six clock faces, with Aura as the default. See what each looks like, how to switch, and how to make the clock your home screen.
 ---
 
 # Themes and clock faces
@@ -128,12 +128,16 @@ the screen:
 | **When paused** | After the wait, only while nothing is playing |
 | **When stopped** | After the wait, only when nothing is loaded at all |
 
-![Settings, Clock: Show the clock, After, Face, 24-hour time and Photo background](/aura/settings-clock.webp)
+![Settings, Clock: Show the clock, After, Return to the player, then the Face with its Now playing, Weather, Photo background and Low light at night switches](/aura/settings-clock.webp)
 
-Touch the screen to go back to the player. With **When paused** or **When
-stopped**, the clock also closes by itself when music starts. The play
-controls on the Aura, Duo, Dial and Amber faces work without leaving the
-clock.
+Touch the screen to go back to the player. Music starting does not close
+the clock on its own, because the faces carry the player. If you would
+rather see the full player (and the lyrics) as soon as something plays, turn
+on **Return to the player** (off by default): when your speaker starts
+playing while the clock is up, the panel goes back to the full-screen
+player. With the clock as your home screen, it then also waits until the
+music stops before it comes back. The play controls on the faces work
+without leaving the clock.
 
 ::: tip Check your time zone
 The clock starts on UTC. Pick your zone in **Settings → Clock → Time zone**.
@@ -152,46 +156,66 @@ an open drawer.
 ### Clock faces
 
 Tap **Face** in **Settings → Clock** to see a preview of each. There are
-five, listed here in the order the panel shows them:
+six, listed here in the order the panel shows them:
 
 | Face | What it looks like |
 |---|---|
-| **Aura** | Big digits, the forecast and the player |
-| **Duo** *(default)* | The cover beside the clock, with play controls |
-| **Dial** | Hands, with the track around the rim |
-| **Quiet** | Just the time |
-| **Amber** | A warm, flat clock with the weather, the forecast and the paused track |
+| **Aura** *(default)* | A heavy hour and a light minute, in the cover's colour |
+| **Sleeve** | The cover fills half the screen, the time beside it |
+| **Almanac** | The day as a sun arc, with the forecast on it |
+| **Tuner** | Warm hi-fi bands with a needle. Matches the Amber player |
+| **Orbit** | Clock hands inside a ring that is the track |
+| **Hairline** | A light time and one thin line |
 
-![The Aura clock face: large digits, the date, the weather and a six-hour forecast, with the playing track at the bottom](/aura/clock-aura.webp)
+![The Aura clock face: a heavy hour and a light minute, the date, the weather and the playing track at the bottom](/aura/clock-aura.webp)
 
-![The Duo clock face: the album cover beside the clock, the weather and an hourly forecast, with play controls](/aura/clock-duo.webp)
+![The Sleeve clock face: the album cover fills the left half, the time, the date and the weather beside it](/aura/clock-sleeve.webp)
 
-![The Dial clock face: an analogue clock beside the date, the weather and the playing track](/aura/clock-dial.webp)
+![The Almanac clock face: the time over a sun arc for the day, the forecast placed along it, the playing track at the bottom](/aura/clock-almanac.webp)
 
-![The Quiet clock face: just the time and date, with the playing track in small type](/aura/clock-quiet.webp)
+![The Tuner clock face: warm amber bands like a hi-fi tuner, the time, the weather and a needle](/aura/clock-tuner.webp)
 
-![The Amber clock face: stacked hours and minutes, the weather in detail, the playing track and an hourly forecast](/aura/clock-amber.webp)
+![The Orbit clock face: clock hands inside a ring that shows the track's progress, with the date, the weather and the track beside it](/aura/clock-orbit.webp)
 
-With a sleep timer running, the Aura face shows when the music will stop, for
-example **Until 22:15**. The Amber face shows **UNTIL 22:15**.
+![The Hairline clock face: a light time over one thin line, the date and the weather on the line's two ends](/aura/clock-hairline.webp)
 
-The StandBy, Orbit, Monolith and Horizon faces were removed in 2.5.0. A
-panel that used one of them moves to Duo, the face that keeps the clock and
-the player together. A panel on the Amber face keeps it.
+#### Your own mix
+
+Under the face in **Settings → Clock**, each face has four switches of its
+own. The face rearranges itself for whatever you switch off:
+
+- **Now playing**: the cover, the track and the play controls.
+- **Weather**: the temperature and the forecast. It also needs the
+  **Weather** switch further down.
+- **Photo background**: Bing's daily photo behind this face.
+- **Low light at night**: a dim red version of the face inside the night
+  hours set in **Settings → Screen**. Off keeps the day look all night.
+
+With a sleep timer running, the faces show when the music will stop, for
+example **Until 22:15**.
+
+#### Coming from an older version
+
+The faces before this version were replaced, and each panel keeps the
+nearest look: Aura stays Aura, Duo becomes Sleeve, Dial becomes Orbit, Quiet
+becomes Hairline and Amber becomes Tuner. A panel that never picked a face was
+on Duo and moves to Sleeve. The old **Photo background** setting moves to the
+face you are on. On a new panel the face is Aura and the photo starts off.
+Rolling back to 2.5.x picks a different face, so check **Face** if you do.
 
 ### Photo background
 
 Every face can sit on a photo. The photos are Bing's daily photography,
 fetched over the internet. In **Settings → Clock** you can:
 
-- turn **Photo background** on or off (it starts on);
+- turn **Photo background** on or off for the face you picked (it starts off);
 - pick a **Region**: Shuffle all, or one of United States, United Kingdom,
   Canada, Australia, India, Germany, France, Spain, Italy, Brazil, Japan or
   China. Each region has its own set of pictures;
 - set **New photo every**: 1, 2, 5, 10, 15, 20, 30, 45 or 60 minutes, 10 by
   default.
 
-![The Duo clock face over the day's Bing photo](/aura/clock-duo-photo.webp)
+![The Aura clock face over the day's Bing photo](/aura/clock-aura-photo.webp)
 
 ### Weather
 
