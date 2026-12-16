@@ -1062,6 +1062,11 @@ void checkClockTrigger() {
             // Not re-triggering soon after a manual dismiss
             if (!dev_force && millis() - last_clock_exit_ms < CLOCK_EXIT_COOLDOWN_MS) return;
             if (!dev_force && clock_mode == CLOCK_MODE_DISABLED) return;
+            // Only from the player. Leaving the clock always loads the player,
+            // so coming up over Settings, the Library or an open drawer would
+            // throw away the page (or a half-typed password). The old Home
+            // screen clock had this rule; every mode has it now.
+            if (!dev_force && (!scr_main || lv_screen_active() != scr_main || auraDrawerOpen())) return;
 
             // Periodic debug: which condition is blocking the screensaver.
             //
