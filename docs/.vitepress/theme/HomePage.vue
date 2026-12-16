@@ -17,8 +17,9 @@ import KofiButton from './KofiButton.vue'
      settings-screen   slider fill #FFAE73
      settings-appearance, settings-clock, settings-system
                        pill fill   #FE9274   (an orange cover in the mini player)
-     clock-aura, clock-aura-photo, clock-sleeve, clock-almanac, clock-orbit,
+     clock-aura, clock-aura-photo, clock-sleeve, clock-orbit,
      clock-hairline    play disc   #A57264   (lifted to #C48C7B, see `clay`)
+     clock-almanac     play disc   #CE7A2A   (an amber cover, see `ember`)
      clock-tuner       digits      #F6B35A   (the Amber theme's own gold)
      clock-aura-mono, lyrics, rooms, queue, library, settings-speakers
                        play disc   #EEE6DE   (a black and white cover)
@@ -26,7 +27,8 @@ import KofiButton from './KofiButton.vue'
    #0B0B0C ground, and the buttons filled with them carry #14110E ink. The
    terracotta cover's #A57264 only just passes (4.9:1, and 4.6:1 under button
    ink), so `clay` lifts it to #C48C7B (6.9:1) for the page; the captures keep
-   the panel's own colour. */
+   the panel's own colour. The Almanac's #CE7A2A passes as it is (6.0:1, and
+   5.8:1 under button ink). */
 type Pal = { acc: string; tone: string; tone2: string }
 const PAL = {
   navy:   { acc: '#EEE6DE', tone: '#4F6BB5', tone2: '#2B3FA0' },
@@ -35,6 +37,7 @@ const PAL = {
   mono:   { acc: '#EEE6DE', tone: '#8C8780', tone2: '#55524D' },
   gold:   { acc: '#F6B35A', tone: '#B87A20', tone2: '#7A4A12' },
   clay:   { acc: '#C48C7B', tone: '#8A5446', tone2: '#4E2C24' },
+  ember:  { acc: '#CE7A2A', tone: '#9A4E14', tone2: '#50200A' },
 } satisfies Record<string, Pal>
 
 /* ── Hero: the slab cycles through three captures ────────────────────────── */
@@ -76,7 +79,7 @@ const faces = [
     alt: 'The Aura clock face: a heavy hour and a light minute, the date, the weather and the playing track' },
   { src: '/aura/clock-sleeve.webp', pal: PAL.clay, name: 'Sleeve',
     alt: 'The Sleeve clock face: the album cover fills the left half, the time, the date and the weather beside it' },
-  { src: '/aura/clock-almanac.webp', pal: PAL.clay, name: 'Almanac',
+  { src: '/aura/clock-almanac.webp', pal: PAL.ember, name: 'Almanac',
     alt: 'The Almanac clock face: the time under a sun arc for the day, the forecast along it, the playing track below' },
   { src: '/aura/clock-tuner.webp', pal: PAL.gold, name: 'Tuner',
     alt: 'The Tuner clock face: the time in gold, a day band and a track band with needles, and the weather' },

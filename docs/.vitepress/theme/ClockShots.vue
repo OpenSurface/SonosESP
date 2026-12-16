@@ -7,9 +7,10 @@ import AuraFrame from './AuraFrame.vue'
    - set="aura":  one face, four ways: what its switches change.
    `acc` and `tone` light each frame from behind: the accent the panel painted
    in that capture (the cover's terracotta, lifted for the page as on the home
-   page; Tuner's own gold; the night face's dim red). */
+   page; the Almanac's amber cover; Tuner's own gold; the night face's dim red). */
 type Item = { name: string; src: string; alt: string; acc: string; tone: string }
 const CLAY = { acc: '#C48C7B', tone: '#8A5446' }
+const EMBER = { acc: '#CE7A2A', tone: '#9A4E14' }
 const GOLD = { acc: '#F6B35A', tone: '#B87A20' }
 const NIGHT = { acc: '#B85A46', tone: '#6E2A1E' }
 
@@ -19,7 +20,7 @@ const SETS: Record<'faces' | 'aura', Item[]> = {
       alt: 'The Aura clock face: a heavy hour and a light minute, the date, the weather and the playing track at the bottom' },
     { name: 'Sleeve', src: '/aura/clock-sleeve.webp', ...CLAY,
       alt: 'The Sleeve clock face: the album cover fills the left half, the time, the date and the weather beside it' },
-    { name: 'Almanac', src: '/aura/clock-almanac.webp', ...CLAY,
+    { name: 'Almanac', src: '/aura/clock-almanac.webp', ...EMBER,
       alt: 'The Almanac clock face: the time under a sun arc for the day, the forecast placed along it, the playing track at the bottom' },
     { name: 'Tuner', src: '/aura/clock-tuner.webp', ...GOLD,
       alt: 'The Tuner clock face: the time in gold, a day band and a track band with needles, the weather and a small player' },
