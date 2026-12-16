@@ -98,27 +98,29 @@ listed under [Limitations](#limitations).
   **Settings → Clock → Show the clock**. You can have it appear after a period
   of inactivity (5 minutes by default), whenever the music is paused, or when
   it is stopped. There are six faces: Aura (the default), Sleeve, Almanac,
-  Tuner, Orbit and Hairline. Each has its own switches for the player, the
-  weather, a photo background and a dim red look at night, and the face
-  rearranges itself for what is off. With the player on, you can pause or skip
-  without leaving the clock. **When music starts** decides what happens when
-  music starts while the clock is up: **Keep the clock** (the default) or
-  **Show the player**.
+  Tuner, Orbit and Hairline. Each has its own switches: **Now playing**,
+  **Weather**, **Photo background** and **Low light at night**, and the face
+  rearranges itself for what is off. With Now playing on, you can pause or
+  skip without leaving the clock. The clock only comes up from the player,
+  never over Settings, the Library or an open drawer. **When music starts**
+  decides what happens when music starts while the clock is up: **Keep the
+  clock** (the default) or **Show the player**.
 - **A panel that rests on the clock.** Set **Show the clock** to
   **On inactivity**, **After** to 1 minute and **When music starts** to
   **Keep the clock**. The clock comes back a minute after your last touch,
   playing or not, and when music starts from the Sonos app the clock stays up
   and, with the face's **Now playing** on (the default), shows the track.
-- **Weather.** Current temperature and conditions and a 6-hour forecast, from
-  [Open-Meteo](https://open-meteo.com/), with today's high and low and the
-  sunrise and sunset. Almanac draws the day as the sun's arc with the forecast
-  on it; Tuner also shows how warm it feels. No API key needed. Pick a city or enter
-  coordinates yourself, or let the panel guess your location from your
-  internet connection.
+- **Weather.** The temperature and conditions, and on every face but
+  Hairline today's high and low, from [Open-Meteo](https://open-meteo.com/),
+  with no account or key. Almanac adds the coming hours on its sun arc, with
+  sunrise and sunset; Orbit shows sunrise and sunset when Now playing is off;
+  Tuner shows the next sunrise or sunset; Sleeve and Tuner add how warm it
+  feels. Pick a city or enter coordinates, or let the panel guess your
+  location from your internet connection.
 - **Photo backgrounds.** The clock can sit on Bing's daily photograph. Choose a
   region, or shuffle all of them, and how often it changes.
-- **Sleep timer on the clock.** With a sleep timer running, the clock faces
-  show **Until** and the time the music stops.
+- **Sleep timer on the clock.** At night, with **Low light at night** and
+  **Now playing** on, Hairline's line shows how long the sleep timer has left.
 - **Clock on the player.** On Aura, the line under the cover shows the time,
   the date and the weather instead of the next track. It is on by default;
   switch it with **Settings → Appearance → Clock on the player**. On Amber the

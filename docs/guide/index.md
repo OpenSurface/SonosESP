@@ -15,7 +15,7 @@ description: "The SonosESP documentation: features, install, first-time setup, h
 ## Using it
 
 - [Music sources](/guide/sources): what the Library can browse and play.
-- [Themes](/guide/themes): the three themes, the drawers and the clock faces.
+- [Themes and clock faces](/guide/themes): the three themes, the drawers, and the six clock faces with their switches.
 - [Updating](/guide/updates): updates over Wi-Fi, Stable and Nightly.
 
 ## Help

@@ -49,7 +49,7 @@ If it doesn't connect, a line under the password box says why:
 |---|---|
 | Authentication failed. Check the password and try again. | The password is wrong. It is case-sensitive. |
 | Network not found. Move closer or scan again. | The panel can't see that network any more. Move closer and scan again. |
-| Timed out. Check the password and try again. | The router didn't finish connecting. Check the password and retry. |
+| Still trying in the background. If it does not join in a minute, check the password. | The router has not let the panel in yet. Mesh routers can take up to a minute. Wait; it keeps trying and saves the password when it gets in. If it never joins, type the password again. |
 | Connection lost. Try again. | The connection dropped. Try again. |
 | Could not connect. Try again. | Something else went wrong. Try again, and check the router if it keeps happening. |
 
@@ -61,7 +61,9 @@ sorts it.
 
 Hidden networks don't appear in the scan, and networks that need you to log in on
 a web page (common for guest Wi-Fi) won't work. On a mesh system with several
-access points, the panel joins the strongest one.
+access points, the panel joins the strongest one. Some mesh routers ignore a
+new device's first try; the panel tries again after 15 seconds and waits up
+to 45.
 :::
 
 ## 3. Find your Sonos speakers

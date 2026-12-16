@@ -144,8 +144,9 @@ The **After** slider sets the wait: 5 minutes by default, anything from 1 to
 
 Choose the look under **Face**. There are six faces: Aura (the default),
 Sleeve, Almanac, Tuner, Orbit and Hairline. Under the face, four switches
-of its own turn the player, the weather, a daily photo from Bing and the
-dim night look on or off.
+of its own turn **Now playing**, **Weather**, **Photo background** and
+**Low light at night** on or off. Low light at night needs **Night mode** on
+in **Settings → Screen**.
 If you want the clock most of the time, choose **On inactivity**, set
 **After** to 1 minute and leave **When music starts** on **Keep the clock**.
 See [Themes](/guide/themes).

@@ -1,15 +1,16 @@
 # Aura screenshots
 
-Captures from a 4" panel running SonosESP 2.5.0 (800x480 design space),
-taken over USB with the development build's screenshot command. They are the
-real screen, not mock-ups.
+Captures from a 4" panel (800x480), taken over USB with the development
+build's screenshot command (see [docs/SCREENSHOT.md](../../SCREENSHOT.md)).
+They are the real screen, not mock-ups.
 
-The clock faces (`clock-*.webp`) and `settings-clock.webp` were captured on a
-7" panel (1024x600) running the new clock faces, scaled to 480 px high and
-cropped to 800x480 from the centre.
+The clock faces (`clock-*.webp`) and `settings-appearance.webp`,
+`settings-clock.webp` and `settings-system.webp` come from a 7" panel
+(1024x600), scaled to 480 px high and cropped to 800x480 from the centre.
 
 The lyrics on these screens are made up for the capture (the development
-build's `nav lyrics`), so no song's words are reproduced here.
+build's `nav lyrics`), so no song's words are reproduced here. Most clock
+faces show the development build's sample weather, not a live forecast.
 
 ## Rights
 

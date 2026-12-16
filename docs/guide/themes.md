@@ -1,6 +1,6 @@
 ---
 title: Player themes and clock faces
-description: SonosESP has three now-playing themes, led by Aura, which takes its colours from the album cover, and six clock faces, with Aura as the default. See what each looks like, how to switch, and how to make the clock your home screen.
+description: SonosESP has three now-playing themes, led by Aura, which takes its colours from the album cover, and six clock faces, each with its own switches for the track, the weather, a photo and night. See what each looks like and how to switch.
 ---
 
 # Themes and clock faces
@@ -125,7 +125,10 @@ the screen:
 | **When paused** | After the wait, only while nothing is playing |
 | **When stopped** | After the wait, only when nothing is loaded at all |
 
-![Settings, Clock: Show the clock, After, When music starts, then the Face with its Now playing, Weather, Photo background and Low light at night switches](/aura/settings-clock.webp)
+![Settings, Clock: Show the clock, After and When music starts, then the Face](/aura/settings-clock.webp)
+
+The clock only comes up from the player, never over Settings, the Library
+or an open drawer such as Rooms, so nothing you were doing there is lost.
 
 Touch the screen to go back to the player. The play controls on the faces
 work without leaving the clock.
@@ -143,13 +146,13 @@ The clock starts on UTC. Pick your zone in **Settings → Clock → Time zone**.
 For a 12-hour clock, turn off **24-hour time** in the same section.
 :::
 
-### The clock as home
+### Resting on the clock
 
 To have the panel rest on the clock, set **Show the clock** to
 **On inactivity**, **After** to 1 minute and **When music starts** to
 **Keep the clock**. Leave **Now playing** on for the face. The clock then
-comes back a minute after your last touch, playing or not, and shows what is
-playing. Tap it for the player.
+comes back a minute after your last touch on the player, playing or not, and
+shows what is playing. Tap it for the player.
 
 ### Clock faces
 
@@ -165,17 +168,7 @@ six, listed here in the order the panel shows them:
 | **Orbit** | Clock hands inside a ring that is the track |
 | **Hairline** | A light time and one thin line |
 
-![The Aura clock face: a heavy hour and a light minute, the date, the weather and the playing track at the bottom](/aura/clock-aura.webp)
-
-![The Sleeve clock face: the album cover fills the left half, the time, the date and the weather beside it](/aura/clock-sleeve.webp)
-
-![The Almanac clock face: the time over a sun arc for the day, the forecast placed along it, the playing track at the bottom](/aura/clock-almanac.webp)
-
-![The Tuner clock face: warm amber bands like a hi-fi tuner, the time, the weather and a needle](/aura/clock-tuner.webp)
-
-![The Orbit clock face: clock hands inside a ring that shows the track's progress, with the date, the weather and the track beside it](/aura/clock-orbit.webp)
-
-![The Hairline clock face: a light time over one thin line, the date and the weather on the line's two ends](/aura/clock-hairline.webp)
+<ClockShots />
 
 #### Your own mix
 
@@ -186,20 +179,40 @@ own. The face rearranges itself for whatever you switch off:
 - **Weather**: the temperature and the forecast. It also needs the
   **Weather** switch further down.
 - **Photo background**: Bing's daily photo behind this face.
-- **Low light at night**: a dim red version of the face inside the night
-  hours set in **Settings → Screen**. Off keeps the day look all night.
+- **Low light at night**: a dim red version of the face during the
+  **Night mode** hours in **Settings → Screen**. Night mode has to be on
+  there. Off keeps the day look all night. A tap shows the day look for a
+  few seconds.
 
-With a sleep timer running, the faces show when the music will stop, for
-example **Until 22:15**.
+Now playing, Weather and Low light at night start on; Photo background
+starts off.
+
+The weather on each face differs a little. All of them show the temperature
+and the conditions, and all but Hairline show today's high and low. Almanac
+puts the coming hours on its sun arc, with sunrise and sunset. Tuner shows
+the next sunrise or sunset and how warm it feels, and Sleeve also shows how
+warm it feels. With **Now playing** off, Orbit adds sunrise and sunset.
+
+At night, with **Low light at night** and **Now playing** on, Hairline's thin
+line shows how long the sleep timer has left, and gets shorter as it runs
+down.
+
+#### Same face, four ways
+
+What the switches change, on Aura:
+
+<ClockShots set="aura" />
 
 #### Coming from an older version
 
-The faces before this version were replaced, and each panel keeps the
-nearest look: Aura stays Aura, Duo becomes Sleeve, Dial becomes Orbit, Quiet
-becomes Hairline and Amber becomes Tuner. A panel that never picked a face was
-on Duo and moves to Sleeve. The old **Photo background** setting moves to the
-face you are on. On a new panel the face is Aura and the photo starts off.
-Rolling back to 2.5.x picks a different face, so check **Face** if you do.
+The clock faces before this version were replaced. After the update your
+panel shows the nearest new face, and the **Photo background** setting moves
+to that face. A panel that never picked a face starts on Sleeve. A new panel
+starts on Aura with the photo off. If you had the clock as your home screen,
+the panel now has **Show the clock** on **On inactivity**, **After** on 1
+minute and **When music starts** on **Keep the clock**. The clock then comes
+back a minute after your last touch. If you go back to 2.5.x, check **Face**
+afterwards.
 
 ### Photo background
 
@@ -213,7 +226,7 @@ fetched over the internet. In **Settings → Clock** you can:
 - set **New photo every**: 1, 2, 5, 10, 15, 20, 30, 45 or 60 minutes, 10 by
   default.
 
-![The Aura clock face over the day's Bing photo](/aura/clock-aura-photo.webp)
+![The Orbit clock face over a Bing photo of the northern lights above snowy trees, with the date, the weather and the playing track beside the dial](/aura/clock-orbit-photo.webp)
 
 ### Weather
 

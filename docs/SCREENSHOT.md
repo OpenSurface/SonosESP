@@ -64,16 +64,38 @@ Then type a command on the serial port before `screenshot`:
 | `nav clock` | The clock, now (when it is already up: re-applies the face at once) |
 | `nav boot` | The start-up screen (`nav player` dismisses it) |
 | `nav theme N` | Switch to theme N (0 Aura, 1 Immersive, 2 Amber) |
-| `nav face ID` · `nav clockopt ID P W PH L` | Clock face by id or index; its Now playing, Weather, Photo and Low light options (0/1). Not saved |
+| `nav face ID` · `nav clockopt ID P W PH L` | Clock face by id (`aura`, `sleeve`, `almanac`, `tuner`, `orbit`, `hairline`) or index; its Now playing, Weather, Photo background and Low light at night switches (0/1). Not saved |
 | `nav night 0\|1\|auto` · `nav time HH:MM\|off` | Force the clock's night state; a fixed displayed time |
-| `nav demo 0\|1` · `nav pause 0\|1` · `nav fakephoto` | Sample track and weather at 10:42 (no city); its paused state; a synthetic photo |
+| `nav h12 0\|1` | 24-hour or 12-hour time on the clock. Not saved |
+| `nav demo 0\|1` · `nav pause 0\|1` | Sample track and weather at 10:42 (no city); the sample track paused |
+| `nav fakephoto` | A striped test photo behind the clock. For testing only, not for the docs |
+| `nav about` | Settings → System → About |
 | `nav lyrics` · `nav lyr 0\|1` | Made-up lyrics over the cover, now; lyrics off or on, not saved |
 | `nav toast` | The *Version 2.5.0 is ready* popup |
 | `nav bar rooms N` · `nav bar check N` | A search or update-check button frozen at N% |
 | `nav scan` · `nav do wifiscan` · `nav do check` | Run the real speaker search, Wi-Fi scan or update check |
 
-The captures in `docs/public/aura/` were taken this way on a 4" panel. The
-lyrics in them come from `nav lyrics`, so no song's words are reproduced.
+Every `nav` setting lives in memory only. Opening the serial port resets the
+panel on some boards, and the settings go with it, so send a batch's commands
+and screenshots in one serial session. On such a board `capture_tour.py --nav`,
+which opens the port for each shot, loses them between shots.
+
+The sample track from `nav demo 1` borrows whatever cover the speaker has
+loaded, so its title and cover rarely match. For a clock shot with a real
+track and the sample weather, play the track, open the clock and, once it has
+fetched the weather, send `nav demo 1`, `nav demo 0` and `nav time 10:42`: the
+sample weather stays and the track is the real one.
+
+Never publish a capture of `nav boot`, Settings → Network, the *No speakers
+found* screen or the Wi-Fi join screen: they show your Wi-Fi name, and some
+your IP address. The docs also leave out System → About. Keep Settings → Clock
+above the Location and Time zone cards, which show where you are, and use the
+sample weather rather than your own sunrise and sunset times.
+
+The captures in `docs/public/aura/` were taken this way: most on a 4" panel,
+the clock faces and some Settings pages on a 7" panel (see the README in that
+folder). The lyrics in them come from `nav lyrics`, so no song's words are
+reproduced.
 
 ## How it works
 

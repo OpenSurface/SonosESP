@@ -276,8 +276,16 @@ The clock screensaver is **off until you turn it on**. Go to
 paused** or **When stopped**. It then appears after the time set by **After**
 (5 minutes by default) without a touch. With **When paused** it only appears
 while nothing is playing, and with **When stopped** only when nothing is
-loaded at all. More in
-[Themes and clock faces](./guide/themes.md).
+loaded at all.
+
+The clock only comes up over the player. While Settings, the Library or a
+drawer such as the Queue is open, it waits until you are back on the player.
+More in [Themes and clock faces](./guide/themes.md).
+
+If the clock comes up and then goes straight back to the player when a song
+starts, set **Settings → Clock → When music starts** to **Keep the clock**.
+With **Now playing** on under **Face**, the clock shows the track and the play
+controls itself.
 
 ## The time is wrong
 
@@ -304,7 +312,7 @@ password and tap **Connect**.
 |---|---|
 | `Authentication failed. Check the password and try again.` | Wrong password. Type it again carefully; it's case-sensitive |
 | `Network not found. Move closer or scan again.` | The network wasn't seen. Check it's in range and is a 2.4 GHz network |
-| `Timed out. Check the password and try again.` | The router didn't finish connecting. Often a wrong password too |
+| `Still trying in the background. If it does not join in a minute, check the password.` | The router has not let the panel in yet. Mesh systems can take up to a minute. Wait; it keeps trying and saves the password when it joins. If it never does, type the password again |
 | `Connection lost. Try again.` | It connected, then dropped. Move closer to the router and try again |
 | `Could not connect. Try again.` | Something else went wrong. Try again, and restart the router if it keeps happening |
 
@@ -328,6 +336,10 @@ the stronger the signal.
 If several access points share one network name, the panel scans every
 channel and joins the **strongest** one. This costs about a second when
 connecting.
+
+Some mesh routers (Orbi, Deco, Eero) ignore a new device's first attempt. The
+panel tries again after 15 seconds and waits up to 45 seconds, then keeps
+trying in the background.
 
 **About the separate Wi-Fi chip**
 

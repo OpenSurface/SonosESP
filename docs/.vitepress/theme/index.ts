@@ -17,6 +17,7 @@ import HomePage from './HomePage.vue'
 import StatsPanel from './StatsPanel.vue'
 import Layout from './Layout.vue'
 import DrawerShots from './DrawerShots.vue'
+import ClockShots from './ClockShots.vue'
 
 export default {
   extends: DefaultTheme,
@@ -26,5 +27,6 @@ export default {
     app.component('HomePage', HomePage)
     app.component('StatsPanel', StatsPanel)
     app.component('DrawerShots', DrawerShots)
+    app.component('ClockShots', ClockShots)
   }
 } satisfies Theme

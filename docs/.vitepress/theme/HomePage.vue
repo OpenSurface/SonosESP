@@ -15,28 +15,32 @@ import KofiButton from './KofiButton.vue'
      player            play disc   #EEE6DE   (ink on navy, so warm white)
      update-popup      play disc   #FFAE73
      settings-screen   slider fill #FFAE73
+     settings-appearance, settings-clock, settings-system
+                       pill fill   #FE9274   (an orange cover in the mini player)
      clock-aura, clock-aura-photo, clock-sleeve, clock-almanac, clock-orbit,
-     clock-hairline    play disc   #DF4732   (lifted to #F0715C, see `red`)
+     clock-hairline    play disc   #A57264   (lifted to #C48C7B, see `clay`)
      clock-tuner       digits      #F6B35A   (the Amber theme's own gold)
-     clock-aura-mono, lyrics, rooms, queue, library, the other settings
+     clock-aura-mono, lyrics, rooms, queue, library, settings-speakers
                        play disc   #EEE6DE   (a black and white cover)
    Every one of them is light enough to pass WCAG AA as text on the page's
-   #0B0B0C ground, and the buttons filled with them carry #14110E ink. The one
-   exception is the red cover's #DF4732 (3.8:1), so `red` lifts it to #F0715C
-   (6.8:1) for the page; the captures keep the panel's own colour. */
+   #0B0B0C ground, and the buttons filled with them carry #14110E ink. The
+   terracotta cover's #A57264 only just passes (4.9:1, and 4.6:1 under button
+   ink), so `clay` lifts it to #C48C7B (6.9:1) for the page; the captures keep
+   the panel's own colour. */
 type Pal = { acc: string; tone: string; tone2: string }
 const PAL = {
   navy:   { acc: '#EEE6DE', tone: '#4F6BB5', tone2: '#2B3FA0' },
   orange: { acc: '#FFAE73', tone: '#C2470F', tone2: '#8E1F16' },
+  coral:  { acc: '#FE9274', tone: '#C2401E', tone2: '#7A2214' },
   mono:   { acc: '#EEE6DE', tone: '#8C8780', tone2: '#55524D' },
   gold:   { acc: '#F6B35A', tone: '#B87A20', tone2: '#7A4A12' },
-  red:    { acc: '#F0715C', tone: '#C2382A', tone2: '#7E1D14' },
+  clay:   { acc: '#C48C7B', tone: '#8A5446', tone2: '#4E2C24' },
 } satisfies Record<string, Pal>
 
 /* ── Hero: the slab cycles through three captures ────────────────────────── */
 const heroShots = [
-  { src: '/aura/clock-aura-photo.webp', pal: PAL.red, name: 'Clock, Aura face',
-    alt: 'The Aura clock face over a photo of horses on a beach at dusk: a heavy hour and a light minute, the weather and the playing track' },
+  { src: '/aura/clock-aura-photo.webp', pal: PAL.clay, name: 'Clock, Aura face',
+    alt: 'The Aura clock face over a photo of a river between trees under a purple dusk sky: a heavy hour and a light minute, the date, the weather and the playing track' },
   { src: '/aura/player.webp', pal: PAL.navy, name: 'Player',
     alt: 'The SonosESP player: the album cover on the left, and on the right the room, the track, a progress bar, transport buttons and volume' },
   { src: '/aura/clock-tuner.webp', pal: PAL.gold, name: 'Clock, Tuner face',
@@ -57,8 +61,8 @@ function pickHero(i: number) { heroIdx.value = i; restartHero() }
 
 /* ── Cover colour: three tracks, three accents ───────────────────────────── */
 const records = [
-  { src: '/aura/clock-aura.webp', pal: PAL.red, title: 'Resolution', artist: 'Thievery Corporation',
-    alt: 'The Aura clock face while Resolution by Thievery Corporation plays: a red play disc and progress bar on a dark warm ground' },
+  { src: '/aura/clock-aura.webp', pal: PAL.clay, title: 'The Moon Touches Your Shoulder', artist: 'Porcupine Tree',
+    alt: 'The Aura clock face while The Moon Touches Your Shoulder by Porcupine Tree plays: a dusty terracotta play disc and progress bar on a dark ground' },
   { src: '/aura/clock-aura-mono.webp', pal: PAL.mono, title: 'Hopopono', artist: 'GoGo Penguin',
     alt: 'The Aura clock face while Hopopono by GoGo Penguin plays: a black and white cover, so a warm white play disc and progress bar' },
   { src: '/aura/player.webp', pal: PAL.navy, title: 'Le miroir', artist: 'Alcest',
@@ -68,18 +72,30 @@ const recIdx = ref(0)
 
 /* ── Clock faces ─────────────────────────────────────────────────────────── */
 const faces = [
-  { src: '/aura/clock-aura.webp', pal: PAL.red, name: 'Aura',
+  { src: '/aura/clock-aura.webp', pal: PAL.clay, name: 'Aura',
     alt: 'The Aura clock face: a heavy hour and a light minute, the date, the weather and the playing track' },
-  { src: '/aura/clock-sleeve.webp', pal: PAL.red, name: 'Sleeve',
+  { src: '/aura/clock-sleeve.webp', pal: PAL.clay, name: 'Sleeve',
     alt: 'The Sleeve clock face: the album cover fills the left half, the time, the date and the weather beside it' },
-  { src: '/aura/clock-almanac.webp', pal: PAL.red, name: 'Almanac',
+  { src: '/aura/clock-almanac.webp', pal: PAL.clay, name: 'Almanac',
     alt: 'The Almanac clock face: the time under a sun arc for the day, the forecast along it, the playing track below' },
   { src: '/aura/clock-tuner.webp', pal: PAL.gold, name: 'Tuner',
     alt: 'The Tuner clock face: the time in gold, a day band and a track band with needles, and the weather' },
-  { src: '/aura/clock-orbit.webp', pal: PAL.red, name: 'Orbit',
+  { src: '/aura/clock-orbit.webp', pal: PAL.clay, name: 'Orbit',
     alt: 'The Orbit clock face: clock hands inside a ring that shows the track, with the date, the weather and the track beside it' },
-  { src: '/aura/clock-hairline.webp', pal: PAL.red, name: 'Hairline',
+  { src: '/aura/clock-hairline.webp', pal: PAL.clay, name: 'Hairline',
     alt: 'The Hairline clock face: a light time over one thin line that shows the track, the date and the weather above' },
+]
+/* One face, four ways: what the per-face switches change. A small row under
+   the face picker; it does not drive the page colour. */
+const ways = [
+  { src: '/aura/clock-aura.webp', name: 'The default switches',
+    alt: 'The Aura face with its default switches: the time, the date, the weather and the playing track' },
+  { src: '/aura/clock-aura-minimal.webp', name: 'Now playing and Weather off',
+    alt: 'The Aura face with Now playing and Weather off: only the time and the date' },
+  { src: '/aura/clock-aura-night.webp', name: 'Low light at night',
+    alt: 'The Aura face at night with Low light at night on: the time and the date in dim red on black' },
+  { src: '/aura/clock-aura-photo.webp', name: 'Photo background on',
+    alt: "The Aura face with Photo background on, over Bing's photo of the day" },
 ]
 const faceIdx = ref(0)
 /* The two pickers above step by themselves while their section owns the page,
@@ -96,19 +112,19 @@ function pickFace(i: number) { faceIdx.value = i; faceAuto.value = false }
    left out on purpose: a capture of it shows the owner's Wi-Fi name and
    address. */
 const pages = [
-  { name: 'Appearance', src: '/aura/settings-appearance.webp', pal: PAL.mono,
+  { name: 'Appearance', src: '/aura/settings-appearance.webp', pal: PAL.coral,
     note: 'Theme (Aura, Immersive or Amber), colour, lyrics.',
     alt: 'Settings, Appearance: three theme cards and the colour setting' },
   { name: 'Screen', src: '/aura/settings-screen.webp', pal: PAL.orange,
     note: 'Brightness, auto-dim, night mode.',
     alt: 'Settings, Screen: a brightness slider, auto-dim times, a dim level and night mode' },
-  { name: 'Clock', src: '/aura/settings-clock.webp', pal: PAL.mono,
+  { name: 'Clock', src: '/aura/settings-clock.webp', pal: PAL.coral,
     note: 'When the clock shows, the face and what each face shows.',
     alt: 'Settings, Clock: when to show the clock, the delay, what to do when music starts, and the face with its Now playing switch' },
   { name: 'Speakers', src: '/aura/settings-speakers.webp', pal: PAL.mono,
     note: 'The room this panel controls, its volume, its group.',
     alt: 'Settings, Speakers: the Living Room speaker with its volume, and a button to find other speakers' },
-  { name: 'System', src: '/aura/settings-system.webp', pal: PAL.mono,
+  { name: 'System', src: '/aura/settings-system.webp', pal: PAL.coral,
     note: 'Version, updates, Stable or Nightly channel, restart.',
     alt: 'Settings, System: the installed version with a Check now button, the update channel, restart and recent restarts' },
 ]
@@ -301,9 +317,9 @@ const one = (src: string, alt: string) => [{ src, alt }]
           <header class="sh center" data-rv>
             <h2>Cover colour</h2>
             <p class="lede">
-              The Aura theme takes its accent colour from the album cover and
-              changes it with each track. Covers without a usable colour get
-              warm white.
+              On Aura, the player and the clock take their accent colour from
+              the album cover and change it with each track. Covers without a
+              usable colour get warm white.
             </p>
           </header>
 
@@ -396,9 +412,12 @@ const one = (src: string, alt: string) => [{ src, alt }]
           <header class="sh center" data-rv>
             <h2>Clock faces</h2>
             <p class="lede">
-              Six faces. The clock can show when music pauses, when it stops,
-              or after a set time without a touch. Each face has its own
-              switches: player, weather, photo background, low light.
+              Six faces. The clock comes up after a set time without a touch:
+              always, or only while the music is paused or stopped. Each face
+              has its own switches
+              for the track, the weather, a photo and low light at night. When
+              a song starts, it keeps the clock or shows the player, whichever
+              you choose.
             </p>
           </header>
           <div class="faces-stage">
@@ -410,11 +429,23 @@ const one = (src: string, alt: string) => [{ src, alt }]
                     :aria-pressed="i === faceIdx" :style="{ '--sw': f.pal.acc }"
                     @click="pickFace(i)">
               <span class="face-img">
-                <img :src="withBase(f.src)" alt="" width="800" height="480" />
+                <img :src="withBase(f.src)" alt="" width="800" height="480" loading="lazy" decoding="async" />
               </span>
               <b>{{ f.name }}</b>
             </button>
           </div>
+          <h3 class="ways-h" data-rv>One face, four ways</h3>
+          <div class="ways" data-rv>
+            <figure v-for="w in ways" :key="w.src">
+              <span class="face-img">
+                <img :src="withBase(w.src)" :alt="w.alt" width="800" height="480" loading="lazy" decoding="async" />
+              </span>
+              <figcaption>{{ w.name }}</figcaption>
+            </figure>
+          </div>
+          <p class="fine center" data-rv>
+            <a :href="withBase('/guide/themes#your-own-mix')">The switches on each face</a>
+          </p>
         </div>
       </section>
 
@@ -730,8 +761,9 @@ h1 { font-size: clamp(3.4rem, 6.6vw, 5.5rem); line-height: .95; letter-spacing: 
 @keyframes float { from { transform: translate3d(0, 0, 0) rotate(0deg); } to { transform: translate3d(0, -14px, 0) rotate(-.5deg); } }
 
 .dots { display: flex; justify-content: center; gap: 6px; margin: 40px 0 0 12px; }
+/* 32 px tall so a finger can hit them; the bar stays near the top. */
 .dots button {
-  width: 34px; height: 20px; padding: 0; border: 0; background: transparent; cursor: pointer; position: relative;
+  width: 34px; height: 32px; padding: 0; border: 0; background: transparent; cursor: pointer; position: relative;
 }
 .dots button::before, .dots button::after {
   content: ''; position: absolute; left: 0; right: 0; top: 8px; height: 4px; border-radius: 4px;
@@ -798,7 +830,7 @@ h1 { font-size: clamp(3.4rem, 6.6vw, 5.5rem); line-height: .95; letter-spacing: 
 
 /* ── clock faces ── */
 .faces-stage { max-width: 900px; margin: 0 auto; }
-.faces { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; max-width: 900px; margin: clamp(24px, 3vw, 36px) auto 0; }
+.faces { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; max-width: 900px; margin: clamp(24px, 3vw, 36px) auto 0; }
 .face {
   position: relative; overflow: hidden;
   display: flex; flex-direction: column; text-align: left; padding: 7px 7px 12px; border-radius: 18px; cursor: pointer;
@@ -811,6 +843,11 @@ h1 { font-size: clamp(3.4rem, 6.6vw, 5.5rem); line-height: .95; letter-spacing: 
 .face-img img { display: block; width: 100%; height: 100%; }
 .face b { display: flex; align-items: center; gap: 8px; margin: 11px 5px 0; font-size: 14.5px; font-weight: 600; }
 .face b::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--sw); }
+/* One face, four ways: plain thumbnails with a caption, not buttons. */
+.ways-h { margin: clamp(40px, 5vw, 60px) 0 0; text-align: center; font-size: 1.15rem; font-weight: 600; letter-spacing: -.01em; color: var(--ink); }
+.ways { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; max-width: 900px; margin: 18px auto 0; }
+.ways figure { margin: 0; }
+.ways figcaption { margin: 10px 4px 0; font-size: 13.5px; line-height: 1.4; color: var(--ink2); text-align: center; }
 
 /* ── drawers ── */
 /* Three frames on one line, wide enough that the drawers' own text reads. */
@@ -908,11 +945,14 @@ button.page:hover { background: rgba(246, 243, 238, .04); }
   .trio figcaption { padding: 0; }
   .trio :deep(.af-body) { padding: 5px; border-radius: 16px; }
   .trio :deep(.af-screen) { border-radius: 11px; }
-  /* Five faces on two lines, none cut off. */
+  /* Six faces, three to a line. */
   .faces { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
   .face { flex: 0 0 calc((100% - 12px) / 3); padding: 5px 5px 9px; border-radius: 14px; }
   .face-img { border-radius: 9px; }
   .face b { margin: 8px 3px 0; font-size: 13px; gap: 6px; }
+  /* The four ways, two to a line. */
+  .ways { grid-template-columns: 1fr 1fr; gap: 14px 10px; }
+  .ways figcaption { font-size: 12.5px; }
   .boards { grid-template-columns: 1fr; }
   .also { grid-template-columns: 1fr; }
   .homes { grid-template-columns: 1fr 1fr; }
