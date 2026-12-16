@@ -159,11 +159,12 @@ void clockStyleChanged(void) {
 
 static void clock_tick_cb(lv_timer_t* /*timer*/) {
     if (!scr_clock) return;
-    // Zero timeout: before NTP has synced, the blocking form parked the LVGL
-    // thread for 100 ms of every second. Until then the face stays hidden (the
-    // numeral fonts have no glyph to stand in for an unknown time).
+    // auraNow() never blocks (the blocking getLocalTime parked the LVGL thread
+    // for 100 ms of every second before NTP synced) and never misses a tick once
+    // synced. Until then the face stays hidden (the numeral fonts have no glyph
+    // to stand in for an unknown time).
     struct tm timeinfo;
-    if (!getLocalTime(&timeinfo, 0)) return;
+    if (!auraNow(&timeinfo)) return;
     clockFaceTick(&timeinfo);
 }
 

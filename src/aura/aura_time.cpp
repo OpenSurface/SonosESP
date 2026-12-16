@@ -12,9 +12,15 @@
 #include "clock_screen.h"
 
 bool auraNow(struct tm* out) {
-    // ZERO timeout: the blocking form parks the watchdog-subscribed LVGL task
-    // for its whole timeout on every call until NTP has synced.
-    return getLocalTime(out, 0);
+    // Never blocks, and never fails once the clock is set. getLocalTime(out, 0)
+    // did both wrong: its loop is `while (millis() - start <= ms)`, so with
+    // ms = 0 it returns false WITHOUT reading the time whenever a 1 ms tick
+    // (or a pre-emption) lands between its two millis() reads. The player's
+    // clock caption took that false as "no time" and swapped to the Next-up
+    // line for a second, at random. Same "synced" test as getLocalTime.
+    time_t now = time(nullptr);
+    localtime_r(&now, out);
+    return out->tm_year > (2016 - 1900);
 }
 
 void auraTimeParts(const struct tm* t, char* hh, size_t hn, char* mm, size_t mn) {

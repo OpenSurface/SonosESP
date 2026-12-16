@@ -155,9 +155,9 @@ static void shelfSwapCb(lv_timer_t*) {
 
 // ── Shelf clock tick (#199) ─────────────────────────────────────────────────
 // Driven from shelfSwapCb, so it inherits that timer's 200ms rather than adding
-// a second one. getLocalTime() is called with a ZERO timeout: this runs on the
-// LVGL task, which is the watchdog-subscribed one, and the blocking form would
-// park the whole UI for its timeout every tick before NTP has synced.
+// a second one. auraNow() never blocks (this runs on the watchdog-subscribed
+// LVGL task) and, unlike getLocalTime(&t, 0), never reports a synced clock as
+// unset, which flashed "--:--" / WAITING FOR TIME for a tick at random.
 static void shelfClockTick(void) {
     if (!ap_clk_time) return;
 
@@ -165,7 +165,7 @@ static void shelfClockTick(void) {
     static int last_day = -1;
 
     struct tm t;
-    if (!getLocalTime(&t, 0)) {
+    if (!auraNow(&t)) {
         if (last_min != -1) {              // only repaint on the transition
             lv_label_set_text(ap_clk_time, "--:--");
             if (ap_clk_ampm) lv_label_set_text(ap_clk_ampm, "");
