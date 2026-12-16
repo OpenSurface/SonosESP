@@ -799,6 +799,15 @@ void SonosController::cacheSelectedDevice() {
                   dev->rinconID.c_str());
 }
 
+bool SonosController::hasCachedDevice() {
+    Preferences p;
+    if (!p.begin("sonos", true)) return false;   // no namespace yet: nothing was ever cached
+    const bool have = p.getString("cached_ip", "").length() > 0 &&
+                      p.getString("cached_room", "").length() > 0;
+    p.end();
+    return have;
+}
+
 bool SonosController::tryLoadCachedDevice() {
     if (!devices) { Serial.println("[SONOS] devices array not allocated"); return false; }
     String cachedIP = prefs.getString("cached_ip", "");

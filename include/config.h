@@ -55,6 +55,20 @@
 #define DISCOVERY_ROOMNAME_RETRY_MS  600    // pause between attempts
 #define WIFI_CHECK_INTERVAL_MS  10000   // Main loop: WiFi health check interval
 
+// How long the boot screen keeps searching for the saved speaker after setup()
+// is done, before it hands over to the player anyway. Counted from the moment
+// it used to hand over. Only used when a speaker is cached and Wi-Fi is saved;
+// a fast boot (speaker loaded in setup) and a first run never wait.
+//
+// Sized from the recovery path, which this does not change: checkWiFiReconnect()
+// runs every WIFI_CHECK_INTERVAL_MS (10 s), and each pass with Wi-Fi up and no
+// speaker spends up to 5 s on the cache GET (tryLoadCachedDevice). The slowest
+// 7" boots logged join on the third pass (t = 20 s, the first pass at t = 0 only
+// calls reconnect), so 45 s covers that join plus three GET attempts, at 20, 30
+// and 40 s, each with its 5 s. A speaker still missing after that is reported
+// by the player's "No speakers found", which keeps retrying behind it.
+#define BOOT_SPEAKER_WAIT_MS    45000
+
 // =============================================================================
 // DISPLAY SETTINGS
 // =============================================================================

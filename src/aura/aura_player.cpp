@@ -323,7 +323,9 @@ static void onCaption(lv_event_t*) {
 // ~17 s and must run on the LVGL thread (it renders its own progress), so the
 // status is painted and flushed first, exactly as the Speakers screen does.
 static void onScan(lv_event_t* e) {
-    if (sonos.isDiscovering()) return;
+    // The deferred cache load is a few seconds at most; if it finds the
+    // speaker this layer goes away on its own.
+    if (sonos.isDiscovering() || sonosDeferredLoadBusy()) return;
     if (WiFi.status() != WL_CONNECTED) {
         setText(s_empty_sub, "Wi-Fi is not connected. Check Wi-Fi settings first.");
         return;

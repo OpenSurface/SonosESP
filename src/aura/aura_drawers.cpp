@@ -391,7 +391,8 @@ static void onRoomVol(lv_event_t* e) {
 }
 
 static void onRoomScan(lv_event_t* e) {
-    if (justWoke() || sonos.isDiscovering()) return;
+    // Not under the deferred cache load either: it writes devices[] too.
+    if (justWoke() || sonos.isDiscovering() || sonosDeferredLoadBusy()) return;
     setText(rm_scan_lbl, "Searching...");
     roomsStatus("Searching for speakers...");
     // Blocks for ~20 s and renders its own progress with lv_refr_now(); the

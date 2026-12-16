@@ -36,6 +36,109 @@ static TaskHandle_t mainAppTaskHandle = nullptr;
 static void mainAppTask(void* param);            // forward declaration — defined after loop()
 static void deferredDiscoveryTask(void* param);  // forward declaration — one-shot, runs off mainAppTask
 
+// Read-only, for the manual Search buttons: deferredDiscoveryTask writes the
+// device table without setting discovering, so a search started under it
+// would be a second writer.
+bool sonosDeferredLoadBusy() { return deferred_discovery_running; }
+
+// ============================================================================
+// Boot screen: wait for the saved speaker
+// ----------------------------------------------------------------------------
+// When setup() reaches the hand-off with Wi-Fi saved and a speaker cached but
+// not loaded (Wi-Fi missed its 20 s window, or the cache GET missed), the
+// speaker is normally 10-25 s away: checkWiFiReconnect() rejoins and spawns
+// deferredDiscoveryTask, which loads it. Handing over then put the player's
+// "No speakers found" on screen for that whole time.
+//
+// Instead the boot screen stays up and its rows keep going. setup() leaves
+// them waiting and creates bootWaitTick, an lv_timer, so everything below runs
+// on mainAppTask inside lv_timer_handler(), the boot screen's own thread from
+// then on, and never blocks: it only reads flags and takes deviceMutex with a
+// short timeout. The recovery itself is untouched; this only watches it.
+//
+// It hands over through bootScreenFinish(scr_main), as setup() does, once a
+// speaker is running, or after BOOT_SPEAKER_WAIT_MS with the rows landed on
+// the same failure texts setup() uses. While the boot screen is up,
+// mainAppTask holds back everything that keys off the player being on screen
+// (see bootScreenActive() in its loop).
+// ============================================================================
+static bool     s_boot_may_wait     = false;  // saved Wi-Fi + cached speaker (setup decides)
+static bool     s_boot_wifi_pending = false;  // Wi-Fi row still on "Connecting..."
+static String   s_boot_ssid;                  // what the Wi-Fi row says once joined
+static uint32_t s_boot_wait_from_ms = 0;
+static bool     s_boot_landed       = false;  // rows final; the next tick hands over
+static const uint32_t BOOT_WAIT_POLL_MS = 250;
+static const uint32_t BOOT_WAIT_HOLD_MS = 300;  // result on screen before the fade, as setup's delay(300)
+
+// The saved network's name, which is the name setup() shows for a join (it is
+// the one WiFi.begin() was given). Read from RAM: WiFi.SSID() is an RPC to the
+// radio, and this can run while the deferred task is using the link.
+static void bootWifiLand(bool ok) {
+    s_boot_wifi_pending = false;
+    bootScreenCheck(BOOT_CHECK_WIFI, ok ? s_boot_ssid.c_str() : "Not connected", ok);
+}
+
+// The Speakers row with no speaker: why, in the words setup() has always used.
+static const char* bootSpeakersNone(void) {
+    return WiFi.status() != WL_CONNECTED ? "Waiting for network" : "None - scan in Settings";
+}
+
+static void bootWaitTick(lv_timer_t* t) {
+    bootScreenGoLive();   // idempotent; the first tick is the first on LVGL's real clock
+
+    if (s_boot_landed) {
+        // The result has been on screen for BOOT_WAIT_HOLD_MS: hand over.
+        lv_timer_delete(t);
+        // Auto-dim and the clock count from the player appearing, not from
+        // power-on; the wait could otherwise dim the player as it arrives.
+        resetScreenTimeout();
+        bootScreenFinish(scr_main);
+        return;
+    }
+
+    if (s_boot_wifi_pending && WiFi.status() == WL_CONNECTED) bootWifiLand(true);
+
+    // A speaker is up once deferredDiscoveryTask has selected it and started
+    // the tasks; sonos_started is set last. The polling task owns the device
+    // Strings from then on, so the room is copied under deviceMutex. A busy
+    // lock just means the next tick.
+    String room;
+    bool found = false;
+    if (sonos_started) {
+        SonosDevice* dev = sonos.getCurrentDevice();
+        if (dev && xSemaphoreTake(sonos.getDeviceMutex(), pdMS_TO_TICKS(20))) {
+            room = dev->roomName;
+            xSemaphoreGive(sonos.getDeviceMutex());
+            found = true;
+        }
+    }
+    const uint32_t waited = millis() - s_boot_wait_from_ms;
+    if (!found && waited < BOOT_SPEAKER_WAIT_MS) return;
+
+    if (found) {
+        bootScreenCheck(BOOT_CHECK_SPEAKERS, room.length() ? room.c_str() : nullptr, true);
+        Serial.printf("[BOOT] Speaker found %lus after setup - handing over\n",
+                      (unsigned long)(waited / 1000));
+    } else {
+        if (s_boot_wifi_pending) bootWifiLand(false);
+        bootScreenCheck(BOOT_CHECK_SPEAKERS, bootSpeakersNone(), false);
+        Serial.printf("[BOOT] No speaker after %lus - handing over; the loop keeps retrying\n",
+                      (unsigned long)(BOOT_SPEAKER_WAIT_MS / 1000));
+    }
+    s_boot_landed = true;
+    lv_timer_set_period(t, BOOT_WAIT_HOLD_MS);
+    lv_timer_reset(t);
+}
+
+// From setup(), before mainAppTask exists, so creating the timer is safe.
+static void bootWaitStart(void) {
+    s_boot_wait_from_ms = millis();
+    s_boot_landed = false;
+    lv_timer_create(bootWaitTick, BOOT_WAIT_POLL_MS, nullptr);
+    Serial.printf("[BOOT] No speaker yet - searching on the boot screen for up to %lus\n",
+                  (unsigned long)(BOOT_SPEAKER_WAIT_MS / 1000));
+}
+
 // Why the chip started. Printed on every boot because the console is USB CDC:
 // the peripheral belongs to the chip, so a reset tears the port down and anything
 // the panic handler printed on the way out is lost before it reaches the host. The
@@ -583,8 +686,19 @@ void setup() {
     // The display is up by definition — this is the first thing drawn on it.
     bootScreenCheck(BOOT_CHECK_DISPLAY, "Ready");
 
+    // Whether the boot screen may stay up after setup() to wait for the saved
+    // speaker (see bootWaitStart). Only with saved Wi-Fi AND a cached speaker:
+    // those are the boots the loop's reconnect + deferred cache load can rescue.
+    // A first run (nothing cached) or no Wi-Fi saved behave exactly as before.
+    s_boot_may_wait = ssid.length() > 0 && SonosController::hasCachedDevice();
+    s_boot_ssid = ssid;
+
     // Wi-Fi resolved before the panel existed, so its line can land straight
     // away, carrying the SSID and signal it actually got rather than a tick.
+    //
+    // Except when it is down and the boot screen may wait: then the join is
+    // still being retried, so the row stays on "Connecting..." and lands once
+    // the outcome is known (at the hand-off below, or during the wait).
     {
         char wifi_val[80];
         const bool wifi_ok = (WiFi.status() == WL_CONNECTED);
@@ -593,7 +707,8 @@ void setup() {
         else
             snprintf(wifi_val, sizeof(wifi_val), "%s",
                      ssid.length() ? "Not connected" : "Not configured");
-        bootScreenCheck(BOOT_CHECK_WIFI, wifi_val, wifi_ok);
+        if (wifi_ok || !s_boot_may_wait) bootScreenCheck(BOOT_CHECK_WIFI, wifi_val, wifi_ok);
+        else                             s_boot_wifi_pending = true;
     }
 
     // (A display LV_EVENT_PRESSED callback for screen wake used to live here. LVGL 9
@@ -709,42 +824,57 @@ void setup() {
             sonos.startTasks();
             sonos_started = true;
         } else {
-            // Cache miss or unreachable - skip SSDP at boot (device may not be ready yet)
-            // User can trigger discovery manually via Settings > Speakers (Search again)
-            Serial.println("[SONOS] Cached device unreachable at boot - use Settings to scan");
+            // Cache miss or unreachable - no SSDP at boot (the speaker may not be
+            // up yet). Not final: checkWiFiReconnect() retries the cache load on
+            // its own every WIFI_CHECK_INTERVAL_MS while no speaker is running.
+            Serial.println("[SONOS] Cached device unreachable at boot - will retry automatically");
         }
     }
 
-    // Name the rooms that actually answered, or say why none did. The check
-    // lines are the boot log the user can see, so "no speakers" has to be as
-    // legible here as a successful discovery.
-    {
-        char spk[96];
-        SonosDevice* dev = sonos_started ? sonos.getCurrentDevice() : nullptr;
+    // The Wi-Fi row, if it was left waiting above: Wi-Fi may have joined while
+    // the screens were being built.
+    if (s_boot_wifi_pending && WiFi.status() == WL_CONNECTED) bootWifiLand(true);
 
-        // Snapshot under deviceMutex: startTasks() has already run by here on the
-        // cached-boot path, so the polling task is alive and roomName is a String
-        // another task can reassign underneath this read.
-        String room;
-        if (dev && xSemaphoreTake(sonos.getDeviceMutex(), pdMS_TO_TICKS(100))) {
-            room = dev->roomName;
-            xSemaphoreGive(sonos.getDeviceMutex());
+    if (s_boot_may_wait && !sonos_started) {
+        // No speaker yet, but one is cached and the loop will retry it: keep
+        // the boot screen up and searching, rather than hand over to a player
+        // that says "No speakers found" for the 10-25 s the retry takes. The
+        // rows stay on "Connecting..." / "Searching..."; bootWaitTick() lands
+        // them and hands over from mainAppTask.
+        bootScreenProgress(100);
+        bootWaitStart();
+    } else {
+        if (s_boot_wifi_pending) bootWifiLand(false);   // not reached in practice; never leave it spinning
+
+        // Name the rooms that actually answered, or say why none did. The check
+        // lines are the boot log the user can see, so "no speakers" has to be as
+        // legible here as a successful discovery.
+        {
+            char spk[96];
+            SonosDevice* dev = sonos_started ? sonos.getCurrentDevice() : nullptr;
+
+            // Snapshot under deviceMutex: startTasks() has already run by here on the
+            // cached-boot path, so the polling task is alive and roomName is a String
+            // another task can reassign underneath this read.
+            String room;
+            if (dev && xSemaphoreTake(sonos.getDeviceMutex(), pdMS_TO_TICKS(100))) {
+                room = dev->roomName;
+                xSemaphoreGive(sonos.getDeviceMutex());
+            }
+
+            const bool spk_ok = room.length() > 0;
+            if (spk_ok)
+                snprintf(spk, sizeof(spk), "%s", room.c_str());
+            else
+                snprintf(spk, sizeof(spk), "%s", bootSpeakersNone());
+            bootScreenCheck(BOOT_CHECK_SPEAKERS, spk, spk_ok);
         }
 
-        const bool spk_ok = room.length() > 0;
-        if (spk_ok)
-            snprintf(spk, sizeof(spk), "%s", room.c_str());
-        else if (WiFi.status() != WL_CONNECTED)
-            snprintf(spk, sizeof(spk), "%s", "Waiting for network");
-        else
-            snprintf(spk, sizeof(spk), "%s", "None - scan in Settings");
-        bootScreenCheck(BOOT_CHECK_SPEAKERS, spk, spk_ok);
+        bootScreenProgress(100);  // Complete!
+        delay(300);  // Show 100% briefly
+
+        bootScreenFinish(scr_main);   // cross-fade to the player, then free the boot screen
     }
-
-    bootScreenProgress(100);  // Complete!
-    delay(300);  // Show 100% briefly
-
-    bootScreenFinish(scr_main);   // cross-fade to the player, then free the boot screen
     Serial.println("Ready!");
 
     // Launch mainAppTask in internal SRAM (NOT PSRAM).
@@ -811,7 +941,9 @@ static void deferredDiscoveryTask(void* /*param*/) {
         sonos_started = true;
         Serial.println("[SONOS] Deferred discovery succeeded from cache");
     } else {
-        Serial.println("[SONOS] No cached device - use Devices screen to discover");
+        // No cache, or the speaker did not answer the GET. Not final either:
+        // the next checkWiFiReconnect() pass spawns this task again.
+        Serial.println("[SONOS] Deferred load failed (no cache or speaker unreachable) - will retry automatically");
     }
     deferred_discovery_running = false;
     vTaskDelete(NULL);
@@ -945,9 +1077,15 @@ static void mainAppTask(void* param) {
         // for exactly what is sent (firmware version and panel size, nothing else).
         analyticsTick();
 
+        // The boot screen can still be up here, searching for the saved speaker
+        // (bootWaitTick). Until it hands over, nothing that belongs to the
+        // player runs: no update toast on lv_layer_top() over it, no player
+        // sync, no auto-dim, no clock - exactly as while setup() held it.
+        const bool booting = bootScreenActive();
+
         // "A newer version is available" toast. No-op until its interval is due,
         // and the check itself is gated on WiFi, DMA and the radio being idle.
-        otaBackgroundCheckTick();
+        if (!booting) otaBackgroundCheckTick();
 
         // Skip LVGL timer during OTA to prevent PSRAM access during flash writes
         bool skip_updates = false;
@@ -962,9 +1100,11 @@ static void mainAppTask(void* param) {
             if (touch_take_wake_request()) resetScreenTimeout();
 
             lv_timer_handler();
-            processUpdates();
-            checkAutoDim();
-            checkClockTrigger();
+            if (!booting) {
+                processUpdates();
+                checkAutoDim();
+                checkClockTrigger();
+            }
             checkWiFiReconnect();
             logHeapStatus();  // Periodic memory monitoring
             screenshotPoll();  // serial "screenshot" command — no-op otherwise

@@ -91,6 +91,7 @@ static void netUnloaded(lv_event_t*) {
 // Legacy ev_discover(), with the result written to the row's description.
 static void speakersSearch(lv_event_t*) {
     if (lv_obj_has_state(s_spk_btn, LV_STATE_DISABLED)) return;
+    if (sonosDeferredLoadBusy()) return;   // the deferred cache load writes devices[] too
     Serial.println("[SCAN] Scan button pressed");
     asPillBusy(s_spk_btn, true);
     lv_label_set_text(s_spk_desc, "Searching for speakers...");
