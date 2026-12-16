@@ -132,6 +132,8 @@ typedef struct {
     int16_t digit_cell;         // > 0: each minute digit ink-centred in its own cell (aura 132); overrides mm_cell
     int16_t stack_gap;          // STACK: ink gap hh -> mm (design px)
     bool    ampm_slot;          // 12 h: AM/PM CK_T24 INK2, 12 right of the minutes' ink, on the numeral baseline
+    bool    ampm_cell;          // AM/PM 12 right of the minutes' CELL end (digit_cell / mm_cell) instead of
+                                // their ink, so it does not move with the digits. Needs a cell; else = ink
 } CkTimeSpec;
 typedef struct {
     lv_obj_t* box;              // container; (0,0) = group's left edge, ink top of the digits. OVERFLOW_VISIBLE

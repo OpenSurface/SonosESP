@@ -27,7 +27,6 @@
 #define AU_TIME_CX     400   // centred states
 #define AU_COLON_CELL  56
 #define AU_DIGIT_CELL  132
-#define AU_AMPM_GAP    12    // AM/PM label box, right of the minute cells
 #define AU_RAIL_Y      40    // top rail centre line (y24-56)
 
 static struct {
@@ -63,37 +62,17 @@ static struct {
 } S;
 
 // ── helpers ─────────────────────────────────────────────────────────────────
-// Pen advance of `s` in `f` (real px).
-static int32_t numAdvance(const lv_font_t* f, const char* s) {
-    int32_t pen = 0;
-    for (size_t i = 0; s && s[i]; i++) pen += lv_font_get_glyph_width(f, (uint8_t)s[i], (uint8_t)s[i + 1]);
-    return pen;
-}
-
 static void setX(lv_obj_t* o, int32_t x) {
     if (o && lv_obj_get_x(o) != x) lv_obj_set_x(o, x);
 }
 
-// Places the time group. The kit's own placement measures the AM/PM slot from
-// the minutes' INK, so in 12 h the slot (and a centred group) would move a few
-// px whenever the last minute digit changes. Here the slot sits 12 right of the
-// minute CELLS and the centred width is hours + 56 + 264 (+ 12 + AM/PM), which
-// only changes when the hour does. Runs after every ckTimeSet() that changed
-// text, and on MODE.
+// Places the time group. The kit puts the AM/PM slot 12 right of the minute
+// CELLS (spec.ampm_cell), so the box width (hours + 56 + 264, + 12 + AM/PM)
+// changes only with the hour and a centred group never moves on a minute tick.
+// Runs after every ckTimeSet() that changed text, and on MODE.
 static void placeTime(void) {
     if (!S.t.box || !S.t.ready) return;
-    int ofs = 0;
-    ckNumInk(CK_N800_200, S.t.t_hh, &ofs, nullptr, nullptr, nullptr);
-    // Box (0,0) is the hours' ink left; the cells start at the hours' advance.
-    const int32_t cells_end = numAdvance(CK_N800_200, S.t.t_hh) - ofs + SMIN(AU_COLON_CELL) + 2 * SMIN(AU_DIGIT_CELL);
-    int32_t gw = cells_end;
-    if (S.t.ampm && S.t.t_ap[0]) {
-        const int32_t ax = cells_end + SMIN(AU_AMPM_GAP);
-        setX(S.t.ampm, ax);
-        lv_point_t p;
-        lv_text_get_size(&p, S.t.t_ap, &font_text_24, SMIN(2), 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        gw = ax + p.x;
-    }
+    const int32_t gw = S.t.px_w;
     const int32_t x = S.centred ? SX(AU_TIME_CX) - gw / 2 : SX(AU_TIME_LEFT);
     const int32_t y = SY(AU_TIME_TOP);
     if (x != S.gx || y != S.gy) {
@@ -221,7 +200,7 @@ static void build(lv_obj_t* root) {
     // Hours natural width; colon in a 56 cell raised 18; each minute digit
     // centred in its own 132 cell, so a minute tick moves nothing.
     static const CkTimeSpec spec = { CK_N800_200, CK_N300_200, CK_TIME_RUN, 0, LV_TEXT_ALIGN_LEFT,
-                                     AU_COLON_CELL, 18, 0, AU_DIGIT_CELL, 0, true };
+                                     AU_COLON_CELL, 18, 0, AU_DIGIT_CELL, 0, true, true };
     ckTimeBuild(&S.t, root, &spec, CK_INK, CK_INK, CK_INK);
     if (S.t.ampm) lv_obj_set_style_text_letter_space(S.t.ampm, SMIN(2), LV_PART_MAIN);   // +0.08 em
 }

@@ -130,6 +130,10 @@ bool auraDevNavCommand(const char* cmd) {
         if (sscanf(a + 5, "%d:%d", &h, &m) == 2 && h >= 0 && h < 24 && m >= 0 && m < 60) clockFaceDevTime(h * 60 + m);
         else clockFaceDevTime(-1);
     }
+    else if (!strncmp(a, "h12 ", 4)) {
+        clock_12h = atoi(a + 4) != 0;     // RAM only, like every dev command
+        if (clock_state == CLOCK_ACTIVE) clockStyleChanged();
+    }
     else if (!strcmp(a, "fakephoto")) {
         extern void clockDevFakePhoto(void);
         clockDevFakePhoto();
@@ -149,7 +153,7 @@ bool auraDevNavCommand(const char* cmd) {
     }
     else {
         Serial.println("[nav] player|rooms|queue|sleep|library|update|set N|clock|theme N|boot|lyrics|scan");
-        Serial.println("[nav] face ID|clockopt ID P W PH L|night 0|1|auto|demo 0|1|time HH:MM|off|pause 0|1|fakephoto");
+        Serial.println("[nav] face ID|clockopt ID P W PH L|night 0|1|auto|demo 0|1|time HH:MM|off|pause 0|1|h12 0|1|fakephoto");
         return true;
     }
     Serial.printf("[nav] %s\n", a);

@@ -582,6 +582,10 @@ static void timeLayout(CkTime* t) {
     if (ap) {
         inkH(&font_text_24, t->t_ap, &ap_ofs, &ap_w, &ap_adv);
         inkV(&font_text_24, 'M', &rise_a, &oy_a);
+        // A face may track the label out (letter space): the ink grows by it per gap.
+        const int32_t ls = lv_obj_get_style_text_letter_space(t->ampm, LV_PART_MAIN);
+        const int n = (int)strlen(t->t_ap);
+        if (ls > 0 && n > 1) ap_w += ls * (n - 1);
     }
     int32_t left, right, bottom;
     int32_t hx, mx = 0, md_x[2] = { 0, 0 }, cx = 0, ax = 0;
@@ -604,7 +608,8 @@ static void timeLayout(CkTime* t) {
             right = (hx + hh_ofs + hh_w > mx + mm_ofs + mm_w) ? hx + hh_ofs + hh_w : mx + mm_ofs + mm_w;
         }
         if (ap) {
-            ax = mx + mm_ofs + mm_w + SMIN(12) - ap_ofs;
+            const bool cell = s->ampm_cell && (cell_h || cell_m);
+            ax = (cell ? right : mx + mm_ofs + mm_w) + SMIN(12) - ap_ofs;
             if (ax + ap_ofs + ap_w > right) right = ax + ap_ofs + ap_w;
         }
     } else {
@@ -651,7 +656,8 @@ static void timeLayout(CkTime* t) {
             right = (s->mm_cell > 0) ? cur + SMIN(s->mm_cell) : ink_r;
         }
         if (ap) {
-            ax = ink_r + SMIN(12) - ap_ofs;
+            const bool cell = s->ampm_cell && (s->digit_cell > 0 || s->mm_cell > 0);
+            ax = (cell ? right : ink_r) + SMIN(12) - ap_ofs;
             if (ax + ap_ofs + ap_w > right) right = ax + ap_ofs + ap_w;
         }
     }
