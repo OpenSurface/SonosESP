@@ -41,6 +41,7 @@
 #define CK_HEX_NIGHT_INK    AURA_HEX_NIGHT
 #define CK_HEX_WHITE        0xFFFFFF
 #define CK_HEX_BLACK        0x000000
+#define CK_OPA(p) ((lv_opa_t)(((p) * 255 + 50) / 100))   // percent -> lv_opa_t
 
 typedef enum {
     CK_INK = 0,     // time, titles, current temp          photo: white          night: night ink

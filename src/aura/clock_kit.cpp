@@ -23,7 +23,6 @@
 #include "config.h"
 
 #define CK_OPTIMISTIC_MS 2500       // how long a tapped play/pause outranks the last poll
-#define CK_OPA(p) ((lv_opa_t)(((p) * 255 + 50) / 100))
 
 // ── 3.1 palette ─────────────────────────────────────────────────────────────
 enum { K_TEXT = 0, K_FILL, K_LINE, K_ARC, K_BORDER, K_COUNT };
@@ -1170,6 +1169,9 @@ void ckCoverMove(CkCover* c, int x, int y, int size, int radius) {
 static lv_obj_t* scrimBox(lv_obj_t* parent, int x, int y, int w, int h, uint32_t rgb) {
     ckInit();
     lv_obj_t* o = auraBox(parent, x, y, w, h, AU_FILL_NONE, 0);
+    // Edge-exact size: SX(x + w) - SX(x), not SX(w), so two scrims that meet in
+    // design px also meet on the 7" (a rounded width can leave a 1 px bright seam).
+    lv_obj_set_size(o, SX(x + w) - SX(x), SY(y + h) - SY(y));
     lv_obj_set_style_bg_color(o, lv_color_hex(rgb), LV_PART_MAIN);
     lv_obj_set_style_bg_grad_color(o, lv_color_hex(rgb), LV_PART_MAIN);
     return o;
