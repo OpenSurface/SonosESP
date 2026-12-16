@@ -53,7 +53,7 @@ SonosESP is a dedicated Sonos remote that sits on a shelf, a desk or a bedside t
 - Album art, and since 2.5.0 the **Aura** look: one colour from the cover repaints the whole screen (the player, the drawers, the clock and Settings) and fades to the next on a track change. Immersive fills the screen with the cover's colour; Amber keeps its own warm palette.
 - Synced lyrics from [LRCLIB](https://lrclib.net/), shown on Aura as a reel over the cover that slides line by line. No API key needed.
 - Three player themes (Aura, Immersive and Amber) and six clock faces (Aura, Sleeve, Almanac, Tuner, Orbit and Hairline), each with its own switches for the player, the weather, a photo background and low light at night. See [Player themes](#player-themes) and [Clock faces](#clock-faces).
-- A clock with weather from [Open-Meteo](https://open-meteo.com/) and a daily photo background from Bing. It can come up when the panel is resting, or be the home screen.
+- A clock with weather from [Open-Meteo](https://open-meteo.com/) and a daily photo background from Bing. It can come up when the panel is resting and stay up, with the track on it, when music starts.
 - Auto-dim after a quiet spell, and a night mode that keeps the screen darker or off between two times.
 - Accented titles and artists display properly (Beyoncé, Björk, Sigur Rós).
 
@@ -196,7 +196,7 @@ On a 7-inch you may see the colour-bar screen first (see [Hardware](#hardware)).
 Two things worth setting while you are in there:
 
 - **Your time zone.** The clock starts on UTC. Change it in **Settings → Clock → Time zone**.
-- **The clock.** It is off until you set **Settings → Clock → Show the clock** to *On inactivity*, *When paused* or *When stopped* (the default is *Never*). Or make the clock your home screen in **Settings → Appearance → Home screen**.
+- **The clock.** It is off until you set **Settings → Clock → Show the clock** to *On inactivity*, *When paused* or *When stopped* (the default is *Never*). For a panel that rests on the clock, choose *On inactivity*.
 
 Your Wi-Fi details and settings are saved on the panel and survive restarts and updates. Next time it starts, it reconnects to the speaker you picked by itself.
 
@@ -231,13 +231,13 @@ Pick one in **Settings → Appearance**: tap one of the three tiles at the top.
 | **Immersive** | The cover fills the room: full-bleed colour, an oversized title and large lyrics |
 | **Amber** | Warm and flat. Artwork down the left with a shelf underneath for the next track, the current lyric or an optional clock; every control always visible on the right |
 
-![Settings, Appearance: the three theme tiles, Aura, Immersive and Amber, with the Home screen choice under them](docs/public/aura/settings-appearance.webp)
+![Settings, Appearance: the three theme tiles, Aura, Immersive and Amber, with the Colour choice under them](docs/public/aura/settings-appearance.webp)
 
 All three have the sleep timer and the battery indicator. Aura replaced the old SonosESP theme in 2.5.0, and a panel that used it opens on Aura after the update. The Ambient theme was removed in v2.0.0; panels that used it moved to Amber automatically.
 
 ## Clock faces
 
-The clock is off by default. Turn it on in **Settings → Clock → Show the clock**, and choose a look under **Face**, which shows a preview of each. You can also make the clock your home screen: **Settings → Appearance → Home screen → Clock with player**. Tap it for the player, and it comes back 15 seconds after your last touch.
+The clock is off by default. Turn it on in **Settings → Clock → Show the clock**, and choose a look under **Face**, which shows a preview of each. **After** sets how long the panel waits, from 1 to 60 minutes. With *On inactivity* the clock comes up after that wait whether music is playing or not, and with the face's **Now playing** switch on it shows what is playing.
 
 | Face | Look |
 |---|---|
@@ -261,7 +261,7 @@ Each face has four switches of its own under the face in **Settings → Clock**:
   </tr>
 </table>
 
-The play controls on the faces work without leaving the clock; tap anywhere else to go back to the player. Turn on **Settings → Clock → Return to the player** and the panel also goes back to the player by itself when music starts.
+The play controls on the faces work without leaving the clock; tap anywhere else to go back to the player. **Settings → Clock → When music starts** decides what happens when music starts, for example from the Sonos app: *Keep the clock* (the default) leaves the clock up, *Show the player* goes back to the player.
 
 After the update to the new faces, each panel keeps the nearest look: Aura stays Aura, Duo becomes Sleeve, Dial becomes Orbit, Quiet becomes Hairline and Amber becomes Tuner. A panel that never picked a face was on Duo and moves to Sleeve. Your photo background setting moves to the face you are on; on a new panel it starts off. Rolling back to 2.5.x picks a different face. More in the [themes guide](https://opensurface.github.io/SonosESP/guide/themes).
 

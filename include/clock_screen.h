@@ -270,7 +270,7 @@ extern int  clock_tz_idx;         // Index into CLOCK_ZONES[]
 extern int  clock_refresh_min;    // Minutes between background photo refreshes
 extern int  clock_bg_kw_idx;      // Index into CLOCK_BG_KEYWORDS[]
 extern bool clock_12h;            // true = 12h AM/PM format, false = 24h
-extern bool clock_return_to_player; // #229: music starting closes the clock (and keeps a home clock away)
+extern bool clock_return_to_player; // #229: music starting closes the clock (Clock > When music starts > Show the player)
 extern int  clock_style;          // CLOCK_STYLE_* — which clock face to draw (photo: per face, clock_face.h)
 extern volatile bool clock_bg_weather_only;
 

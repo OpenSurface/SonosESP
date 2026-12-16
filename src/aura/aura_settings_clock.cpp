@@ -144,9 +144,10 @@ static void afterChanged(lv_event_t* e) {
 
 static void afterEnd(lv_event_t*) { wifiPrefs.putInt(NVS_KEY_CLOCK_TIMEOUT, clock_timeout_min); }
 
-// #229: music starting closes the clock (ui_clock_screen.cpp, CLOCK_ACTIVE).
+// #229, "When music starts": 0 = Keep the clock, 1 = Show the player (music
+// starting closes the clock; ui_clock_screen.cpp, CLOCK_ACTIVE).
 static void returnChanged(lv_event_t* e) {
-    clock_return_to_player = lv_obj_has_state((lv_obj_t*)lv_event_get_current_target(e), LV_STATE_CHECKED);
+    clock_return_to_player = auraSegGet((lv_obj_t*)lv_event_get_current_target(e)) == 1;
     wifiPrefs.putBool(NVS_KEY_CLOCK_RETURN_PLAY, clock_return_to_player);
 }
 
@@ -424,8 +425,8 @@ void asBuildClock(void) {
     minText(s_after_val, clock_timeout_min);
     lv_obj_add_event_cb(after, afterChanged, LV_EVENT_VALUE_CHANGED, nullptr);
     asOnSliderEnd(after, afterEnd, nullptr);
-    asToggle(c1, "Return to the player", "When music starts playing", clock_return_to_player, returnChanged,
-             nullptr);
+    asSegRow(c1, "When music starts", "Keep the clock\nShow the player", clock_return_to_player ? 1 : 0,
+             returnChanged);
 
     // The face, then what it shows. The rows below the Face row act on the
     // face named in it; clockRefresh() re-reads them when the face changes.

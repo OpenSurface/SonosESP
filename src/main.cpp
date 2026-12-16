@@ -365,6 +365,22 @@ void setup() {
     clock_bg_kw_idx      = wifiPrefs.getInt(NVS_KEY_CLOCK_KW,       CLOCK_DEFAULT_KW_IDX);
     clock_12h            = wifiPrefs.getBool(NVS_KEY_CLOCK_12H,     (bool)CLOCK_DEFAULT_12H);
     clock_return_to_player = wifiPrefs.getBool(NVS_KEY_CLOCK_RETURN_PLAY, (bool)CLOCK_DEFAULT_RETURN_PLAY);
+    // Appearance > Home screen (bool "au_home", v2.5.0-v2.5.2) is gone.
+    // "Clock with player" becomes Clock > Show the clock: On inactivity, After
+    // 1 min (the slider's minimum; home clock was 15 s), When music starts: Keep
+    // the clock. Same keys and types as the Clock page. Runs once: key removed.
+    if (wifiPrefs.isKey("au_home")) {
+        if (wifiPrefs.getBool("au_home", false)) {
+            clock_mode             = CLOCK_MODE_INACTIVITY;
+            clock_timeout_min      = 1;
+            clock_return_to_player = false;
+            wifiPrefs.putInt(NVS_KEY_CLOCK_MODE, clock_mode);
+            wifiPrefs.putInt(NVS_KEY_CLOCK_TIMEOUT, clock_timeout_min);
+            wifiPrefs.putBool(NVS_KEY_CLOCK_RETURN_PLAY, clock_return_to_player);
+            Serial.println("[CLOCK] Migrated Home screen: Clock -> On inactivity, 1 min");
+        }
+        wifiPrefs.remove("au_home");
+    }
     clock_style          = wifiPrefs.getInt(NVS_KEY_CLOCK_STYLE,   CLOCK_DEFAULT_STYLE);
     clockFaceMigrate();      // rewrite older face indices; the photo switch becomes a face option
     clockFaceClampStyle();   // registry-driven: survives a face being removed by a downgrade

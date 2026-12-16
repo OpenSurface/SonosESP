@@ -146,8 +146,9 @@ Choose the look under **Face**. There are six faces: Aura (the default),
 Sleeve, Almanac, Tuner, Orbit and Hairline. Under the face, four switches
 of its own turn the player, the weather, a daily photo from Bing and the
 dim night look on or off.
-If you want the clock most of the time, set **Settings → Appearance →
-Home screen** to **Clock with player** instead. See [Themes](/guide/themes).
+If you want the clock most of the time, choose **On inactivity**, set
+**After** to 1 minute and leave **When music starts** on **Keep the clock**.
+See [Themes](/guide/themes).
 
 ### Can I change how the player looks?
 

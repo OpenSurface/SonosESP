@@ -276,8 +276,7 @@ The clock screensaver is **off until you turn it on**. Go to
 paused** or **When stopped**. It then appears after the time set by **After**
 (5 minutes by default) without a touch. With **When paused** it only appears
 while nothing is playing, and with **When stopped** only when nothing is
-loaded at all. Or make the clock the home screen with
-**Settings → Appearance → Home screen → Clock with player**. More in
+loaded at all. More in
 [Themes and clock faces](./guide/themes.md).
 
 ## The time is wrong

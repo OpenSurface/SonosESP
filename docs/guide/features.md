@@ -101,11 +101,13 @@ listed under [Limitations](#limitations).
   Tuner, Orbit and Hairline. Each has its own switches for the player, the
   weather, a photo background and a dim red look at night, and the face
   rearranges itself for what is off. With the player on, you can pause or skip
-  without leaving the clock. **Return to the player** (off by default) goes
-  back to the full-screen player when music starts.
-- **Clock as home screen.** Set **Settings → Appearance → Home screen** to
-  **Clock with player** and the panel rests on the clock. Tap it for the
-  player; it comes back 15 seconds after your last touch.
+  without leaving the clock. **When music starts** decides what happens when
+  music starts while the clock is up: **Keep the clock** (the default) or
+  **Show the player**.
+- **A panel that rests on the clock.** Set **Show the clock** to
+  **On inactivity**, **After** to 1 minute and **When music starts** to
+  **Keep the clock**. The clock comes back a minute after your last touch,
+  playing or not, and music started from the Sonos app plays on it.
 - **Weather.** Current temperature and conditions and a 6-hour forecast, from
   [Open-Meteo](https://open-meteo.com/), with today's high and low and the
   sunrise and sunset. Almanac draws the day as the sun's arc with the forecast

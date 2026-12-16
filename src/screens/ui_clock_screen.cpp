@@ -1025,7 +1025,7 @@ static void beginClockEntry(void) {
     lyrics_shutdown_requested = true;
 }
 
-// "Return to the player" (#229): when did ui_playing go false (0 = playing),
+// "When music starts" (#229): when did ui_playing go false (0 = playing),
 // and did it just come back on after a real stop (>= CLOCK_RETURN_QUIET_MS)?
 // Tracked on every loop pass, whatever the setting, so the first start after
 // the option is on is seen. s_music_started is cleared when the clock comes up:
@@ -1040,11 +1040,6 @@ static void trackPlaying(void) {
         if (millis() - s_quiet_since >= CLOCK_RETURN_QUIET_MS) s_music_started = true;
         s_quiet_since = 0;
     }
-}
-
-// Quiet for long enough that the music has really stopped (not an HLS blip).
-static bool musicStopped(void) {
-    return s_quiet_since && millis() - s_quiet_since >= CLOCK_RETURN_QUIET_MS;
 }
 
 // ============================================================================
@@ -1064,22 +1059,6 @@ void checkClockTrigger() {
 #else
             const bool dev_force = false;
 #endif
-            // Appearance > Home screen: Clock. The clock is home, so it comes
-            // back a short while after the player was last touched - playing or
-            // not, whatever "Show the clock" says - but only from the player
-            // itself: never over Settings, the Library or an open drawer.
-            if (aura_home_clock && !dev_force) {
-                if (ota_in_progress) return;
-                if (millis() - last_touch_time    < AURA_HOME_CLOCK_IDLE_MS) return;
-                if (millis() - last_clock_exit_ms < AURA_HOME_CLOCK_IDLE_MS) return;
-                if (!scr_main || lv_screen_active() != scr_main || auraDrawerOpen()) return;
-                // Return to the player (#229): while music plays the player is
-                // home, or the clock would be back 15 s after it closed.
-                if (clock_return_to_player && !musicStopped()) return;
-                Serial.println("[CLOCK] Home screen is the clock - entering");
-                beginClockEntry();
-                break;
-            }
             // Not re-triggering soon after a manual dismiss
             if (!dev_force && millis() - last_clock_exit_ms < CLOCK_EXIT_COOLDOWN_MS) return;
             if (!dev_force && clock_mode == CLOCK_MODE_DISABLED) return;
@@ -1261,8 +1240,8 @@ void checkClockTrigger() {
             // player (cover, track, play controls), so pressing play on the
             // clock, or music starting from the Sonos app, keeps the clock up.
             // The mode only decides when it APPEARS; a tap anywhere else
-            // dismisses it. Settings > Clock > Return to the player (#229)
-            // opts in: a start after a real stop goes back to the full player,
+            // dismisses it. Settings > Clock > When music starts > Show the
+            // player (#229) opts in: a start after a real stop goes back to the full player,
             // through the same exit as a tap.
             if (s_music_started) {
                 s_music_started = false;

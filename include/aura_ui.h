@@ -70,12 +70,6 @@ extern bool aura_player_clock;        // NVS "au_pclock", default true: the capt
 void auraPrefsLoad(void);             // once in setup(), before any Aura screen is built
 void auraSetColourFromCover(bool on);
 void auraSetPlayerClock(bool on);     // also calls auraPlayerSync()
-// Appearance > Home screen. true = the clock (a face with the player in it) is
-// home: it comes up AURA_HOME_CLOCK_IDLE_MS after the last touch on the player,
-// whatever is playing, whatever "Show the clock" says; a tap opens the player.
-extern bool aura_home_clock;          // NVS "au_home", default false
-#define AURA_HOME_CLOCK_IDLE_MS 15000
-void auraSetHomeClock(bool on);
 
 // ── Drawers (aura_drawers.cpp) ──────────────────────────────────────────────
 // Built when opened, over whatever screen is active, and deleted when closed or

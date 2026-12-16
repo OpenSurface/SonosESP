@@ -97,14 +97,14 @@ function pickFace(i: number) { faceIdx.value = i; faceAuto.value = false }
    address. */
 const pages = [
   { name: 'Appearance', src: '/aura/settings-appearance.webp', pal: PAL.mono,
-    note: 'Theme (Aura, Immersive or Amber), home screen, colour.',
-    alt: 'Settings, Appearance: three theme cards, a Player or Clock home screen switch and the colour setting' },
+    note: 'Theme (Aura, Immersive or Amber), colour, lyrics.',
+    alt: 'Settings, Appearance: three theme cards and the colour setting' },
   { name: 'Screen', src: '/aura/settings-screen.webp', pal: PAL.orange,
     note: 'Brightness, auto-dim, night mode.',
     alt: 'Settings, Screen: a brightness slider, auto-dim times, a dim level and night mode' },
   { name: 'Clock', src: '/aura/settings-clock.webp', pal: PAL.mono,
     note: 'When the clock shows, the face and what each face shows.',
-    alt: 'Settings, Clock: when to show the clock, the delay, Return to the player, and the face with its Now playing switch' },
+    alt: 'Settings, Clock: when to show the clock, the delay, what to do when music starts, and the face with its Now playing switch' },
   { name: 'Speakers', src: '/aura/settings-speakers.webp', pal: PAL.mono,
     note: 'The room this panel controls, its volume, its group.',
     alt: 'Settings, Speakers: the Living Room speaker with its volume, and a button to find other speakers' },

@@ -21,7 +21,7 @@ tap one of the three theme tiles at the top. There are three:
 | **Immersive** | The cover fills the room: full-bleed colour, an oversized title and large lyrics |
 | **Amber** | Warm and flat. The artwork runs down the left with a shelf beneath it, and every control stays visible on the right |
 
-![Settings, Appearance: the Aura, Immersive and Amber theme tiles, with the Home screen choice under them](/aura/settings-appearance.webp)
+![Settings, Appearance: the Aura, Immersive and Amber theme tiles, with the Colour choice under them](/aura/settings-appearance.webp)
 
 All three have play and pause, skip, volume, the sleep timer, and a battery
 level when the selected speaker is a portable one. Aura and Amber also have
@@ -58,8 +58,6 @@ In **Settings → Appearance** you can also set:
   current line is bright, the next ones are dimmed, and the reel slides up as
   the song moves on. In a long break three dots fill in until the next line.
   The lyrics button on the player switches the same setting.
-- **Home screen**: **Player** or **Clock with player**. See
-  [The clock as home](#the-clock-as-home).
 
 ![Synced lyrics as a reel over the album cover](/aura/lyrics.webp)
 
@@ -113,8 +111,7 @@ an optional photo behind it, instead of the player.
 
 ::: warning The clock is off until you turn it on
 Out of the box the panel stays on the player. To use the clock, set
-**Settings → Clock → Show the clock**, or choose **Clock with player** under
-**Settings → Appearance → Home screen**.
+**Settings → Clock → Show the clock**.
 :::
 
 **Show the clock** decides when the clock appears. Each option waits for the
@@ -128,16 +125,18 @@ the screen:
 | **When paused** | After the wait, only while nothing is playing |
 | **When stopped** | After the wait, only when nothing is loaded at all |
 
-![Settings, Clock: Show the clock, After, Return to the player, then the Face with its Now playing, Weather, Photo background and Low light at night switches](/aura/settings-clock.webp)
+![Settings, Clock: Show the clock, After, When music starts, then the Face with its Now playing, Weather, Photo background and Low light at night switches](/aura/settings-clock.webp)
 
-Touch the screen to go back to the player. Music starting does not close
-the clock on its own, because the faces carry the player. If you would
-rather see the full player (and the lyrics) as soon as something plays, turn
-on **Return to the player** (off by default): when your speaker starts
-playing while the clock is up, the panel goes back to the full-screen
-player. With the clock as your home screen, it then also waits until the
-music stops before it comes back. The play controls on the faces work
-without leaving the clock.
+Touch the screen to go back to the player. The play controls on the faces
+work without leaving the clock.
+
+**When music starts** decides what happens when your speaker starts playing
+while the clock is up, for example from the Sonos app:
+
+| Setting | What happens |
+|---|---|
+| **Keep the clock** *(default)* | The clock stays up and shows the track |
+| **Show the player** | The panel goes back to the full-screen player, with the lyrics |
 
 ::: tip Check your time zone
 The clock starts on UTC. Pick your zone in **Settings → Clock → Time zone**.
@@ -146,12 +145,11 @@ For a 12-hour clock, turn off **24-hour time** in the same section.
 
 ### The clock as home
 
-Set **Settings → Appearance → Home screen** to **Clock with player** and the
-clock becomes the screen the panel rests on, whatever is playing and whatever
-**Show the clock** says. Tap it for the player; the clock comes back 15
-seconds after your last touch. It uses the face chosen under
-**Settings → Clock → Face**, and never comes up over Settings, the Library or
-an open drawer.
+To have the panel rest on the clock, set **Show the clock** to
+**On inactivity**, **After** to 1 minute and **When music starts** to
+**Keep the clock**. Leave **Now playing** on for the face. The clock then
+comes back a minute after your last touch, playing or not, and shows what is
+playing. Tap it for the player.
 
 ### Clock faces
 
