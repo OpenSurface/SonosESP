@@ -265,7 +265,8 @@ void clockFaceDevDemo(bool on) {
     strlcpy(s_demo.album, "Long Evenings", sizeof(s_demo.album));
     strlcpy(s_demo.room, "Living Room", sizeof(s_demo.room));
     ckNowDemo(&s_demo);
-    // Sample weather, no city (captures may be published).
+    // Sample weather, no city (captures may be published). The sun times are made
+    // up on purpose: never paste in a live fetch, a sunset next to a date locates the panel.
     static const ClockWxHour HOURS[6] = { { 2, 7, 11 }, { 2, 8, 12 }, { 3, 9, 13 },
                                           { 3, 9, 14 }, { 2, 8, 15 }, { 61, 6, 16 } };
     clock_wx_temp = 7;
@@ -274,9 +275,9 @@ void clockFaceDevDemo(bool on) {
     clock_wx_humidity = 82;
     clock_wx_wind = 14;
     clock_wx_uv = 1;
-    strlcpy(clock_wx_sunrise, "07:46", sizeof(clock_wx_sunrise));
-    strlcpy(clock_wx_sunset, "16:12", sizeof(clock_wx_sunset));
-    strlcpy(clock_wx_sunrise_next, "07:47", sizeof(clock_wx_sunrise_next));
+    strlcpy(clock_wx_sunrise, "08:05", sizeof(clock_wx_sunrise));
+    strlcpy(clock_wx_sunset, "16:40", sizeof(clock_wx_sunset));
+    strlcpy(clock_wx_sunrise_next, "08:06", sizeof(clock_wx_sunrise_next));
     clock_wx_hi = 9;
     clock_wx_lo = 3;
     clock_wx_hilo_valid = true;

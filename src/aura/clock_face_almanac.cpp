@@ -592,7 +592,7 @@ static void build(lv_obj_t* root) {
         p->key = INT32_MIN;
     }
 
-    // Feet: "RISE 07:46" at the left end of the horizon, "SET 16:12" at the right.
+    // Feet: "RISE 08:05" at the left end of the horizon, "SET 16:40" at the right.
     S.foot[0] = footRow(S.day, 0);
     S.foot[1] = footRow(S.day, 1);
 

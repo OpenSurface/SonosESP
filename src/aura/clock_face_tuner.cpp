@@ -60,7 +60,7 @@ static struct {
     int16_t   title_w;
     // bands
     Band      b[B_COUNT];
-    lv_obj_t* day_val;        // "Sunset 16:12"
+    lv_obj_t* day_val;        // "Sunset 16:40"
     lv_obj_t* trk_val;        // "2:14"
     int16_t   rise, set;      // the daylight segment drawn (minutes; -1 none)
     int32_t   dur;            // the TRACK scale drawn (seconds; 0 none)
@@ -327,7 +327,7 @@ static void trackSteps(int32_t dur) {
 // ── data ────────────────────────────────────────────────────────────────────
 static int nowMin(const ClockCtx* c) { return c->now ? c->now->tm_hour * 60 + c->now->tm_min : 0; }
 
-// Daylight segment + "Sunset 16:12" (the next sun event). Needs the fetch's sun
+// Daylight segment + "Sunset 16:40" (the next sun event). Needs the fetch's sun
 // times; without them both are omitted and the column shows only "DAY".
 static void sunSync(const ClockCtx* c) {
     const bool ok = c->rise_min >= 0 && c->set_min > c->rise_min;

@@ -143,7 +143,7 @@ bool auraDevNavCommand(const char* cmd) {
         setLyricsVisible(lyrics_enabled && lyrics_ready);
         auraPlayerSync();
     }
-    else if (!strcmp(a, "toast"))   { updateToastHide(); updateToastShow("2.5.0"); }
+    else if (!strcmp(a, "toast"))   { updateToastHide(); updateToastShow(FIRMWARE_VERSION); }
     else if (!strncmp(a, "bar check ", 10)) {
         if (btn_check_update) auraPillProgress(btn_check_update, atoi(a + 10));
     }
