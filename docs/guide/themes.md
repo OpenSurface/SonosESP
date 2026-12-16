@@ -135,7 +135,7 @@ while the clock is up, for example from the Sonos app:
 
 | Setting | What happens |
 |---|---|
-| **Keep the clock** *(default)* | The clock stays up and shows the track |
+| **Keep the clock** *(default)* | The clock stays up, with the track on it if the face's **Now playing** is on |
 | **Show the player** | The panel goes back to the full-screen player, with the lyrics |
 
 ::: tip Check your time zone

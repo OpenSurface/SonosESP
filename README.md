@@ -53,7 +53,7 @@ SonosESP is a dedicated Sonos remote that sits on a shelf, a desk or a bedside t
 - Album art, and since 2.5.0 the **Aura** look: one colour from the cover repaints the whole screen (the player, the drawers, the clock and Settings) and fades to the next on a track change. Immersive fills the screen with the cover's colour; Amber keeps its own warm palette.
 - Synced lyrics from [LRCLIB](https://lrclib.net/), shown on Aura as a reel over the cover that slides line by line. No API key needed.
 - Three player themes (Aura, Immersive and Amber) and six clock faces (Aura, Sleeve, Almanac, Tuner, Orbit and Hairline), each with its own switches for the player, the weather, a photo background and low light at night. See [Player themes](#player-themes) and [Clock faces](#clock-faces).
-- A clock with weather from [Open-Meteo](https://open-meteo.com/) and a daily photo background from Bing. It can come up when the panel is resting and stay up, with the track on it, when music starts.
+- A clock with weather from [Open-Meteo](https://open-meteo.com/) and a daily photo background from Bing. It can come up when the panel is resting and stay up when music starts.
 - Auto-dim after a quiet spell, and a night mode that keeps the screen darker or off between two times.
 - Accented titles and artists display properly (Beyoncé, Björk, Sigur Rós).
 
@@ -261,7 +261,7 @@ Each face has four switches of its own under the face in **Settings → Clock**:
   </tr>
 </table>
 
-The play controls on the faces work without leaving the clock; tap anywhere else to go back to the player. **Settings → Clock → When music starts** decides what happens when music starts, for example from the Sonos app: *Keep the clock* (the default) leaves the clock up, *Show the player* goes back to the player.
+The play controls on the faces work without leaving the clock; tap anywhere else to go back to the player. If music starts while the clock is up, for example from the Sonos app, **Settings → Clock → When music starts** picks what happens: *Keep the clock* (the default) leaves it up, *Show the player* goes back to the player.
 
 After the update to the new faces, each panel keeps the nearest look: Aura stays Aura, Duo becomes Sleeve, Dial becomes Orbit, Quiet becomes Hairline and Amber becomes Tuner. A panel that never picked a face was on Duo and moves to Sleeve. Your photo background setting moves to the face you are on; on a new panel it starts off. Rolling back to 2.5.x picks a different face. More in the [themes guide](https://opensurface.github.io/SonosESP/guide/themes).
 

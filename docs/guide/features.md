@@ -107,7 +107,8 @@ listed under [Limitations](#limitations).
 - **A panel that rests on the clock.** Set **Show the clock** to
   **On inactivity**, **After** to 1 minute and **When music starts** to
   **Keep the clock**. The clock comes back a minute after your last touch,
-  playing or not, and music started from the Sonos app plays on it.
+  playing or not, and when music starts from the Sonos app the clock stays up
+  and, with the face's **Now playing** on (the default), shows the track.
 - **Weather.** Current temperature and conditions and a 6-hour forecast, from
   [Open-Meteo](https://open-meteo.com/), with today's high and low and the
   sunrise and sunset. Almanac draws the day as the sun's arc with the forecast
