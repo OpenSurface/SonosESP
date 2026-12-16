@@ -880,8 +880,11 @@ static lv_obj_t* queueRow(int tn, bool now, const char* title, const char* dur) 
         // "0000" in the panel's own font, straight in the row. It used to sit in
         // a 20 px OVERFLOW_VISIBLE box, but LVGL 9.5 still clips a box's children
         // to the box (+ its ext draw size, 0 here), so "245" lost its edges, worst
-        // on the 7" where font_text_14 is Montserrat 16. 1-4 digits fit in the
-        // 44 px before the title on both panels; 5 drop to the 12 face.
+        // on the 7" where font_text_14 is Montserrat 16. 1-4 digits fit centred
+        // before the title (SX(44)) on both panels. 5 digits take the 12 face,
+        // which is smaller only on the 4": on the 7" it is Montserrat 16 too, and
+        // "40000" (the Sonos queue limit) is 55 px against a 56 px column. So a
+        // number that cannot stay centred is pushed left to keep a gap.
         const lv_font_t* f = tn >= 10000 ? &font_text_12 : &font_text_14;
         char num[12];
         snprintf(num, sizeof(num), "%d", tn);
@@ -892,7 +895,8 @@ static lv_obj_t* queueRow(int tn, bool now, const char* title, const char* dur) 
         lv_obj_t* l = auraLabel(row, f, AU_TEXT3, num, 0);
         lv_obj_set_width(l, w);
         lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-        lv_obj_align(l, LV_ALIGN_LEFT_MID, LV_MAX(0, SX(12 + 10) - w / 2), 0);
+        const int32_t x = LV_MIN(SX(12 + 10) - w / 2, SX(44) - SX(4) - w);
+        lv_obj_align(l, LV_ALIGN_LEFT_MID, LV_MAX(0, x), 0);
     }
     lv_obj_t* t = auraLabel(row, &font_text_16, now ? AU_ACCENT : AU_TEXT, title,
                             DR_ROW_W - 44 - 12 - 52 - 12);
