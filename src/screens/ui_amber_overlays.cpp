@@ -293,16 +293,26 @@ static void ovFillQueue(void) {
 
         // The playing row swaps its track number for a play glyph.
         lv_obj_t* lead = lv_label_create(row);
+        const lv_font_t* lead_font = playing ? &font_icon_16 : &font_text_12;
         if (playing) {
             lv_label_set_text(lead, AMB_IC_PLAY);
-            lv_obj_set_style_text_font(lead, &font_icon_16, 0);
             lv_obj_set_style_text_color(lead, AMB_ACCENT, 0);
         } else {
             lv_label_set_text_fmt(lead, "%d", trackNum);
-            lv_obj_set_style_text_font(lead, &font_text_12, 0);
             lv_obj_set_style_text_color(lead, AMB_TEXT3, 0);
         }
+        lv_obj_set_style_text_font(lead, lead_font, 0);
         lv_obj_align(lead, LV_ALIGN_LEFT_MID, 0, 0);
+
+        // The title column starts at SX(26), but font_text_12 is Montserrat 16 on
+        // the 7", where "400" is already 33 px = SX(26) and "1000" runs 6 px into
+        // the title (2 px on the 4" at "1000"). Push the title and artist right by
+        // whatever the number needs, with a small gap, and narrow them to match.
+        lv_point_t lp;
+        lv_text_get_size(&lp, lv_label_get_text(lead), lead_font, 0, 0, LV_COORD_MAX,
+                         LV_TEXT_FLAG_NONE);
+        const int32_t tx    = LV_MAX(SX(26), lp.x + SX(4));
+        const int32_t shift = tx - SX(26);
 
         lv_obj_t* dur = nullptr;
         if (s_duration.length()) {
@@ -316,10 +326,14 @@ static void ovFillQueue(void) {
 
         lv_obj_t* t = ambOneLine(row, &font_text_14, playing ? AMB_ACCENT : AMB_TEXT,
                                  s_title.c_str(), tw);
-        lv_obj_align(t, LV_ALIGN_LEFT_MID, SX(26), SY(-9));
+        lv_obj_align(t, LV_ALIGN_LEFT_MID, tx, SY(-9));
 
         lv_obj_t* a = ambOneLine(row, &font_text_12, AMB_TEXT3, s_artist.c_str(), tw);
-        lv_obj_align(a, LV_ALIGN_LEFT_MID, SX(26), SY(11));
+        lv_obj_align(a, LV_ALIGN_LEFT_MID, tx, SY(11));
+        if (shift > 0) {
+            lv_obj_set_width(t, SX(tw) - shift);
+            lv_obj_set_width(a, SX(tw) - shift);
+        }
     }
 }
 
