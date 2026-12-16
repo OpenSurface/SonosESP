@@ -364,6 +364,7 @@ void setup() {
     clock_refresh_min    = wifiPrefs.getInt(NVS_KEY_CLOCK_REFRESH,  CLOCK_DEFAULT_REFRESH);
     clock_bg_kw_idx      = wifiPrefs.getInt(NVS_KEY_CLOCK_KW,       CLOCK_DEFAULT_KW_IDX);
     clock_12h            = wifiPrefs.getBool(NVS_KEY_CLOCK_12H,     (bool)CLOCK_DEFAULT_12H);
+    clock_return_to_player = wifiPrefs.getBool(NVS_KEY_CLOCK_RETURN_PLAY, (bool)CLOCK_DEFAULT_RETURN_PLAY);
     clock_style          = wifiPrefs.getInt(NVS_KEY_CLOCK_STYLE,   CLOCK_DEFAULT_STYLE);
     clockFaceMigrate();      // rewrite older face indices; the photo switch becomes a face option
     clockFaceClampStyle();   // registry-driven: survives a face being removed by a downgrade

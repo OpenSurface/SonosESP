@@ -219,6 +219,7 @@ int  clock_tz_idx         = CLOCK_DEFAULT_TZ_IDX;
 int  clock_refresh_min    = CLOCK_DEFAULT_REFRESH;
 int  clock_bg_kw_idx      = CLOCK_DEFAULT_KW_IDX;
 bool clock_12h            = (bool)CLOCK_DEFAULT_12H;
+bool clock_return_to_player = (bool)CLOCK_DEFAULT_RETURN_PLAY;
 int  clock_style          = CLOCK_DEFAULT_STYLE;
 // 7" LCD panel variant (PANEL_VARIANT_*). Read from NVS in setup() BEFORE
 // display_init(), because the panel init sequence depends on it.

@@ -144,6 +144,12 @@ static void afterChanged(lv_event_t* e) {
 
 static void afterEnd(lv_event_t*) { wifiPrefs.putInt(NVS_KEY_CLOCK_TIMEOUT, clock_timeout_min); }
 
+// #229: music starting closes the clock (ui_clock_screen.cpp, CLOCK_ACTIVE).
+static void returnChanged(lv_event_t* e) {
+    clock_return_to_player = lv_obj_has_state((lv_obj_t*)lv_event_get_current_target(e), LV_STATE_CHECKED);
+    wifiPrefs.putBool(NVS_KEY_CLOCK_RETURN_PLAY, clock_return_to_player);
+}
+
 static void h24Changed(lv_event_t* e) {
     clock_12h = !lv_obj_has_state((lv_obj_t*)lv_event_get_current_target(e), LV_STATE_CHECKED);
     wifiPrefs.putBool(NVS_KEY_CLOCK_12H, clock_12h);
@@ -418,6 +424,8 @@ void asBuildClock(void) {
     minText(s_after_val, clock_timeout_min);
     lv_obj_add_event_cb(after, afterChanged, LV_EVENT_VALUE_CHANGED, nullptr);
     asOnSliderEnd(after, afterEnd, nullptr);
+    asToggle(c1, "Return to the player", "When music starts playing", clock_return_to_player, returnChanged,
+             nullptr);
 
     // The face, then what it shows. The rows below the Face row act on the
     // face named in it; clockRefresh() re-reads them when the face changes.

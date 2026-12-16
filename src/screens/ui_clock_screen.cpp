@@ -1025,11 +1025,34 @@ static void beginClockEntry(void) {
     lyrics_shutdown_requested = true;
 }
 
+// "Return to the player" (#229): when did ui_playing go false (0 = playing),
+// and did it just come back on after a real stop (>= CLOCK_RETURN_QUIET_MS)?
+// Tracked on every loop pass, whatever the setting, so the first start after
+// the option is on is seen. s_music_started is cleared when the clock comes up:
+// only a start WHILE the clock is up closes it.
+static uint32_t s_quiet_since   = 0;
+static bool     s_music_started = false;
+
+static void trackPlaying(void) {
+    if (!ui_playing) {
+        if (!s_quiet_since) s_quiet_since = millis() | 1;   // never 0
+    } else if (s_quiet_since) {
+        if (millis() - s_quiet_since >= CLOCK_RETURN_QUIET_MS) s_music_started = true;
+        s_quiet_since = 0;
+    }
+}
+
+// Quiet for long enough that the music has really stopped (not an HLS blip).
+static bool musicStopped(void) {
+    return s_quiet_since && millis() - s_quiet_since >= CLOCK_RETURN_QUIET_MS;
+}
+
 // ============================================================================
 // checkClockTrigger — call every loop() iteration.
 // Drives the clock state machine without blocking the main thread.
 // ============================================================================
 void checkClockTrigger() {
+    trackPlaying();
     switch (clock_state) {
 
         // ------------------------------------------------------------------
@@ -1050,6 +1073,9 @@ void checkClockTrigger() {
                 if (millis() - last_touch_time    < AURA_HOME_CLOCK_IDLE_MS) return;
                 if (millis() - last_clock_exit_ms < AURA_HOME_CLOCK_IDLE_MS) return;
                 if (!scr_main || lv_screen_active() != scr_main || auraDrawerOpen()) return;
+                // Return to the player (#229): while music plays the player is
+                // home, or the clock would be back 15 s after it closed.
+                if (clock_return_to_player && !musicStopped()) return;
                 Serial.println("[CLOCK] Home screen is the clock - entering");
                 beginClockEntry();
                 break;
@@ -1223,6 +1249,7 @@ void checkClockTrigger() {
             updateToastHide();
 
             clock_state = CLOCK_ACTIVE;
+            s_music_started = false;   // a start before the clock came up does not count
             lv_screen_load_anim(scr_clock, LV_SCR_LOAD_ANIM_FADE_IN, 500, 0, false);
             Serial.println("[CLOCK] Clock screen active");
             break;
@@ -1230,10 +1257,21 @@ void checkClockTrigger() {
 
         // ------------------------------------------------------------------
         case CLOCK_ACTIVE: {
-            // No auto-exit when music starts. The faces carry the player
-            // (cover, track, play controls), so pressing play on the clock, or
-            // music starting from the Sonos app, keeps the clock up. The mode
-            // only decides when it APPEARS; a tap anywhere else dismisses it.
+            // By default no auto-exit when music starts. The faces carry the
+            // player (cover, track, play controls), so pressing play on the
+            // clock, or music starting from the Sonos app, keeps the clock up.
+            // The mode only decides when it APPEARS; a tap anywhere else
+            // dismisses it. Settings > Clock > Return to the player (#229)
+            // opts in: a start after a real stop goes back to the full player,
+            // through the same exit as a tap.
+            if (s_music_started) {
+                s_music_started = false;
+                if (clock_return_to_player) {
+                    Serial.println("[CLOCK] Music started - back to the player (#229)");
+                    exitClockScreen();
+                    return;
+                }
+            }
 
             // Apply new background image when the bg task has one ready
             if (clock_bg_ready && clock_bg_buffer && clock_bg_img) {

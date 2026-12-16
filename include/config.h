@@ -588,6 +588,10 @@
 #define CLOCK_DEFAULT_REFRESH    10   // Refresh background every 10 minutes
 #define CLOCK_DEFAULT_KW_IDX     0    // Index 0 = Random (no keyword)
 #define CLOCK_DEFAULT_12H        0    // 0 = 24h, 1 = 12h
+#define CLOCK_DEFAULT_RETURN_PLAY 0   // #229: leave the clock for the player when music starts (off)
+// A "start" is playing after at least this long not playing: HLS track changes
+// report not-playing for ~300-500 ms, which must not count as a start.
+#define CLOCK_RETURN_QUIET_MS    2000
 #define CLOCK_DEFAULT_WEATHER_EN   1  // Weather widget enabled by default
 #define CLOCK_DEFAULT_WEATHER_CITY 0  // 0 = Auto-detect from IP
 #define CLOCK_WX_REFRESH_MIN      15  // Re-fetch weather every 15 min (independent of photo rate)
@@ -616,6 +620,7 @@
 #define NVS_KEY_CLOCK_REFRESH   "clk_refresh"
 #define NVS_KEY_CLOCK_KW        "clk_kw"
 #define NVS_KEY_CLOCK_12H       "clk_12h"
+#define NVS_KEY_CLOCK_RETURN_PLAY "clk_ret_play"   // #229 (<=15 chars)
 #define NVS_KEY_CLOCK_STYLE     "clk_style"
 #define NVS_KEY_CLOCK_FACE_VER  "clk_face_v"   // face-index schema version (<=15 chars)
 #define NVS_KEY_CLOCK_WEATHER_EN   "clk_wx_en"
