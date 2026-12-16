@@ -251,6 +251,9 @@ void clockFaceDevPause(bool paused) {
 void clockFaceDevDemo(bool on) {
     s_dev_demo = on;
     if (!on) {
+        // The sample weather stays on purpose: "demo 1; demo 0" is how a capture
+        // gets a real track over sample weather (docs/SCREENSHOT.md). It lasts
+        // until the next timed fetch (CLOCK_WX_REFRESH_MIN) or a reboot.
         ckNowDemo(nullptr);
         s_dev_time = -1;
         return;

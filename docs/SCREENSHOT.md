@@ -84,7 +84,9 @@ The sample track from `nav demo 1` borrows whatever cover the speaker has
 loaded, so its title and cover rarely match. For a clock shot with a real
 track and the sample weather, play the track, open the clock and, once it has
 fetched the weather, send `nav demo 1`, `nav demo 0` and `nav time 10:42`: the
-sample weather stays and the track is the real one.
+sample weather stays and the track is the real one. It stays on every screen
+until the next weather fetch, up to 15 minutes later, or a reboot, so later
+shots in the same session show it too.
 
 Never publish a capture of `nav boot`, Settings → Network, the *No speakers
 found* screen or the Wi-Fi join screen: they show your Wi-Fi name, and some
