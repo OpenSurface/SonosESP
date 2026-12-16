@@ -34,12 +34,17 @@ static lv_style_t* inkStyle(AuraInk k) {
     }
 }
 
+// LV_SIZE_CONTENT is a large POSITIVE coordinate in LVGL 9, so it must be
+// tested before "> 0": scaled by SX/SY it overflows. On the 4" the factor is
+// 480/480 and the compiler folds v*480/480 back to v, which hid this; on the
+// 7" (600/480) every content-sized card got a garbage height and every
+// settings page drew blank (#225).
 static void place(lv_obj_t* o, int x, int y, int w, int h) {
     if (x != -1 || y != -1) lv_obj_set_pos(o, x == -1 ? 0 : SX(x), y == -1 ? 0 : SY(y));
-    if (w > 0) lv_obj_set_width(o, SX(w));
-    else if (w == LV_SIZE_CONTENT) lv_obj_set_width(o, LV_SIZE_CONTENT);
-    if (h > 0) lv_obj_set_height(o, SY(h));
-    else if (h == LV_SIZE_CONTENT) lv_obj_set_height(o, LV_SIZE_CONTENT);
+    if (w == LV_SIZE_CONTENT) lv_obj_set_width(o, LV_SIZE_CONTENT);
+    else if (w > 0) lv_obj_set_width(o, SX(w));
+    if (h == LV_SIZE_CONTENT) lv_obj_set_height(o, LV_SIZE_CONTENT);
+    else if (h > 0) lv_obj_set_height(o, SY(h));
 }
 
 void auraSetFill(lv_obj_t* o, AuraFill f) {
