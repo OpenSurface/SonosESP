@@ -570,13 +570,15 @@
 #define CLOCK_STYLE_TUNER      3  // warm hi-fi bands with a needle (was Amber)
 #define CLOCK_STYLE_ORBIT      4  // hands inside a ring that is the track (was Dial)
 #define CLOCK_STYLE_HAIRLINE   5  // light time and one thin line (was Quiet)
-// The fallback for a device that has never chosen a face, the clamp target for
-// an index a downgrade left behind, and where the migration sends removed faces.
+// The face of a NEW device, and the clamp target for an index a downgrade left
+// behind. A device upgraded from 2.x that never chose a face was on Duo and is
+// migrated to Sleeve instead (clockFaceMigrate).
 #define CLOCK_DEFAULT_STYLE    CLOCK_STYLE_AURA
 // Per-face options, one byte each (CK_OPT_* in clock_face.h): "clk_o_<id>".
 #define NVS_KEY_CLOCK_FACE_OPT_PREFIX "clk_o_"
-// The face is deleted when the clock is left, after the fade back to the player.
-#define CLOCK_FACE_FREE_DELAY_MS 500
+// The face is deleted when the clock is left, once the fade back to the player
+// has unloaded the clock screen; this is the fallback if that event never comes.
+#define CLOCK_FACE_FREE_TIMEOUT_MS 1500
 // Inside night hours a touch shows the day state for this long (SYSTEM 6).
 #define CK_NIGHT_PEEK_MS       10000
 
@@ -610,7 +612,7 @@
 #define NVS_KEY_CLOCK_TIMEOUT   "clk_timeout"
 #define NVS_KEY_CLOCK_TZ        "clk_tz"
 #define NVS_KEY_CLOCK_PICSUM_LEGACY "clk_picsum"   // the old global photo switch: read once by the
-                                                    // schema-3 face migration, then removed
+                                                    // schema-3 face migration, then left for a rollback
 #define NVS_KEY_CLOCK_REFRESH   "clk_refresh"
 #define NVS_KEY_CLOCK_KW        "clk_kw"
 #define NVS_KEY_CLOCK_12H       "clk_12h"

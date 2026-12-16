@@ -12,6 +12,11 @@
 // row (title, artist, play ring, next) sits under the line. Each option removes
 // only its own block; without the player row the group drops 32 px to stay
 // centred. Photo: one flat 67% black scrim, same layout. Night: time + line only.
+//
+// Design choice: the time uses natural digit widths and its INK is centred, so
+// when the digits' width changes on a minute (10:59 -> 11:00, any '1') the
+// group re-centres and moves sideways by up to ~40 design px. Fixed cells (as
+// Aura) would hold it still but leave the ink off-centre; ask before changing.
 #include <string.h>
 #include "clock_kit.h"
 #include "ui_fonts.h"

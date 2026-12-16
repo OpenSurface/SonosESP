@@ -112,13 +112,21 @@ static void optKey(int idx, char* out, size_t n) {
 
 // Rewrites the saved index once per schema step, chained so a device that
 // skipped releases still lands on the right face. The marker key stops it
-// re-running and clobbering a later deliberate choice. A device with no saved
-// index has never chosen, so it simply gets CLOCK_DEFAULT_STYLE.
+// re-running and clobbering a later deliberate choice.
+//
+// "Upgraded" vs "new": every 2.x boot wrote the schema marker (2), so ver >= 1
+// (or any saved face / photo key) means this device ran older firmware. An
+// upgraded device keeps what it showed before: a user who never picked a face
+// was on Duo (the 2.x default) and lands on Sleeve, its successor; a user who
+// never touched the photo switch had it ON (the 2.x default) and keeps it on.
+// A new device has none of this and gets the defaults (Aura, photo off).
 void clockFaceMigrate(void) {
     const int ver = wifiPrefs.getInt(NVS_KEY_CLOCK_FACE_VER, 0);
     if (ver >= CLOCK_FACE_SCHEMA) return;
 
     const int old_idx = wifiPrefs.getInt(NVS_KEY_CLOCK_STYLE, -1);
+    const bool had_photo_key = wifiPrefs.isKey(NVS_KEY_CLOCK_PICSUM_LEGACY);
+    const bool upgraded = ver >= 1 || old_idx >= 0 || had_photo_key;
     if (old_idx >= 0) {
         int idx = old_idx;
         if (ver < 1) idx = faceV0toV1(idx);
@@ -128,16 +136,20 @@ void clockFaceMigrate(void) {
         wifiPrefs.putInt(NVS_KEY_CLOCK_STYLE, idx);
         Serial.printf("[CLOCK] Face index migrated (schema %d): %d -> %d (%s)\n", ver, old_idx, idx,
                       CLOCK_FACES[idx]->name);
+    } else if (upgraded) {
+        clock_style = CLOCK_STYLE_SLEEVE;   // the 2.x default was Duo
+        wifiPrefs.putInt(NVS_KEY_CLOCK_STYLE, clock_style);
+        Serial.printf("[CLOCK] No face chosen on 2.x (Duo): now %s\n", CLOCK_FACES[clock_style]->name);
     }
-    // The photo moves from the global switch to the face the device is on -
-    // only when the user had ever set it.
-    if (wifiPrefs.isKey(NVS_KEY_CLOCK_PICSUM_LEGACY)) {
+    // The photo moves from the global switch to the face the device is on.
+    // The old key is kept (no longer read once the marker is 3), so a rollback
+    // to 2.5.x through the OTA safety net keeps the user's photo choice.
+    if (upgraded) {
         const bool legacy = wifiPrefs.getBool(NVS_KEY_CLOCK_PICSUM_LEGACY, (bool)CK_LEGACY_PICSUM_DEFAULT);
-        const int f = (old_idx >= 0) ? clock_style : CLOCK_DEFAULT_STYLE;
+        const int f = (clock_style >= 0 && clock_style < FACE_N) ? clock_style : CLOCK_DEFAULT_STYLE;
         char key[16];
         optKey(f, key, sizeof(key));
         wifiPrefs.putUChar(key, (uint8_t)(CK_OPT_DEFAULT | (legacy ? CK_OPT_PHOTO : 0)));
-        wifiPrefs.remove(NVS_KEY_CLOCK_PICSUM_LEGACY);
         Serial.printf("[CLOCK] Photo background %s moved to face %s\n", legacy ? "on" : "off", CLOCK_FACES[f]->id);
     }
     wifiPrefs.putInt(NVS_KEY_CLOCK_FACE_VER, CLOCK_FACE_SCHEMA);

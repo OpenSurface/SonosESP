@@ -9,7 +9,7 @@
  * Colour: every kit object takes its colour from a ROLE (CkRole), never a
  * literal. The framework repaints the role styles when the mode (day / photo /
  * night), the cover accent or the play state changes, so a face never recolours
- * anything itself. See FACE_GUIDE.md for the rules a face follows.
+ * anything itself. The face API and its rules are in include/clock_face.h.
  */
 #ifndef CLOCK_KIT_H
 #define CLOCK_KIT_H
@@ -100,6 +100,13 @@ int ckLineH(CkTextSize s);              // SYSTEM line heights 16/20/24/24/28/32
 // w > 0: fixed width, LONG_DOT, height = font line height, `al` aligns inside it.
 // w == 0: content-sized at x (place it with ckPlace for other anchors).
 lv_obj_t* ckText(lv_obj_t* parent, CkTextSize s, CkRole r, int x, int y, int w, lv_text_align_t al);
+// ASCII-only text (dates, caps labels, temperatures, times; '°' is in the
+// built-in set). On the 7" the font_text_N table collapses 12/14 to 16 and
+// 24/32 to 32, which flattens the faces' type steps; these labels can use the
+// raw built-ins instead (12 -> 14, 24 -> 28). Anything a user or a service
+// names (titles, artists, rooms) keeps ckText/ckFont for its Latin-Ext fallback.
+const lv_font_t* ckFontAscii(CkTextSize s);
+lv_obj_t* ckTextA(lv_obj_t* parent, CkTextSize s, CkRole r, int x, int y, int w, lv_text_align_t al);
 void ckCaps(lv_obj_t* l);                    // 12 px label tracking (0.14 em)
 void ckSetCaps(lv_obj_t* l, const char* s);  // uppercases ASCII then ckSetText
 int  ckTextW(const char* s, CkTextSize sz, bool caps);   // design px width (for rows that must fit)

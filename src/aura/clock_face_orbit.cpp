@@ -253,7 +253,7 @@ static void buildNight(lv_obj_t* root) {
     S.nhand_m = ckLine(S.ndial, CK_INK, OB_N_MIN_W, true);
     S.nhand_h = ckLine(S.ndial, CK_INK, OB_N_HOUR_W, true);
     S.nhub = disc(S.ndial, OB_N_HUB, CK_INK, h);
-    S.ndate = ckText(root, CK_T24, CK_INK2, 200, 408, 400, LV_TEXT_ALIGN_CENTER);
+    S.ndate = ckTextA(root, CK_T24, CK_INK2, 200, 408, 400, LV_TEXT_ALIGN_CENTER);
     lv_obj_add_flag(S.ndial, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(S.ndate, LV_OBJ_FLAG_HIDDEN);
 }
@@ -261,10 +261,10 @@ static void buildNight(lv_obj_t* root) {
 static void buildColumn(lv_obj_t* root) {
     // Top rail: TUESDAY / 16 December ... 10:42
     S.top = ckBox(root, OB_COL_X, 24, OB_COL_R - OB_COL_X, 56);
-    S.wday = ckText(S.top, CK_T12, CK_INK3, 0, 0, 0, LV_TEXT_ALIGN_LEFT);
+    S.wday = ckTextA(S.top, CK_T12, CK_INK3, 0, 0, 0, LV_TEXT_ALIGN_LEFT);
     ckCaps(S.wday);
-    S.date = ckText(S.top, CK_T24, CK_INK, 0, 24, 200, LV_TEXT_ALIGN_LEFT);
-    S.echo = ckText(S.top, CK_T24, CK_INK2, 208, 24, 96, LV_TEXT_ALIGN_RIGHT);
+    S.date = ckTextA(S.top, CK_T24, CK_INK, 0, 24, 200, LV_TEXT_ALIGN_LEFT);
+    S.echo = ckTextA(S.top, CK_T24, CK_INK2, 208, 24, 96, LV_TEXT_ALIGN_RIGHT);
 
     // Weather line: 32 icon at (472,108), 32 temp at x512/y104, 14 condition on
     // its baseline, "H 9°  L 3°" label at y152.
@@ -273,7 +273,7 @@ static void buildColumn(lv_obj_t* root) {
     ckPlace(S.wx_icon, 0, 20, CK_ML);
     S.wx_temp = ckText(S.wx, CK_T32, CK_INK, 40, 0, 0, LV_TEXT_ALIGN_LEFT);
     S.wx_cond = ckText(S.wx, CK_T14, CK_INK2, 120, 0, 0, LV_TEXT_ALIGN_LEFT);
-    S.wx_hl = ckText(S.wx, CK_T12, CK_INK3, 0, 48, 0, LV_TEXT_ALIGN_LEFT);
+    S.wx_hl = ckTextA(S.wx, CK_T12, CK_INK3, 0, 48, 0, LV_TEXT_ALIGN_LEFT);
     ckCaps(S.wx_hl);
 
     // Weather solo: 32 icon at (472,116), 48 temp at x516/y104, 16 condition.
@@ -286,7 +286,7 @@ static void buildColumn(lv_obj_t* root) {
     S.rail = ckBox(root, OB_COL_X, 400, OB_COL_R - OB_COL_X, 48);
     static const char* const K[4] = { "High", "Low", "Sunrise", "Sunset" };
     for (int i = 0; i < 4; i++) {
-        S.rail_k[i] = ckText(S.rail, CK_T12, CK_INK3, 0, 0, 0, LV_TEXT_ALIGN_LEFT);
+        S.rail_k[i] = ckTextA(S.rail, CK_T12, CK_INK3, 0, 0, 0, LV_TEXT_ALIGN_LEFT);
         ckCaps(S.rail_k[i]);
         ckSetCaps(S.rail_k[i], K[i]);
         S.rail_v[i] = ckText(S.rail, CK_T20, CK_INK2, 0, 20, 0, LV_TEXT_ALIGN_LEFT);
@@ -304,7 +304,7 @@ static void buildColumn(lv_obj_t* root) {
     S.key[0] = ckKey(S.pl, CK_KEY_PREV, CK_PLAY_PRIMARY, 456 - x0, 398 - y0);
     S.key[1] = ckKey(S.pl, CK_KEY_PLAY, CK_PLAY_PRIMARY, 508 - x0, 392 - y0);
     S.key[2] = ckKey(S.pl, CK_KEY_NEXT, CK_PLAY_PRIMARY, 572 - x0, 398 - y0);
-    S.elapsed = ckText(S.pl, CK_T12, CK_INK3, OB_COL_R - 160 - x0, 412 - y0, 160, LV_TEXT_ALIGN_RIGHT);
+    S.elapsed = ckTextA(S.pl, CK_T12, CK_INK3, OB_COL_R - 160 - x0, 412 - y0, 160, LV_TEXT_ALIGN_RIGHT);
     ckCaps(S.elapsed);
 
     lv_obj_add_flag(S.top, LV_OBJ_FLAG_HIDDEN);

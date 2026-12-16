@@ -193,7 +193,7 @@ static void build(lv_obj_t* root) {
 
     // ── night: the time plus one 24 px date line at 60 %, 32 below the digits ──
     S.night = ckBox(root, 0, 0, UI_DESIGN_W, UI_DESIGN_H);
-    S.date_night = ckText(S.night, CK_T24, CK_INK2, 24, 316, 480, LV_TEXT_ALIGN_LEFT);
+    S.date_night = ckTextA(S.night, CK_T24, CK_INK2, 24, 316, 480, LV_TEXT_ALIGN_LEFT);
     lv_obj_add_flag(S.night, LV_OBJ_FLAG_HIDDEN);
 
     // ── the time, last (on top), shared by every state ──

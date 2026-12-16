@@ -1,5 +1,5 @@
 /**
- * Clock-face kit. See clock_kit.h and FACE_GUIDE (scratch) / the comments here.
+ * Clock-face kit. See clock_kit.h, include/clock_face.h and the comments here.
  *
  * Threading: everything runs on the LVGL thread (face build/update from the
  * clock tick, the key handlers from LVGL events). The only cross-task data are
@@ -382,9 +382,31 @@ int ckLineH(CkTextSize s) {
     return (s >= 0 && s <= CK_T48) ? LH[s] : 24;
 }
 
+const lv_font_t* ckFontAscii(CkTextSize s) {
+#if defined(SCREEN_SIZE) && SCREEN_SIZE == 7
+    switch (s) {
+        case CK_T12: return &lv_font_montserrat_14;   // font_text_12 is 16 here, as is 14
+        case CK_T24: return &lv_font_montserrat_28;   // font_text_24 is 32 here, as is 32
+        default:     break;
+    }
+#endif
+    return ckFont(s);
+}
+
+static lv_obj_t* textLabel(lv_obj_t* parent, const lv_font_t* f, CkTextSize s, CkRole r, int x, int y, int w,
+                           lv_text_align_t al);
+
 lv_obj_t* ckText(lv_obj_t* parent, CkTextSize s, CkRole r, int x, int y, int w, lv_text_align_t al) {
+    return textLabel(parent, ckFont(s), s, r, x, y, w, al);
+}
+
+lv_obj_t* ckTextA(lv_obj_t* parent, CkTextSize s, CkRole r, int x, int y, int w, lv_text_align_t al) {
+    return textLabel(parent, ckFontAscii(s), s, r, x, y, w, al);
+}
+
+static lv_obj_t* textLabel(lv_obj_t* parent, const lv_font_t* f, CkTextSize s, CkRole r, int x, int y, int w,
+                           lv_text_align_t al) {
     ckInit();
-    const lv_font_t* f = ckFont(s);
     lv_obj_t* l = lv_label_create(parent);
     lv_obj_set_style_text_font(l, f, LV_PART_MAIN);
     ckText(l, r);
@@ -553,7 +575,7 @@ void ckTimeBuild(CkTime* t, lv_obj_t* parent, const CkTimeSpec* s, CkRole hh, Ck
     }
     if (t->spec.ampm_slot) {
         t->ampm = lv_label_create(t->box);
-        lv_obj_set_style_text_font(t->ampm, &font_text_24, LV_PART_MAIN);
+        lv_obj_set_style_text_font(t->ampm, ckFontAscii(CK_T24), LV_PART_MAIN);
         ckText(t->ampm, CK_INK2);
         lv_label_set_text(t->ampm, "");
         lv_obj_add_flag(t->ampm, LV_OBJ_FLAG_HIDDEN);
@@ -580,8 +602,8 @@ static void timeLayout(CkTime* t) {
     inkH(fm, t->t_mm, &mm_ofs, &mm_w, &mm_adv);
     int ap_ofs = 0, ap_w = 0, ap_adv = 0, rise_a = 0, oy_a = 0;
     if (ap) {
-        inkH(&font_text_24, t->t_ap, &ap_ofs, &ap_w, &ap_adv);
-        inkV(&font_text_24, 'M', &rise_a, &oy_a);
+        inkH(ckFontAscii(CK_T24), t->t_ap, &ap_ofs, &ap_w, &ap_adv);
+        inkV(ckFontAscii(CK_T24), 'M', &rise_a, &oy_a);
         // A face may track the label out (letter space): the ink grows by it per gap.
         const int32_t ls = lv_obj_get_style_text_letter_space(t->ampm, LV_PART_MAIN);
         const int n = (int)strlen(t->t_ap);
@@ -669,7 +691,7 @@ static void timeLayout(CkTime* t) {
         if (t->md[d]) lv_obj_set_pos(t->md[d], md_x[d] - left, topFor(fm, base_m));
     }
     if (t->ampm) {
-        if (ap) lv_obj_set_pos(t->ampm, ax - left, topFor(&font_text_24, base_m));
+        if (ap) lv_obj_set_pos(t->ampm, ax - left, topFor(ckFontAscii(CK_T24), base_m));
         ckShow(t->ampm, ap);
     }
     t->px_w = (int16_t)(right - left);
@@ -737,7 +759,7 @@ void ckTimeShow(CkTime* t, bool show) {
 // ── 3.5 weather ─────────────────────────────────────────────────────────────
 static lv_obj_t* rowLabel(lv_obj_t* parent, CkTextSize s, CkRole r) {
     lv_obj_t* l = lv_label_create(parent);
-    lv_obj_set_style_text_font(l, ckFont(s), LV_PART_MAIN);
+    lv_obj_set_style_text_font(l, ckFontAscii(s), LV_PART_MAIN);   // temperature, condition, hi/lo
     ckText(l, r);
     lv_label_set_text(l, "");
     return l;

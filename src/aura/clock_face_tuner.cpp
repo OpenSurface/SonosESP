@@ -129,7 +129,7 @@ static void tick(lv_layer_t* L, int32_t x, int32_t base, int32_t w, int32_t h, i
 // 12 px scale label (caps tracking) in a 16 px line box at `top`.
 // al: 0 left edge at x, 1 centred on x, 2 right edge at x.
 static void scaleLabel(lv_layer_t* L, const char* s, int32_t x, int32_t top, int al) {
-    const lv_font_t* f = ckFont(CK_T12);
+    const lv_font_t* f = ckFontAscii(CK_T12);
     const int32_t ls = SMIN(2);
     lv_point_t sz;
     lv_text_get_size(&sz, s, f, ls, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
@@ -497,7 +497,7 @@ static void build(lv_obj_t* root) {
                                         true };
     ckTimeBuild(&S.t_main, S.day, &SP_MAIN, CK_INK, CK_INK, CK_INK);
     ckTimeBuild(&S.t_solo, S.day, &SP_SOLO, CK_INK, CK_INK, CK_INK);
-    S.date = ckText(S.day, CK_T12, CK_INK2, 24, 176, 0, LV_TEXT_ALIGN_LEFT);
+    S.date = ckTextA(S.day, CK_T12, CK_INK2, 24, 176, 0, LV_TEXT_ALIGN_LEFT);
     ckCaps(S.date);
 
     // Player block; its box origin is the digit-top line, x 0.
@@ -513,7 +513,7 @@ static void build(lv_obj_t* root) {
 
     // DAY band.
     bandBuild(B_DAY, S.day, 224, 64);
-    lv_obj_t* l = ckText(S.b[B_DAY].box, CK_T12, CK_INK3, 24, 12, 0, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t* l = ckTextA(S.b[B_DAY].box, CK_T12, CK_INK3, 24, 12, 0, LV_TEXT_ALIGN_LEFT);
     ckCaps(l);
     ckSetCaps(l, "Day");
     S.day_val = ckText(S.b[B_DAY].box, CK_T14, CK_INK2, 24, 34, 0, LV_TEXT_ALIGN_LEFT);
@@ -521,7 +521,7 @@ static void build(lv_obj_t* root) {
 
     // TRACK band.
     bandBuild(B_TRACK, S.day, 288, 64);
-    l = ckText(S.b[B_TRACK].box, CK_T12, CK_INK3, 24, 12, 0, LV_TEXT_ALIGN_LEFT);
+    l = ckTextA(S.b[B_TRACK].box, CK_T12, CK_INK3, 24, 12, 0, LV_TEXT_ALIGN_LEFT);
     ckCaps(l);
     ckSetCaps(l, "Track");
     S.trk_val = ckText(S.b[B_TRACK].box, CK_T14, CK_INK, 24, 34, 0, LV_TEXT_ALIGN_LEFT);

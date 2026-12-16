@@ -206,10 +206,10 @@ static void timePlace(CkTime* t, int cell, int colon, int mmnom, int digit_top) 
     // ext draw size), so the box is widened to take the moved label in.
     if (ap) {
         int aofs = 0;
-        ckNumInk(&font_text_24, t->t_ap, &aofs, nullptr, nullptr, nullptr);
+        ckNumInk(ckFontAscii(CK_T24), t->t_ap, &aofs, nullptr, nullptr, nullptr);
         const int32_t ax = c + SMIN(colon) + SMIN(cell) + SMIN(12) - aofs;
         lv_obj_set_x(t->ampm, ax);
-        const int32_t need = ax + textW(t->t_ap, &font_text_24, 0) + SMIN(4);
+        const int32_t need = ax + textW(t->t_ap, ckFontAscii(CK_T24), 0) + SMIN(4);
         lv_obj_set_width(t->box, need > t->px_w ? need : t->px_w);
     } else {
         lv_obj_set_width(t->box, t->px_w);
@@ -324,7 +324,7 @@ static void wxSync(const ClockCtx* c) {
     ckSetText(S.wx_hv, hv);
     ckSetText(S.wx_lv, lv);
 
-    const lv_font_t* f24 = ckFont(CK_T24);
+    const lv_font_t* f24 = ckFontAscii(CK_T24);
     const lv_font_t* f16 = ckFont(CK_T16);
     const int32_t lh24 = lv_font_get_line_height(f24), lh16 = lv_font_get_line_height(f16);
     const int32_t row_h = SY(32);
@@ -412,7 +412,7 @@ static void forecastSync(const ClockCtx* c) {
     if (n < 3) n = 0;
 
     const lv_font_t* f14 = ckFont(CK_T14);
-    const lv_font_t* f12 = ckFont(CK_T12);
+    const lv_font_t* f12 = ckFontAscii(CK_T12);
     const int32_t lh14 = lv_font_get_line_height(f14), lh12 = lv_font_get_line_height(f12);
     for (int k = 0; k < AL_NPT; k++) {
         AlPoint* p = &S.pt[k];
@@ -531,9 +531,9 @@ static lv_obj_t* footRow(lv_obj_t* parent, int side) {
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(row, SX(8), LV_PART_MAIN);
-    S.fword[side] = plainLabel(row, ckFont(CK_T12), CK_INK3);
+    S.fword[side] = plainLabel(row, ckFontAscii(CK_T12), CK_INK3);
     ckCaps(S.fword[side]);
-    S.fval[side] = plainLabel(row, ckFont(CK_T12), CK_INK2);
+    S.fval[side] = plainLabel(row, ckFontAscii(CK_T12), CK_INK2);
     ckCaps(S.fval[side]);
     return row;
 }
@@ -565,7 +565,7 @@ static void build(lv_obj_t* root) {
     // Weather line: a full-width 32 row, items placed by wxSync.
     S.wx = ckBox(S.day, 0, 0, 800, 32);
     S.wx_icon = ckIcon(S.wx, 24, CK_INK, AU_IC_CLOUD);
-    S.wx_temp = plainLabel(S.wx, ckFont(CK_T24), CK_INK);
+    S.wx_temp = plainLabel(S.wx, ckFontAscii(CK_T24), CK_INK);
     S.wx_cond = plainLabel(S.wx, ckFont(CK_T16), CK_INK2);
     lv_label_set_long_mode(S.wx_cond, LV_LABEL_LONG_DOT);
     S.wx_rule = auraBox(S.wx, 0, 0, -1, -1, AU_FILL_NONE, 0);
@@ -584,7 +584,7 @@ static void build(lv_obj_t* root) {
         AlPoint* p = &S.pt[k];
         p->tick = ckLine(S.day, CK_INK2, 2, true);
         p->temp = plainLabel(S.day, ckFont(CK_T14), CK_INK2);
-        p->hour = plainLabel(S.day, ckFont(CK_T12), CK_INK3);
+        p->hour = plainLabel(S.day, ckFontAscii(CK_T12), CK_INK3);
         ckCaps(p->hour);
         lv_obj_add_flag(p->tick, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(p->temp, LV_OBJ_FLAG_HIDDEN);
@@ -603,7 +603,7 @@ static void build(lv_obj_t* root) {
     ckCoverBuild(&S.cv, S.rail, 24, 392, 64, 12);
     S.title = ckText(S.rail, CK_T18, CK_INK, 104, 396, 456, LV_TEXT_ALIGN_LEFT);
     S.artist = ckText(S.rail, CK_T14, CK_INK2, 104, 422, 456, LV_TEXT_ALIGN_LEFT);
-    ckBarBuild(&S.bar, S.rail, 104, 452, 456, 2, CK_BAR_H, CK_TRACK, CK_ACCENT);
+    ckBarBuild(&S.bar, S.rail, 104, 452, 456, 2, CK_BAR_H, CK_TRACK, CK_PLAYFILL);   // grey when paused
     S.kprev = ckKey(S.rail, CK_KEY_PREV, CK_PLAY_PRIMARY, 616, 402);
     S.kplay = ckKey(S.rail, CK_KEY_PLAY, CK_PLAY_PRIMARY, 668, 396);
     S.knext = ckKey(S.rail, CK_KEY_NEXT, CK_PLAY_PRIMARY, 732, 402);

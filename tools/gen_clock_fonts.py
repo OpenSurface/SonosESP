@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Generates the clock-face numeral fonts (src/fonts/lv_font_num_<weight>_<px>.c).
 
-Digits and ':' only, Montserrat (OFL) at the weight each face was designed in.
+Digits and ':' only, Montserrat (OFL) at the weight each face was designed in,
+RLE-compressed (LV_USE_FONT_COMPRESSED in lv_conf.h): the big flat glyphs
+shrink by about half and only redraw on the minute.
 Each face names the DESIGN size (src/aura/clock_fonts.h, CK_N<weight>_<size>);
 the 7" panel links the 1.25x file (SMIN/SY factor), the 4" the design size.
 Every generated file is gated on SCREEN_SIZE, so a build only compiles its
@@ -67,7 +69,7 @@ def gen(woff_dir: str, weight: int, px: int, seven: bool, out_dir: str) -> str:
     woff_name = f"montserrat-latin-{weight}-normal.woff"
     woff = os.path.join(woff_dir, woff_name)
     out = os.path.join(out_dir, name + ".c")
-    cmd = ["npx", "--no-install", "lv_font_conv", "--bpp", "4", "--size", str(px), "--no-compress",
+    cmd = ["npx", "--no-install", "lv_font_conv", "--bpp", "4", "--size", str(px),
            "--font", woff, "--symbols", "0123456789:", "--format", "lvgl", "-o", out]
     subprocess.run(cmd, check=True, shell=(os.name == "nt"))
     with open(out, "r", encoding="utf-8") as f:

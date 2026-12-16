@@ -158,7 +158,7 @@
 #define LV_FONT_MONTSERRAT_22 0
 #define LV_FONT_MONTSERRAT_24 1
 #define LV_FONT_MONTSERRAT_26 0
-#define LV_FONT_MONTSERRAT_28 0  /* unused: no call sites, and no Latin-Ext supplement exists for 28 */
+#define LV_FONT_MONTSERRAT_28 1  /* 7" clock faces only (ckFontAscii, ASCII labels): no Latin-Ext supplement */
 #define LV_FONT_MONTSERRAT_30 0
 #define LV_FONT_MONTSERRAT_32 1
 #define LV_FONT_MONTSERRAT_34 0
@@ -185,6 +185,12 @@
  * uiFontsInit() populates the struct before lv_init() runs. */
 #define LV_FONT_CUSTOM_DECLARE extern lv_font_t font_text_16;
 #define LV_FONT_DEFAULT &font_text_16
+
+/* RLE-compressed glyph bitmaps. Only the clock-face numeral fonts
+ * (src/fonts/lv_font_num_*.c, tools/gen_clock_fonts.py) are generated
+ * compressed: they are large flat shapes, redrawn on the minute, so the
+ * per-glyph decompression costs nothing visible and saves flash. */
+#define LV_USE_FONT_COMPRESSED 1
 
 /* Enable symbol fonts */
 #define LV_FONT_MONTSERRAT_28_COMPRESSED 0

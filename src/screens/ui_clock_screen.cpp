@@ -75,6 +75,10 @@ static uint32_t bingPhotoKey(const char* urlbase) {
 // at the default 10-minute refresh, and the pool is ~15 days deep per market
 // once idx is randomised, so this rarely has to reject more than one.
 #define CLOCK_BG_RECENT 8
+// Set by LV_EVENT_SCREEN_UNLOADED on scr_clock (the exit fade has finished),
+// cleared by exitClockScreen(). LVGL thread only.
+static bool s_clock_unloaded = false;
+
 static uint32_t s_bg_recent[CLOCK_BG_RECENT] = {0};
 static uint8_t  s_bg_recent_at = 0;
 
@@ -905,6 +909,12 @@ void createClockScreen() {
         }
         exitClockScreen();
     }, LV_EVENT_CLICKED, NULL);
+    // The fade back to the player has finished drawing this screen: the face
+    // can go (CLOCK_EXITING). Tied to the screen, not a timer, because the
+    // fade runs on the LVGL tick and the loop can stall during the exit.
+    lv_obj_add_event_cb(scr_clock, [](lv_event_t* /*e*/) {
+        s_clock_unloaded = true;
+    }, LV_EVENT_SCREEN_UNLOADED, NULL);
 }
 
 #if AURA_DEV_NAV
@@ -913,6 +923,12 @@ void createClockScreen() {
 // bright band across the middle (y 160-240 in design rows: the hard case for a
 // scrim) and a dark lower third. CLOCK_ACTIVE picks it up like a real photo.
 void clockDevFakePhoto(void) {
+    // clockBgTask decodes into the same buffer: never write it while the task
+    // is alive (a real photo would also replace the fake mid-session).
+    if (clockBgTaskHandle != nullptr || clock_photo_in_progress) {
+        Serial.println("[CLOCK] fakephoto: photo task running, try again when it is idle");
+        return;
+    }
     const size_t px = (size_t)CLOCK_BG_WIDTH * CLOCK_BG_HEIGHT;
     if (!clock_bg_buffer)
         clock_bg_buffer = (uint16_t*)heap_caps_malloc(px * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -949,6 +965,7 @@ void exitClockScreen() {
     Serial.println("[CLOCK] Exiting clock screen");
     clock_state = CLOCK_EXITING;
     clock_exiting_start_ms = millis();
+    s_clock_unloaded = false;
 
     // Stop the 1-second tick timer immediately
     if (clock_tick_timer) {
@@ -1255,8 +1272,9 @@ void checkClockTrigger() {
         // ------------------------------------------------------------------
         case CLOCK_EXITING: {
             // The 300 ms fade back to the player draws the old screen: the face
-            // must outlive it before it is deleted below.
-            if (millis() - clock_exiting_start_ms < CLOCK_FACE_FREE_DELAY_MS) return;
+            // must outlive it before it is deleted below. LV_EVENT_SCREEN_UNLOADED
+            // says the fade is done; the timeout is only a fallback.
+            if (!s_clock_unloaded && millis() - clock_exiting_start_ms < CLOCK_FACE_FREE_TIMEOUT_MS) return;
             // Wait for the background task to finish writing its buffer
             bool bg_done  = (clockBgTaskHandle == nullptr);
             bool timed_out = (millis() - clock_exiting_start_ms > 2000);

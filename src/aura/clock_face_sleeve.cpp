@@ -120,7 +120,7 @@ static void toSleeve(lv_obj_t* o) {
 }
 
 static lv_obj_t* capsLabel(lv_obj_t* parent) {
-    lv_obj_t* l = ckText(parent, CK_T12, CK_INK3, 0, 0, 0, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t* l = ckTextA(parent, CK_T12, CK_INK3, 0, 0, 0, LV_TEXT_ALIGN_LEFT);
     ckCaps(l);
     return l;
 }
@@ -171,7 +171,7 @@ static void build(lv_obj_t* root) {
     onCover(S.title, 100);
     S.artist = ckText(S.sleeve, CK_T14, CK_INK2, 24, 432, S.slv - 48 - 132, LV_TEXT_ALIGN_LEFT);
     onCover(S.artist, 80);
-    S.elapsed = ckText(S.sleeve, CK_T12, CK_INK2, 0, 434, S.slv - 24, LV_TEXT_ALIGN_RIGHT);
+    S.elapsed = ckTextA(S.sleeve, CK_T12, CK_INK2, 0, 434, S.slv - 24, LV_TEXT_ALIGN_RIGHT);
     ckCaps(S.elapsed);
     onCover(S.elapsed, 80);
     ckShow(S.elapsed, false);
@@ -201,7 +201,7 @@ static void build(lv_obj_t* root) {
     // Column text.
     S.date = ckText(root, CK_T20, CK_INK2, S.colx, SLV_DATE_Y, S.colw, LV_TEXT_ALIGN_LEFT);
     S.wday = ckText(root, CK_T48, CK_INK, S.colx - 2, SLV_WDAY_Y, S.colw + 2, LV_TEXT_ALIGN_LEFT);
-    S.dmon = ckText(root, CK_T24, CK_INK2, S.colx, SLV_DMON_Y, S.colw, LV_TEXT_ALIGN_LEFT);
+    S.dmon = ckTextA(root, CK_T24, CK_INK2, S.colx, SLV_DMON_Y, S.colw, LV_TEXT_ALIGN_LEFT);
     ckShow(S.date, false);
     ckShow(S.wday, false);
     ckShow(S.dmon, false);
