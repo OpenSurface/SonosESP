@@ -303,7 +303,16 @@
 // which asserts (esp_task_stack_is_sane_cache_disabled) if the calling task's stack is in PSRAM.
 // 8KB is safe — HWM shows < 5KB used. Art task in PSRAM already frees 20KB DMA SRAM headroom.
 // Smaller than 16KB saves 8KB of DMA, giving OTA TLS handshake more room (~106KB peak).
+#if defined(SCREEN_SIZE) && SCREEN_SIZE == 7
+// The 7" overflowed 8KB: Rooms > Search runs discoverDevices() (1KB packet
+// buffer) inside the tap handler and repaints with lv_refr_now() from in
+// there, and the 1024x600 render nested that deep plus an interrupt frame did
+// not fit. Panicked as a stack protection fault in _interrupt_handler, task
+// "Main" (#225 follow-up). The 4" keeps 8KB: no overflow seen there.
+#define MAIN_APP_TASK_STACK     16384   // mainAppTask stack — internal SRAM (flash/NVS safe)
+#else
 #define MAIN_APP_TASK_STACK     8192    // mainAppTask stack — internal SRAM (flash/NVS safe)
+#endif
 #define MAIN_APP_TASK_PRIORITY  1       // Same priority as loopTask; Sonos (2/3) preempts as before
 
 // AddURIToQueue on a music-service container is the one SOAP call that does real
