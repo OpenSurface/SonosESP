@@ -64,9 +64,11 @@
 // runs every WIFI_CHECK_INTERVAL_MS (10 s), and each pass with Wi-Fi up and no
 // speaker spends up to 5 s on the cache GET (tryLoadCachedDevice). The slowest
 // 7" boots logged join on the third pass (t = 20 s, the first pass at t = 0 only
-// calls reconnect), so 45 s covers that join plus three GET attempts, at 20, 30
-// and 40 s, each with its 5 s. A speaker still missing after that is reported
-// by the player's "No speakers found", which keeps retrying behind it.
+// calls reconnect), giving GET attempts at 20, 30 and 40 s. The third can run
+// to 45 s and a little past it (selectDevice, startTasks), so a load still in
+// flight at the cap is let finish, up to 10 s more (BOOT_WAIT_GRACE_MS in
+// main.cpp). A speaker still missing after that is reported by the player's
+// "No speakers found", which keeps retrying behind it.
 #define BOOT_SPEAKER_WAIT_MS    45000
 
 // =============================================================================

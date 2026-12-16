@@ -70,7 +70,8 @@ static bool     s_boot_landed       = false;  // rows final; the next tick hands
 static const uint32_t BOOT_WAIT_POLL_MS = 250;
 static const uint32_t BOOT_WAIT_HOLD_MS = 300;  // result on screen before the fade, as setup's delay(300)
 // Past BOOT_SPEAKER_WAIT_MS, the longest the wait is stretched for something
-// already under way (a speaker found but its name behind a busy lock).
+// already under way: a cache load still in flight at the cap, or a speaker
+// found but its name behind a busy lock.
 static const uint32_t BOOT_WAIT_GRACE_MS = 10000;
 
 // The saved network's name, which is the name setup() shows for a join (it is
@@ -133,6 +134,11 @@ static void bootWaitTick(lv_timer_t* t) {
     }
 
     if (waited < BOOT_SPEAKER_WAIT_MS) return;
+    // At the cap with a cache load still in flight (its GET can run 5 s past
+    // the last retry pass): let that attempt finish rather than hand over to
+    // "No speakers found" moments before the speaker arrives, with the
+    // player's Search ignoring taps until it does. Bounded by the grace.
+    if (sonosDeferredLoadBusy() && waited < BOOT_SPEAKER_WAIT_MS + BOOT_WAIT_GRACE_MS) return;
 
     if (s_boot_wifi_pending) bootWifiLand(false);
     bootScreenCheck(BOOT_CHECK_SPEAKERS, bootSpeakersNone(), false);
