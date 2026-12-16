@@ -216,10 +216,10 @@ int wifiNetworkCount = 0;
 int  clock_mode           = CLOCK_DEFAULT_MODE;
 int  clock_timeout_min    = CLOCK_DEFAULT_TIMEOUT;
 int  clock_tz_idx         = CLOCK_DEFAULT_TZ_IDX;
-bool clock_picsum_enabled = (bool)CLOCK_DEFAULT_PICSUM;
 int  clock_refresh_min    = CLOCK_DEFAULT_REFRESH;
 int  clock_bg_kw_idx      = CLOCK_DEFAULT_KW_IDX;
 bool clock_12h            = (bool)CLOCK_DEFAULT_12H;
+bool clock_return_to_player = (bool)CLOCK_DEFAULT_RETURN_PLAY;
 int  clock_style          = CLOCK_DEFAULT_STYLE;
 // 7" LCD panel variant (PANEL_VARIANT_*). Read from NVS in setup() BEFORE
 // display_init(), because the panel init sequence depends on it.
@@ -242,6 +242,10 @@ int           clock_wx_uv       = 0;
 int           clock_wx_apparent = 0;
 char          clock_wx_sunrise[8] = "--:--";
 char          clock_wx_sunset[8]  = "--:--";
+char          clock_wx_sunrise_next[8] = "--:--";
+int           clock_wx_hi       = 0;
+int           clock_wx_lo       = 0;
+bool          clock_wx_hilo_valid = false;
 volatile bool clock_weather_updated       = false;
 volatile bool clock_weather_needs_refetch = false;
 

@@ -25,8 +25,8 @@
  * ── Rules for Aura code (tools/ui_lint.py checks the palette part) ──────────
  *   - Text: Montserrat 500 at design sizes 12/14/16/20/24/32/48 (font_text_N).
  *   - Icons: font_aura_16/24/32/40 with AU_IC_* glyphs (aura_icons.h).
- *   - Clock digits: lv_font_clock_140/175/240 (4"), 175/215/300 (7")
- *     (Montserrat 700, 0-9 and ':').
+ *   - Clock numerals: lv_font_num_<weight>_<size> (src/aura/clock_fonts.h)
+ *     (Montserrat, 0-9 and ':').
  *   - No gradients, shadows, blur, blend modes, transforms. Opacity scrims only.
  *   - Geometry is authored in 800x480 design space and wrapped in SX/SY/SMIN.
  */

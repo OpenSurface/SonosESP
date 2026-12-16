@@ -55,6 +55,22 @@
 #define DISCOVERY_ROOMNAME_RETRY_MS  600    // pause between attempts
 #define WIFI_CHECK_INTERVAL_MS  10000   // Main loop: WiFi health check interval
 
+// How long the boot screen keeps searching for the saved speaker after setup()
+// is done, before it hands over to the player anyway. Counted from the moment
+// it used to hand over. Only used when a speaker is cached and Wi-Fi is saved;
+// a fast boot (speaker loaded in setup) and a first run never wait.
+//
+// Sized from the recovery path, which this does not change: checkWiFiReconnect()
+// runs every WIFI_CHECK_INTERVAL_MS (10 s), and each pass with Wi-Fi up and no
+// speaker spends up to 5 s on the cache GET (tryLoadCachedDevice). The slowest
+// 7" boots logged join on the third pass (t = 20 s, the first pass at t = 0 only
+// calls reconnect), giving GET attempts at 20, 30 and 40 s. The third can run
+// to 45 s and a little past it (selectDevice, startTasks), so a load still in
+// flight at the cap is let finish, up to 10 s more (BOOT_WAIT_GRACE_MS in
+// main.cpp). A speaker still missing after that is reported by the player's
+// "No speakers found", which keeps retrying behind it.
+#define BOOT_SPEAKER_WAIT_MS    45000
+
 // =============================================================================
 // DISPLAY SETTINGS
 // =============================================================================
@@ -562,24 +578,36 @@
 // Clock face style (independent of CLOCK_MODE_*, which controls WHEN it appears)
 // Face indices. These are persisted in NVS, so the order is fixed — see the
 // CLOCK_FACE_SCHEMA migration in clock_face.cpp, which maps every older
-// numbering (pre-1.11 Classic, then StandBy/Orbit/Monolith/Horizon) onto these.
-#define CLOCK_STYLE_AURA       0  // Aura: big digits, forecast and the player bar
-#define CLOCK_STYLE_DUO        1  // Aura: the cover beside the clock, full play controls
-#define CLOCK_STYLE_DIAL       2  // Aura: hands, with the track around the rim
-#define CLOCK_STYLE_QUIET      3  // Aura: just the time
-#define CLOCK_STYLE_AMBER      4  // Amber: warm flat clock, weather column, paused track
-// The fallback for a device that has never chosen a face, the clamp target for
-// an index a downgrade left behind, and where the migration sends removed
-// faces. Duo keeps the clock and the player on one screen.
-#define CLOCK_DEFAULT_STYLE    CLOCK_STYLE_DUO
+// numbering (pre-1.11 Classic, StandBy/Orbit/Monolith/Horizon, then the 2.x
+// Aura/Duo/Dial/Quiet/Amber) onto these. One face per file: src/aura/clock_face_<id>.cpp.
+#define CLOCK_STYLE_AURA       0  // heavy hour, light minute, the cover's colour
+#define CLOCK_STYLE_SLEEVE     1  // the cover is half the screen (was Duo)
+#define CLOCK_STYLE_ALMANAC    2  // the day as a sun arc, forecast on it
+#define CLOCK_STYLE_TUNER      3  // warm hi-fi bands with a needle (was Amber)
+#define CLOCK_STYLE_ORBIT      4  // hands inside a ring that is the track (was Dial)
+#define CLOCK_STYLE_HAIRLINE   5  // light time and one thin line (was Quiet)
+// The face of a NEW device, and the clamp target for an index a downgrade left
+// behind. A device upgraded from 2.x that never chose a face was on Duo and is
+// migrated to Sleeve instead (clockFaceMigrate).
+#define CLOCK_DEFAULT_STYLE    CLOCK_STYLE_AURA
+// Per-face options, one byte each (CK_OPT_* in clock_face.h): "clk_o_<id>".
+#define NVS_KEY_CLOCK_FACE_OPT_PREFIX "clk_o_"
+// The face is deleted when the clock is left, once the fade back to the player
+// has unloaded the clock screen; this is the fallback if that event never comes.
+#define CLOCK_FACE_FREE_TIMEOUT_MS 1500
+// Inside night hours a touch shows the day state for this long (SYSTEM 6).
+#define CK_NIGHT_PEEK_MS       10000
 
 #define CLOCK_DEFAULT_MODE       0    // Disabled by default
 #define CLOCK_DEFAULT_TIMEOUT    5    // 5 minutes inactivity before clock
 #define CLOCK_DEFAULT_TZ_IDX     0    // Index 0 = UTC
-#define CLOCK_DEFAULT_PICSUM     1    // Enable random photo background
 #define CLOCK_DEFAULT_REFRESH    10   // Refresh background every 10 minutes
 #define CLOCK_DEFAULT_KW_IDX     0    // Index 0 = Random (no keyword)
 #define CLOCK_DEFAULT_12H        0    // 0 = 24h, 1 = 12h
+#define CLOCK_DEFAULT_RETURN_PLAY 0   // #229: leave the clock for the player when music starts (off)
+// A "start" is playing after at least this long not playing: HLS track changes
+// report not-playing for ~300-500 ms, which must not count as a start.
+#define CLOCK_RETURN_QUIET_MS    2000
 #define CLOCK_DEFAULT_WEATHER_EN   1  // Weather widget enabled by default
 #define CLOCK_DEFAULT_WEATHER_CITY 0  // 0 = Auto-detect from IP
 #define CLOCK_WX_REFRESH_MIN      15  // Re-fetch weather every 15 min (independent of photo rate)
@@ -603,10 +631,12 @@
 #define NVS_KEY_CLOCK_MODE      "clk_mode"
 #define NVS_KEY_CLOCK_TIMEOUT   "clk_timeout"
 #define NVS_KEY_CLOCK_TZ        "clk_tz"
-#define NVS_KEY_CLOCK_PICSUM    "clk_picsum"
+#define NVS_KEY_CLOCK_PICSUM_LEGACY "clk_picsum"   // the old global photo switch: read once by the
+                                                    // schema-3 face migration, then left for a rollback
 #define NVS_KEY_CLOCK_REFRESH   "clk_refresh"
 #define NVS_KEY_CLOCK_KW        "clk_kw"
 #define NVS_KEY_CLOCK_12H       "clk_12h"
+#define NVS_KEY_CLOCK_RETURN_PLAY "clk_ret_play"   // #229 (<=15 chars)
 #define NVS_KEY_CLOCK_STYLE     "clk_style"
 #define NVS_KEY_CLOCK_FACE_VER  "clk_face_v"   // face-index schema version (<=15 chars)
 #define NVS_KEY_CLOCK_WEATHER_EN   "clk_wx_en"

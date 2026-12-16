@@ -65,7 +65,7 @@ extern lv_font_t font_icon_40;
 // the 4", _24 on the 7", exactly as font_icon_16 resolves.
 extern lv_font_t font_batt_16;
 
-// Sky glyphs for the Amber screensaver face. No fallback: they are never mixed
+// Sky glyphs for the Amber player's shelf clock. No fallback: they are never mixed
 // with text.
 extern lv_font_t font_icon_wx_32;
 extern lv_font_t font_icon_wx_64;

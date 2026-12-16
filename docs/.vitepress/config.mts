@@ -12,7 +12,7 @@ const SITE_URL = 'https://opensurface.github.io/SonosESP/'
 // link showed the home page's card.
 const HOME_SHARE_TITLE = 'SonosESP - a touchscreen Sonos controller for ESP32-P4'
 const HOME_SHARE_DESCRIPTION =
-  'Album art, synced lyrics, multi-room control and a weather clock on a 4-inch or 7-inch panel. Free, open source under GPL-3.0, and you flash it from your browser.'
+  'Album art, synced lyrics, multi-room control and six clock faces on a 4-inch or 7-inch panel. Free, open source under GPL-3.0, and you flash it from your browser.'
 
 const SIDEBAR = [
   {
@@ -28,7 +28,7 @@ const SIDEBAR = [
     text: 'Using it',
     items: [
       { text: 'Music sources', link: '/guide/sources' },
-      { text: 'Themes', link: '/guide/themes' },
+      { text: 'Themes and clock faces', link: '/guide/themes' },
       { text: 'Updating', link: '/guide/updates' },
     ]
   },
@@ -60,7 +60,7 @@ Key facts:
 
 - Hardware: the 4-inch GUITION JC4880P443C or the 7-inch GUITION JC1060P470C (ESP32-P4 with an ESP32-C6 for Wi-Fi). 7-inch boards come in versions; the installer asks for the one printed on the board sticker.
 - Sonos: it finds speakers with SSDP and controls them over Sonos's local UPnP/SOAP interface (HTTP, port 1400) on your home network. No Sonos account, no sign-in, no cloud service of its own. The panel needs 2.4 GHz Wi-Fi on the same network as the speakers. Sonos S1 systems are unconfirmed.
-- Features: play, pause, skip, volume and grouping; browsing Favorites, Sonos Playlists, the music library and radio; time-synced lyrics from LRCLIB; a sleep timer; battery levels for portable speakers such as Move and Roam; an optional clock screensaver with five faces and weather from Open-Meteo; three player themes.
+- Features: play, pause, skip, volume and grouping; browsing Favorites, Sonos Playlists, the music library and radio; time-synced lyrics from LRCLIB; a sleep timer; battery levels for portable speakers such as Move and Roam; an optional clock screensaver with six faces, the weather from Open-Meteo and an optional daily photo; three player themes.
 - Install: https://opensurface.github.io/SonosESP/guide/install (Chrome, Edge or Opera). Updates then install over Wi-Fi from the panel, on a Stable or a Nightly channel.
 - Source code, releases and issues: https://github.com/OpenSurface/SonosESP
 - License: GPL-3.0-or-later from version 2.5.0. Earlier releases were under a different license; see the repository.

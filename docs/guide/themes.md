@@ -1,6 +1,6 @@
 ---
 title: Player themes and clock faces
-description: SonosESP has three now-playing themes, led by Aura, which takes its colours from the album cover, and five clock faces, with Duo as the default. See what each looks like, how to switch, and how to make the clock your home screen.
+description: SonosESP has three now-playing themes, led by Aura, which takes its colours from the album cover, and six clock faces, each with its own switches for the track, the weather, a photo and night. See what each looks like and how to switch.
 ---
 
 # Themes and clock faces
@@ -21,7 +21,7 @@ tap one of the three theme tiles at the top. There are three:
 | **Immersive** | The cover fills the room: full-bleed colour, an oversized title and large lyrics |
 | **Amber** | Warm and flat. The artwork runs down the left with a shelf beneath it, and every control stays visible on the right |
 
-![Settings, Appearance: the Aura, Immersive and Amber theme tiles, with the Home screen choice under them](/aura/settings-appearance.webp)
+![Settings, Appearance: the Aura, Immersive and Amber theme tiles, with the Colour choice under them](/aura/settings-appearance.webp)
 
 All three have play and pause, skip, volume, the sleep timer, and a battery
 level when the selected speaker is a portable one. Aura and Amber also have
@@ -58,8 +58,6 @@ In **Settings → Appearance** you can also set:
   current line is bright, the next ones are dimmed, and the reel slides up as
   the song moves on. In a long break three dots fill in until the next line.
   The lyrics button on the player switches the same setting.
-- **Home screen**: **Player** or **Clock with player**. See
-  [The clock as home](#the-clock-as-home).
 
 ![Synced lyrics as a reel over the album cover](/aura/lyrics.webp)
 
@@ -113,8 +111,7 @@ an optional photo behind it, instead of the player.
 
 ::: warning The clock is off until you turn it on
 Out of the box the panel stays on the player. To use the clock, set
-**Settings → Clock → Show the clock**, or choose **Clock with player** under
-**Settings → Appearance → Home screen**.
+**Settings → Clock → Show the clock**.
 :::
 
 **Show the clock** decides when the clock appears. Each option waits for the
@@ -128,70 +125,108 @@ the screen:
 | **When paused** | After the wait, only while nothing is playing |
 | **When stopped** | After the wait, only when nothing is loaded at all |
 
-![Settings, Clock: Show the clock, After, Face, 24-hour time and Photo background](/aura/settings-clock.webp)
+![Settings, Clock: Show the clock, After and When music starts, then the Face](/aura/settings-clock.webp)
 
-Touch the screen to go back to the player. With **When paused** or **When
-stopped**, the clock also closes by itself when music starts. The play
-controls on the Aura, Duo, Dial and Amber faces work without leaving the
-clock.
+The clock only comes up from the player, never over Settings, the Library
+or an open drawer such as Rooms, so nothing you were doing there is lost.
+
+Touch the screen to go back to the player. The play controls on the faces
+work without leaving the clock.
+
+**When music starts** decides what happens when your speaker starts playing
+while the clock is up, for example from the Sonos app:
+
+| Setting | What happens |
+|---|---|
+| **Keep the clock** *(default)* | The clock stays up, with the track on it if the face's **Now playing** is on |
+| **Show the player** | The panel goes back to the full-screen player, with the lyrics |
 
 ::: tip Check your time zone
 The clock starts on UTC. Pick your zone in **Settings → Clock → Time zone**.
 For a 12-hour clock, turn off **24-hour time** in the same section.
 :::
 
-### The clock as home
+### Resting on the clock
 
-Set **Settings → Appearance → Home screen** to **Clock with player** and the
-clock becomes the screen the panel rests on, whatever is playing and whatever
-**Show the clock** says. Tap it for the player; the clock comes back 15
-seconds after your last touch. It uses the face chosen under
-**Settings → Clock → Face**, and never comes up over Settings, the Library or
-an open drawer.
+To have the panel rest on the clock, set **Show the clock** to
+**On inactivity**, **After** to 1 minute and **When music starts** to
+**Keep the clock**. Leave **Now playing** on for the face. The clock then
+comes back a minute after your last touch on the player, playing or not, and
+shows what is playing. Tap it for the player.
 
 ### Clock faces
 
 Tap **Face** in **Settings → Clock** to see a preview of each. There are
-five, listed here in the order the panel shows them:
+six, listed here in the order the panel shows them:
 
 | Face | What it looks like |
 |---|---|
-| **Aura** | Big digits, the forecast and the player |
-| **Duo** *(default)* | The cover beside the clock, with play controls |
-| **Dial** | Hands, with the track around the rim |
-| **Quiet** | Just the time |
-| **Amber** | A warm, flat clock with the weather, the forecast and the paused track |
+| **Aura** *(default)* | A heavy hour and a light minute, in the cover's colour |
+| **Sleeve** | The cover fills half the screen, the time beside it |
+| **Almanac** | The day as a sun arc, with the forecast on it |
+| **Tuner** | Warm hi-fi bands with a needle. Matches the Amber player |
+| **Orbit** | Clock hands inside a ring that is the track |
+| **Hairline** | A light time and one thin line |
 
-![The Aura clock face: large digits, the date, the weather and a six-hour forecast, with the playing track at the bottom](/aura/clock-aura.webp)
+<ClockShots />
 
-![The Duo clock face: the album cover beside the clock, the weather and an hourly forecast, with play controls](/aura/clock-duo.webp)
+#### Your own mix
 
-![The Dial clock face: an analogue clock beside the date, the weather and the playing track](/aura/clock-dial.webp)
+Under the face in **Settings → Clock**, each face has four switches of its
+own. The face rearranges itself for whatever you switch off:
 
-![The Quiet clock face: just the time and date, with the playing track in small type](/aura/clock-quiet.webp)
+- **Now playing**: the cover, the track and the play controls.
+- **Weather**: the temperature and the forecast. It also needs the
+  **Weather** switch further down.
+- **Photo background**: Bing's daily photo behind this face.
+- **Low light at night**: a dim red version of the face during the
+  **Night mode** hours in **Settings → Screen**. Night mode has to be on
+  there. Off keeps the day look all night. A tap shows the day look for a
+  few seconds.
 
-![The Amber clock face: stacked hours and minutes, the weather in detail, the playing track and an hourly forecast](/aura/clock-amber.webp)
+Now playing, Weather and Low light at night start on; Photo background
+starts off.
 
-With a sleep timer running, the Aura face shows when the music will stop, for
-example **Until 22:15**. The Amber face shows **UNTIL 22:15**.
+The weather on each face differs a little. All of them show the temperature
+and the conditions, and all but Hairline show today's high and low. Almanac
+puts the coming hours on its sun arc, with sunrise and sunset. Tuner shows
+the next sunrise or sunset and how warm it feels, and Sleeve also shows how
+warm it feels. With **Now playing** off, Orbit adds sunrise and sunset.
 
-The StandBy, Orbit, Monolith and Horizon faces were removed in 2.5.0. A
-panel that used one of them moves to Duo, the face that keeps the clock and
-the player together. A panel on the Amber face keeps it.
+At night, with **Low light at night** and **Now playing** on, Hairline's thin
+line shows how long the sleep timer has left, and gets shorter as it runs
+down.
+
+#### Same face, four ways
+
+What the switches change, on Aura:
+
+<ClockShots set="aura" />
+
+#### Coming from an older version
+
+The clock faces before this version were replaced. After the update your
+panel shows the nearest new face, and the **Photo background** setting moves
+to that face. A panel that never picked a face starts on Sleeve. A new panel
+starts on Aura with the photo off. If you had the clock as your home screen,
+the panel now has **Show the clock** on **On inactivity**, **After** on 1
+minute and **When music starts** on **Keep the clock**. The clock then comes
+back a minute after your last touch. If you go back to 2.5.x, check **Face**
+afterwards.
 
 ### Photo background
 
 Every face can sit on a photo. The photos are Bing's daily photography,
 fetched over the internet. In **Settings → Clock** you can:
 
-- turn **Photo background** on or off (it starts on);
+- turn **Photo background** on or off for the face you picked (it starts off);
 - pick a **Region**: Shuffle all, or one of United States, United Kingdom,
   Canada, Australia, India, Germany, France, Spain, Italy, Brazil, Japan or
   China. Each region has its own set of pictures;
 - set **New photo every**: 1, 2, 5, 10, 15, 20, 30, 45 or 60 minutes, 10 by
   default.
 
-![The Duo clock face over the day's Bing photo](/aura/clock-duo-photo.webp)
+![The Orbit clock face over a Bing photo of the northern lights above snowy trees, with the date, the weather and the playing track beside the dial](/aura/clock-orbit-photo.webp)
 
 ### Weather
 

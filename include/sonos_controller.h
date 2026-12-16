@@ -213,6 +213,11 @@ public:
     // Discovery
     int discoverDevices();
     bool tryLoadCachedDevice();        // Try to load cached device from NVS (fast boot)
+    // Whether NVS holds the speaker tryLoadCachedDevice() would try (cached_ip
+    // and cached_room). Read-only, on its own handle, so it works before
+    // begin(); no network. setup() asks it once, to decide whether the boot
+    // screen should wait for that speaker.
+    static bool hasCachedDevice();
     void cacheSelectedDevice();        // Save selected device to NVS
     int getDeviceCount() { return deviceCount; }
     bool isDiscovering() const { return discovering; }

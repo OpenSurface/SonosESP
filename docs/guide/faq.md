@@ -142,10 +142,14 @@ It is off until you turn it on. In **Settings → Clock**, set
 The **After** slider sets the wait: 5 minutes by default, anything from 1 to
 60.
 
-Choose the look under **Face**. There are five faces: Aura, Duo (the
-default), Dial, Quiet and Amber. Each can sit over a daily photo from Bing.
-If you want the clock most of the time, set **Settings → Appearance →
-Home screen** to **Clock with player** instead. See [Themes](/guide/themes).
+Choose the look under **Face**. There are six faces: Aura (the default),
+Sleeve, Almanac, Tuner, Orbit and Hairline. Under the face, four switches
+of its own turn **Now playing**, **Weather**, **Photo background** and
+**Low light at night** on or off. Low light at night needs **Night mode** on
+in **Settings → Screen**.
+If you want the clock most of the time, choose **On inactivity**, set
+**After** to 1 minute and leave **When music starts** on **Keep the clock**.
+See [Themes](/guide/themes).
 
 ### Can I change how the player looks?
 

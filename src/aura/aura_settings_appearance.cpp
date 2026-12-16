@@ -144,10 +144,6 @@ static void tileClick(lv_event_t* e) {
     clockRowRefresh();
 }
 
-static void homeChanged(lv_event_t* e) {
-    auraSetHomeClock(auraSegGet((lv_obj_t*)lv_event_get_current_target(e)) == 1);
-}
-
 static void colourChanged(lv_event_t* e) {
     auraSetColourFromCover(auraSegGet((lv_obj_t*)lv_event_get_current_target(e)) == 0);
 }
@@ -232,15 +228,6 @@ void asBuildAppearance(void) {
     lv_obj_t* list = asList(scr);
 
     buildThemes(list);
-
-    // Home screen: the player, or the clock with the player in it (the face
-    // chosen in Clock > Face). Under the segments, what Clock means.
-    lv_obj_t* home = asCard(list);
-    asSegRow(home, "Home screen", "Player\nClock with player", aura_home_clock ? 1 : 0, homeChanged);
-    lv_obj_t* hint = asRow(home, 44);
-    lv_obj_t* hl = auraLabel(hint, &font_text_14, AU_TEXT3,
-                             "Clock: tap it for the player; it comes back 15 s after your last touch", AS_CW - 2 * AS_PAD);
-    asPos(hl, AS_PAD, 4);
 
     lv_obj_t* colour = asCard(list);
     asSegRow(colour, "Colour", "From the cover\nOne fixed colour", aura_colour_from_cover ? 0 : 1, colourChanged);

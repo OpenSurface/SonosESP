@@ -13,7 +13,7 @@
  *   player                 src/aura/aura_player.cpp        scr_main for the Aura theme
  *   drawers                src/aura/aura_drawers.cpp       Rooms, Queue, Sleep timer
  *   library                src/aura/aura_library.cpp       what to play (replaces Sources)
- *   clock faces            src/aura/aura_faces.cpp         Aura, Duo, Dial, Quiet
+ *   clock faces            src/aura/clock_face_*.cpp       six faces on clock_kit (clock_face.h)
  *   settings               src/aura/aura_settings*.cpp     six sections + sub-pages
  */
 #ifndef AURA_UI_H
@@ -70,12 +70,6 @@ extern bool aura_player_clock;        // NVS "au_pclock", default true: the capt
 void auraPrefsLoad(void);             // once in setup(), before any Aura screen is built
 void auraSetColourFromCover(bool on);
 void auraSetPlayerClock(bool on);     // also calls auraPlayerSync()
-// Appearance > Home screen. true = the clock (a face with the player in it) is
-// home: it comes up AURA_HOME_CLOCK_IDLE_MS after the last touch on the player,
-// whatever is playing, whatever "Show the clock" says; a tap opens the player.
-extern bool aura_home_clock;          // NVS "au_home", default false
-#define AURA_HOME_CLOCK_IDLE_MS 15000
-void auraSetHomeClock(bool on);
 
 // ── Drawers (aura_drawers.cpp) ──────────────────────────────────────────────
 // Built when opened, over whatever screen is active, and deleted when closed or
@@ -121,15 +115,5 @@ void createAuraSettings(void);
 void auraOpenSettings(AuraSection s);
 void auraOpenUpdate(void);           // the update page (toast tap, boot OTA)
 
-// ── Clock faces (aura_faces.cpp) ────────────────────────────────────────────
-// ClockFaceDef rows. Faces share one root each; see clock_face.h.
-void buildAuraFace(lv_obj_t* parent);   void auraFaceTick(const struct tm* now);
-lv_obj_t* auraFaceRoot(void);           void auraFaceBackdrop(lv_obj_t* root, bool over_photo);
-void buildDuoFace(lv_obj_t* parent);    void duoFaceTick(const struct tm* now);
-lv_obj_t* duoFaceRoot(void);            void duoFaceBackdrop(lv_obj_t* root, bool over_photo);
-void buildDialFace(lv_obj_t* parent);   void dialFaceTick(const struct tm* now);
-lv_obj_t* dialFaceRoot(void);           void dialFaceBackdrop(lv_obj_t* root, bool over_photo);
-void buildQuietFace(lv_obj_t* parent);  void quietFaceTick(const struct tm* now);
-lv_obj_t* quietFaceRoot(void);          void quietFaceBackdrop(lv_obj_t* root, bool over_photo);
 
 #endif // AURA_UI_H

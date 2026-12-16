@@ -4,7 +4,7 @@
 
 **A touchscreen Sonos controller you build yourself from a ready-made ESP32-P4 panel.**
 
-No soldering and no code: you plug a GUITION 4-inch or 7-inch touchscreen into your computer, install SonosESP from your browser, and it becomes a Sonos remote and now-playing display with album art, synced lyrics, multi-room control and a clock screensaver.
+No soldering and no code: you plug a GUITION 4-inch or 7-inch touchscreen into your computer, install SonosESP from your browser, and it becomes a Sonos remote and now-playing display with album art, synced lyrics, multi-room control and six clock faces.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![PlatformIO](https://img.shields.io/badge/PlatformIO-Ready-blue.svg)](https://platformio.org/)
@@ -52,8 +52,8 @@ SonosESP is a dedicated Sonos remote that sits on a shelf, a desk or a bedside t
 
 - Album art, and since 2.5.0 the **Aura** look: one colour from the cover repaints the whole screen (the player, the drawers, the clock and Settings) and fades to the next on a track change. Immersive fills the screen with the cover's colour; Amber keeps its own warm palette.
 - Synced lyrics from [LRCLIB](https://lrclib.net/), shown on Aura as a reel over the cover that slides line by line. No API key needed.
-- Three player themes (Aura, Immersive and Amber) and five clock faces (Aura, Duo, Dial, Quiet and Amber). See [Player themes](#player-themes) and [Clock faces](#clock-faces).
-- A clock with weather from [Open-Meteo](https://open-meteo.com/) and a daily photo background from Bing. It can come up when the panel is resting, or be the home screen.
+- Three player themes (Aura, Immersive and Amber). See [Player themes](#player-themes).
+- A clock with six faces (Aura, Sleeve, Almanac, Tuner, Orbit and Hairline) for when the panel is resting. Each face has its own **Now playing**, **Weather**, **Photo background** and **Low light at night** switches, and the clock can stay up when music starts. See [Clock faces](#clock-faces).
 - Auto-dim after a quiet spell, and a night mode that keeps the screen darker or off between two times.
 - Accented titles and artists display properly (Beyoncé, Björk, Sigur Rós).
 
@@ -69,15 +69,15 @@ SonosESP is a dedicated Sonos remote that sits on a shelf, a desk or a bedside t
   </tr>
   <tr>
     <td align="center"><sub>Lyrics over the cover</sub></td>
-    <td align="center"><sub>Rooms and grouping</sub></td>
+    <td align="center"><sub>Rooms</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/public/aura/library.webp" alt="The Library: tiles for Favorites, Sonos Playlists, Internet Radio, Music Library, Music Shares and Line-In"/></td>
-    <td width="50%"><img src="docs/public/aura/clock-duo.webp" alt="The Duo clock face: the album cover beside a large clock, the weather and an hourly forecast, with play controls"/></td>
+    <td width="50%"><img src="docs/public/aura/sleep-timer.webp" alt="The sleep timer drawer over the player: presets of 15, 30, 45, 60 and 90 minutes, and a note that a timer set by voice or in the Sonos app shows up here too"/></td>
   </tr>
   <tr>
     <td align="center"><sub>The Library</sub></td>
-    <td align="center"><sub>The Duo clock face</sub></td>
+    <td align="center"><sub>The sleep timer</sub></td>
   </tr>
 </table>
 
@@ -196,7 +196,7 @@ On a 7-inch you may see the colour-bar screen first (see [Hardware](#hardware)).
 Two things worth setting while you are in there:
 
 - **Your time zone.** The clock starts on UTC. Change it in **Settings → Clock → Time zone**.
-- **The clock.** It is off until you set **Settings → Clock → Show the clock** to *On inactivity*, *When paused* or *When stopped* (the default is *Never*). Or make the clock your home screen in **Settings → Appearance → Home screen**.
+- **The clock.** It is off until you set **Settings → Clock → Show the clock** to *On inactivity*, *When paused* or *When stopped* (the default is *Never*). For a panel that rests on the clock, choose *On inactivity*.
 
 Your Wi-Fi details and settings are saved on the panel and survive restarts and updates. Next time it starts, it reconnects to the speaker you picked by itself.
 
@@ -217,8 +217,6 @@ The **Library** shows what your household actually has. Open it with the Library
 
 Folders nest as deep as they go, with a back arrow so you can always step out. Long lists load in pages with **Load more**. The queue is not in the Library: it has its own drawer on the player.
 
-The Library button is in the player's header, on every theme.
-
 **Streaming services:** anything you have saved in the Sonos app plays from the panel, with no sign-in on the device. You cannot search a service's whole catalogue from the panel; add what you want in the Sonos app and it shows up here. More in the [music sources guide](https://opensurface.github.io/SonosESP/guide/sources).
 
 ## Player themes
@@ -231,34 +229,71 @@ Pick one in **Settings → Appearance**: tap one of the three tiles at the top.
 | **Immersive** | The cover fills the room: full-bleed colour, an oversized title and large lyrics |
 | **Amber** | Warm and flat. Artwork down the left with a shelf underneath for the next track, the current lyric or an optional clock; every control always visible on the right |
 
-![Settings, Appearance: the three theme tiles, Aura, Immersive and Amber, with the Home screen choice under them](docs/public/aura/settings-appearance.webp)
+![Settings, Appearance: the three theme tiles, Aura, Immersive and Amber, with the Colour choice under them](docs/public/aura/settings-appearance.webp)
 
-All three have the sleep timer and the battery indicator. Aura replaced the old SonosESP theme in 2.5.0, and a panel that used it opens on Aura after the update. The Ambient theme was removed in v2.0.0; panels that used it moved to Amber automatically.
+All three have the sleep timer and the battery indicator. Aura replaced the old SonosESP theme in 2.5.0; a panel that used it opens on Aura.
 
 ## Clock faces
 
-The clock is off by default. Turn it on in **Settings → Clock → Show the clock**, and choose a look under **Face**, which shows a preview of each. Every face can show the daily photo background and the weather. You can also make the clock your home screen: **Settings → Appearance → Home screen → Clock with player**. Tap it for the player, and it comes back 15 seconds after your last touch.
+The clock is off by default. Turn it on in **Settings → Clock → Show the clock** (*On inactivity*, *When paused* or *When stopped*), and choose a look under **Face**, which shows a preview of each. **After** sets how long the panel waits, from 1 to 60 minutes. With *On inactivity* the clock comes up after that wait whether music is playing or not, and with the face's **Now playing** switch on it shows what is playing. It only comes up over the player, never over Settings, the Library or an open drawer.
 
 | Face | Look |
 |---|---|
-| **Aura** | Big digits, the forecast and the player |
-| **Duo** *(default)* | The cover beside the clock, with play controls |
-| **Dial** | Hands, with the track around the rim |
-| **Quiet** | Just the time |
-| **Amber** | Warm flat clock with weather, a forecast and the paused track. Matches the Amber player |
+| **Aura** *(default)* | A heavy hour and a light minute, in the cover's colour |
+| **Sleeve** | The cover fills half the screen, the time beside it |
+| **Almanac** | The day as a sun arc, with the forecast on it |
+| **Tuner** | Warm hi-fi bands with a needle. Matches the Amber player |
+| **Orbit** | Clock hands inside a ring that is the track |
+| **Hairline** | A light time and one thin line |
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/public/aura/clock-aura.webp" alt="The Aura clock face: large digits, the date, the weather and a six-hour forecast, with the playing track at the bottom"/></td>
-    <td width="50%"><img src="docs/public/aura/clock-dial.webp" alt="The Dial clock face: an analogue clock beside the date, the weather and the playing track"/></td>
+    <td width="33%"><img src="docs/public/aura/clock-aura.webp" alt="The Aura clock face: a heavy hour and a light minute, the date and the weather above, the playing track and play controls at the bottom"/></td>
+    <td width="33%"><img src="docs/public/aura/clock-sleeve.webp" alt="The Sleeve clock face: the album cover fills the left half, the time, the date, the weather and play controls beside it"/></td>
+    <td width="33%"><img src="docs/public/aura/clock-almanac.webp" alt="The Almanac clock face: the time under the day's sun arc, with the coming hours' temperatures marked on the arc and the track at the bottom"/></td>
   </tr>
   <tr>
     <td align="center"><sub>Aura</sub></td>
-    <td align="center"><sub>Dial</sub></td>
+    <td align="center"><sub>Sleeve</sub></td>
+    <td align="center"><sub>Almanac</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><img src="docs/public/aura/clock-tuner.webp" alt="The Tuner clock face: amber digits over two hi-fi scales, one for the day and one for the track, each with a needle, and the weather underneath"/></td>
+    <td width="33%"><img src="docs/public/aura/clock-orbit.webp" alt="The Orbit clock face: clock hands inside a ring that shows the track's progress, with the date, the weather and the track beside it"/></td>
+    <td width="33%"><img src="docs/public/aura/clock-hairline.webp" alt="The Hairline clock face: a light time over one thin line, with the date and the weather above and the track below"/></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Tuner</sub></td>
+    <td align="center"><sub>Orbit</sub></td>
+    <td align="center"><sub>Hairline</sub></td>
   </tr>
 </table>
 
-With a sleep timer running, the Aura face shows when the music stops, for example **Until 22:15** (Amber shows **UNTIL 22:15**). The play controls on the faces work without leaving the clock; tap anywhere else to go back to the player. Panels on the StandBy, Orbit, Monolith or Horizon faces, which were removed in 2.5.0, move to Duo. More in the [themes guide](https://opensurface.github.io/SonosESP/guide/themes).
+Each face has four switches of its own, under **Face** in **Settings → Clock**. The face rearranges itself around what is switched off.
+
+- **Now playing**: the cover, the track and play controls.
+- **Weather**: the temperature and forecast, from [Open-Meteo](https://open-meteo.com/). It also needs the **Weather** switch further down the Clock page.
+- **Photo background**: Bing's daily photo behind the face.
+- **Low light at night**: a dim red version during the **Night mode** hours. Night mode has to be on in **Settings → Screen**.
+
+All but Photo background start on. Here is Aura with the switches changed:
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/public/aura/clock-aura-minimal.webp" alt="The Aura face with Now playing and Weather off: only the time and the date"/></td>
+    <td width="33%"><img src="docs/public/aura/clock-aura-night.webp" alt="The Aura face in low light at night: the time and the date in dim red on black"/></td>
+    <td width="33%"><img src="docs/public/aura/clock-aura-photo.webp" alt="The Aura face with Photo background on: the time, the weather and the track over a photo of a river at dusk"/></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Now playing and Weather off</sub></td>
+    <td align="center"><sub>Low light at night</sub></td>
+    <td align="center"><sub>Photo background on</sub></td>
+  </tr>
+</table>
+
+The play controls on the faces work without leaving the clock; tap anywhere else to go back to the player. If music starts while the clock is up, for example from the Sonos app, **Settings → Clock → When music starts** picks what happens: *Keep the clock* (the default) leaves it up, *Show the player* goes back to the player.
+
+After the update, your panel moves to the closest of the new faces and keeps your photo background choice on it. A new panel starts on Aura with the photo off. If you had the clock as your home screen, it now comes up after a minute without a touch and stays up when music starts. If you go back to a 2.5.x release, pick your face again under **Face**. More in the [themes guide](https://opensurface.github.io/SonosESP/guide/themes).
 
 ## Updating
 
@@ -302,6 +337,9 @@ No. Wi-Fi, speakers and every setting survive updates and restarts. They are onl
 **What can't it do yet?**
 There are no alarms, no EQ (bass, treble, loudness), no soundbar Night Sound or speech enhancement, no crossfade and no catalogue search. The Ethernet port on the 7-inch board is not used, and the panel cannot yet show its own battery level.
 
+**Can the clock stay up while music plays?**
+Yes. Every face can show the track and play controls. Leave **Settings → Clock → When music starts** on **Keep the clock**. For a panel that rests on the clock, set **Show the clock** to *On inactivity* and **After** to 1 minute.
+
 **Is the screen in other languages?**
 The menus are in English. Song titles and artists with accented Western and Central European letters display correctly; Cyrillic, Greek, Chinese, Japanese, Korean and right-to-left scripts are not covered yet.
 
@@ -312,10 +350,11 @@ Anywhere a USB-C cable can reach: the panel is powered over USB-C. For the 4-inc
 
 Board not showing up on your computer? Update stopping partway? Blank screen? **[docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)** covers the common problems and how to get a serial log.
 
-The two that catch people out most often:
+The ones that catch people out most often:
 
 - **The board has two USB-C ports** and only one talks to a computer. If nothing appears, try the other port first.
 - **Wi-Fi is 2.4 GHz only.** If your router uses one name for both 2.4 and 5 GHz, that is a common reason setup fails.
+- **Mesh routers** (Orbi, Deco, Eero and others) can take a while to let a new device in. The panel retries after 15 seconds and waits up to 45. If it says *Still trying in the background*, give it a minute before you check the password.
 
 Still stuck? [Open an issue](https://github.com/OpenSurface/SonosESP/issues) and say which panel you have and which version it runs (it is shown at the top of **Settings → System**, and **About** there shows the screen size).
 

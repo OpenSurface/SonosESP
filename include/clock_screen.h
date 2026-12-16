@@ -267,11 +267,11 @@ enum ClockState {
 extern int  clock_mode;           // CLOCK_MODE_* enum value
 extern int  clock_timeout_min;    // Minutes of inactivity before clock appears
 extern int  clock_tz_idx;         // Index into CLOCK_ZONES[]
-extern bool clock_picsum_enabled; // true = download random photo background
 extern int  clock_refresh_min;    // Minutes between background photo refreshes
 extern int  clock_bg_kw_idx;      // Index into CLOCK_BG_KEYWORDS[]
 extern bool clock_12h;            // true = 12h AM/PM format, false = 24h
-extern int  clock_style;          // CLOCK_STYLE_* — which clock face to draw
+extern bool clock_return_to_player; // #229: music starting closes the clock (Clock > When music starts > Show the player)
+extern int  clock_style;          // CLOCK_STYLE_* — which clock face to draw (photo: per face, clock_face.h)
 extern volatile bool clock_bg_weather_only;
 
 // Ask for a one-shot weather fetch without opening the clock screen. Used by
@@ -311,6 +311,9 @@ extern int           clock_wx_uv;                  // UV index 0–11+
 extern int           clock_wx_apparent;            // Feels-like temperature (same unit as clock_wx_temp)
 extern char          clock_wx_sunrise[8];          // "HH:MM\0" local sunrise time
 extern char          clock_wx_sunset[8];           // "HH:MM\0" local sunset time
+extern char          clock_wx_sunrise_next[8];     // "HH:MM\0" tomorrow's sunrise (the faces' evening arc)
+extern int           clock_wx_hi, clock_wx_lo;     // today's high / low (same unit as clock_wx_temp)
+extern bool          clock_wx_hilo_valid;          // hi/lo arrived with the last forecast
 extern volatile bool clock_weather_updated;        // Set by bg task, cleared by tick callback
 extern volatile bool clock_weather_needs_refetch;  // Set by settings; bg task re-fetches immediately
 
@@ -346,6 +349,11 @@ void createClockScreen();
 void checkClockTrigger();
 void exitClockScreen();
 void clockBgTask(void* param);
-void clockStyleChanged();   // re-apply CLOCK_STYLE_* to the built clock screen
+// The face or its options changed: re-applies them when the clock is up (the
+// face is built on the next entry otherwise).
+void clockStyleChanged();
+#if defined(AURA_DEV_NAV) && AURA_DEV_NAV
+void clockDevFakePhoto(void);   // dev: a synthetic photo, no network (nav fakephoto)
+#endif
 
 #endif // CLOCK_SCREEN_H

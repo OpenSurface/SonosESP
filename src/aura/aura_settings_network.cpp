@@ -91,6 +91,7 @@ static void netUnloaded(lv_event_t*) {
 // Legacy ev_discover(), with the result written to the row's description.
 static void speakersSearch(lv_event_t*) {
     if (lv_obj_has_state(s_spk_btn, LV_STATE_DISABLED)) return;
+    if (sonosDeferredLoadBusy()) return;   // the deferred cache load writes devices[] too
     Serial.println("[SCAN] Scan button pressed");
     asPillBusy(s_spk_btn, true);
     lv_label_set_text(s_spk_desc, "Searching for speakers...");
@@ -283,10 +284,20 @@ static void wifiConnect(const char* pwd_in, void*) {
     pending_wifi_pass = pwd;
     wifi_creds_need_save = true;
 
+    // Up to 45 s, with one WiFi.begin() retry at 15 s, as the boot reconnect in
+    // main.cpp does: mesh routers (Orbi) often miss the first association and
+    // answer a second at once. 30 s with no retry showed "Timed out" on an Orbi
+    // while the background reconnect joined seconds later (#228).
     int tries = 0;
-    while (WiFi.status() != WL_CONNECTED && tries++ < 60) {
-        esp_task_wdt_reset();   // up to 30 s on the WDT-subscribed mainAppTask
+    bool begin_retried = false;
+    while (WiFi.status() != WL_CONNECTED && tries++ < 90) {
+        esp_task_wdt_reset();   // up to 45 s on the WDT-subscribed mainAppTask
         vTaskDelay(pdMS_TO_TICKS(500));
+        if (!begin_retried && tries >= 30 && WiFi.status() != WL_CONNECTED) {
+            begin_retried = true;
+            Serial.println("[WIFI] Not connected at 15s - retrying WiFi.begin()");
+            WiFi.begin(selectedSSID.c_str(), pwd.c_str());
+        }
         snprintf(line, sizeof(line), "Connecting to %s%s", selectedSSID.c_str(),
                  tries % 4 == 0 ? "..." : tries % 4 == 1 ? ".  " : tries % 4 == 2 ? ".. " : " ..");
         asTextEntryHelper(AU_IC_REFRESH, line, AS_TONE_TEXT3);
@@ -314,7 +325,14 @@ static void wifiConnect(const char* pwd_in, void*) {
     if (st == WL_CONNECT_FAILED) reason = "Authentication failed. Check the password and try again.";
     else if (st == WL_NO_SSID_AVAIL) reason = "Network not found. Move closer or scan again.";
     else if (st == WL_CONNECTION_LOST) reason = "Connection lost. Try again.";
-    else if (st == WL_DISCONNECTED) reason = "Timed out. Check the password and try again.";
+    else if (st == WL_DISCONNECTED || st == WL_IDLE_STATUS) {
+        // Not a refusal: the join may still be running, and checkWiFiReconnect()
+        // saves the password when it lands (#85). A wrong password can also end
+        // here, so the text covers both rather than a flat "Timed out".
+        asTextEntryHelper(AU_IC_REFRESH, "Still trying in the background. If it does not join in a minute, check the password.",
+                          AS_TONE_TEXT3);
+        return;
+    }
     asTextEntryHelper(AU_IC_ALERT, reason, AS_TONE_BAD);
 }
 

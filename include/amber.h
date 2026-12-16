@@ -2,8 +2,8 @@
  * "Amber" design tokens — the warm palette from the Claude Design canvas
  * (SonosESP Amber.dc.html / SonosESP Boot + Screensaver.dc.html).
  *
- * One place for the palette so the boot sequence, the Amber player theme and
- * the Amber screensaver face stay in step and a retune lands everywhere at once
+ * One place for the palette so the boot sequence and the Amber player theme
+ * stay in step and a retune lands everywhere at once
  * — the same job aura.h does for Aura.
  *
  * These are DELIBERATELY not the COL_* globals. COL_* is the original SonosESP

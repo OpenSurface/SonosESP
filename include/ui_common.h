@@ -21,7 +21,7 @@
 #define DEFAULT_WIFI_PASSWORD ""
 
 // Firmware version
-#define FIRMWARE_VERSION "2.5.2"
+#define FIRMWARE_VERSION "2.6.0"
 #define GITHUB_REPO "OpenSurface/SonosESP"
 
 // Album art configuration
@@ -279,6 +279,11 @@ void setBackgroundColor(uint32_t hex_color);
 void runPanelWizard();   // 7": confirm-or-advance panel selection (no-op on 4")
 void setBrightness(int level);
 void resetScreenTimeout();
+
+// True while main.cpp's deferred task is loading the cached speaker (Wi-Fi came
+// up after boot). It writes the device table without setting
+// sonos.isDiscovering(), so a manual search must not start under it. Read-only.
+bool sonosDeferredLoadBusy();
 
 // ── Update notice (src/screens/ui_update_toast.cpp) ──────────────────────────
 // Shows a tappable pill at the top of whatever is on screen. No-ops if this

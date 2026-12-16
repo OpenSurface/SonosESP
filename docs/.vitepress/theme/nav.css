@@ -28,8 +28,9 @@
    no button takes it. It is a registered colour, so the change eases. */
 @property --nv-acc { syntax: '<color>'; inherits: true; initial-value: #ffae73; }
 html { --nv-acc: #ffae73; transition: --nv-acc 1.1s cubic-bezier(.4, 0, .2, 1); }
-/* The home page opens on the Duo clock, whose accent is sand. */
-html:has(.home-page) { --nv-acc: #dec993; }
+/* The home page opens on the Aura clock over a photo, whose accent is the
+   cover's terracotta (PAL.clay in HomePage.vue). */
+html:has(.home-page) { --nv-acc: #c48c7b; }
 @media (prefers-reduced-motion: reduce) { html { transition: none; } }
 
 :root, .dark, .home-page {

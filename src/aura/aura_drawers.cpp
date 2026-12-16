@@ -391,7 +391,8 @@ static void onRoomVol(lv_event_t* e) {
 }
 
 static void onRoomScan(lv_event_t* e) {
-    if (justWoke() || sonos.isDiscovering()) return;
+    // Not under the deferred cache load either: it writes devices[] too.
+    if (justWoke() || sonos.isDiscovering() || sonosDeferredLoadBusy()) return;
     setText(rm_scan_lbl, "Searching...");
     roomsStatus("Searching for speakers...");
     // Blocks for ~20 s and renders its own progress with lv_refr_now(); the
@@ -876,13 +877,27 @@ static lv_obj_t* queueRow(int tn, bool now, const char* title, const char* dur) 
         lv_obj_set_size(dot, SMIN(8), SMIN(8));
         lv_obj_align(dot, LV_ALIGN_LEFT_MID, SX(12 + 6), 0);
     } else {
-        // A 20 px column centred on the number; long numbers spill evenly into
-        // the padding either side instead of being cut.
-        lv_obj_t* col = auraBox(row, 12, 0, 20, 48, AU_FILL_NONE, 0);
-        lv_obj_add_flag(col, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
-        char num[8];
+        // The number is centred under the dot (x 22) in a label as wide as
+        // "0000" in the panel's own font, straight in the row. It used to sit in
+        // a 20 px OVERFLOW_VISIBLE box, but LVGL 9.5 still clips a box's children
+        // to the box (+ its ext draw size, 0 here), so "245" lost its edges, worst
+        // on the 7" where font_text_14 is Montserrat 16. 1-4 digits fit centred
+        // before the title (SX(44)) on both panels. 5 digits take the 12 face,
+        // which is smaller only on the 4": on the 7" it is Montserrat 16 too, and
+        // "40000" (the Sonos queue limit) is 55 px against a 56 px column. So a
+        // number that cannot stay centred is pushed left to keep a gap.
+        const lv_font_t* f = tn >= 10000 ? &font_text_12 : &font_text_14;
+        char num[12];
         snprintf(num, sizeof(num), "%d", tn);
-        lv_obj_center(auraLabel(col, &font_text_14, AU_TEXT3, num, 0));
+        lv_point_t p4, pn;
+        lv_text_get_size(&p4, "0000", f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        lv_text_get_size(&pn, num, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        const int32_t w = LV_MAX(p4.x, pn.x);
+        lv_obj_t* l = auraLabel(row, f, AU_TEXT3, num, 0);
+        lv_obj_set_width(l, w);
+        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+        const int32_t x = LV_MIN(SX(12 + 10) - w / 2, SX(44) - SX(4) - w);
+        lv_obj_align(l, LV_ALIGN_LEFT_MID, LV_MAX(0, x), 0);
     }
     lv_obj_t* t = auraLabel(row, &font_text_16, now ? AU_ACCENT : AU_TEXT, title,
                             DR_ROW_W - 44 - 12 - 52 - 12);

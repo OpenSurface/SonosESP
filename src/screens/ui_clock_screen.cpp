@@ -16,9 +16,10 @@
 #include "ui_network_guard.h"
 #include "clock_screen.h"
 #include "aura_devnav.h"
-#include "aura.h"        // aura_st_bg, the ground under the photo
+#include "aura.h"
 #include "aura_ui.h"
 #include "clock_face.h"
+#include "../aura/clock_kit.h"   // ckScreenStyle
 
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
@@ -74,6 +75,10 @@ static uint32_t bingPhotoKey(const char* urlbase) {
 // at the default 10-minute refresh, and the pool is ~15 days deep per market
 // once idx is randomised, so this rarely has to reject more than one.
 #define CLOCK_BG_RECENT 8
+// Set by LV_EVENT_SCREEN_UNLOADED on scr_clock (the exit fade has finished),
+// cleared by exitClockScreen(). LVGL thread only.
+static bool s_clock_unloaded = false;
+
 static uint32_t s_bg_recent[CLOCK_BG_RECENT] = {0};
 static uint8_t  s_bg_recent_at = 0;
 
@@ -130,67 +135,37 @@ static float clock_auto_lon = 0.0f;
 static bool  clock_auto_loc_valid = false;  // true once ip-api.com responded OK
 
 // ============================================================================
-// WMO weather code → human-readable condition string
-// ============================================================================
-// Non-static: the Amber face (ui_clock_amber.cpp) prints it. The Aura faces use
-// auraWxCondition(), which is sentence case.
-const char* wmoCondition(int code) {
-    if (code == 0)  return "Clear";
-    if (code <= 2)  return "Mainly Clear";
-    if (code == 3)  return "Overcast";
-    if (code <= 48) return "Fog";
-    if (code <= 55) return "Drizzle";
-    if (code <= 67) return "Rain";
-    if (code <= 77) return "Snow";
-    if (code <= 82) return "Showers";
-    if (code <= 86) return "Snow Showers";
-    if (code >= 95) return "Thunderstorm";
-    return "Unknown";
-}
-
-// ============================================================================
-// Clock tick — hands the second to the active face (lv_timer, main thread only)
+// Clock tick — hands the second to the face (lv_timer, main thread only)
 // ============================================================================
 static lv_timer_t* clock_tick_timer = nullptr;
+static void clock_tick_cb(lv_timer_t* timer);
 
-// Shows the selected face and hides every other child of scr_clock. Runs at
-// boot, on a face change and on every clock entry, so a Photo Background
-// toggled in Settings takes effect at the next session without a reboot.
+// Builds the selected face (deleting any other) and starts a session: the next
+// tick hands it everything (CK_CHG_ALL). Runs on every clock entry and when the
+// face or its options change while the clock is up. The photo layer shows only
+// when the face has its Photo option on.
 static void applyClockStyle(void) {
     if (!scr_clock) return;
-    const ClockFaceDef* face = clockFaceCurrent();
-    face->build(scr_clock);                  // idempotent: builds on first use only
-    lv_obj_t* root = face->root();
-
-    // The photo stays under the face when the face takes it and the user has it
-    // on; the face then paints a scrim instead of an opaque ground.
-    const bool over_photo = face->photo_bg && clock_picsum_enabled;
-    face->backdrop(root, over_photo);
-
-    // Walk the children rather than naming them, so no face root built earlier
-    // (each is built once and kept) can stay visible over the selected one.
-    const uint32_t n = lv_obj_get_child_count(scr_clock);
-    for (uint32_t i = 0; i < n; i++) {
-        lv_obj_t* c = lv_obj_get_child(scr_clock, i);
-        const bool show = (c == root) || (over_photo && c == clock_bg_img);
-        lv_obj_set_hidden(c, !show);
-    }
-    // Roots are created before the photo can be, so keep the face on top.
-    if (root) lv_obj_move_foreground(root);
+    clockFaceShow(scr_clock);
+    if (clock_bg_img) lv_obj_set_hidden(clock_bg_img, !clockFaceWantsPhoto());
 }
 
 void clockStyleChanged(void) {
+    // Not up: nothing is built; the face is built on the next entry.
+    if (clock_state != CLOCK_ACTIVE) return;
     applyClockStyle();
+    clock_tick_cb(nullptr);   // no second of stale colours
 }
 
 static void clock_tick_cb(lv_timer_t* /*timer*/) {
     if (!scr_clock) return;
-    // Zero timeout: before NTP has synced, the blocking form parked the LVGL
-    // thread for 100 ms of every second. Until then the faces keep their digits
-    // hidden (the clock font has no glyph to stand in for an unknown time).
+    // auraNow() never blocks (the blocking getLocalTime parked the LVGL thread
+    // for 100 ms of every second before NTP synced) and never misses a tick once
+    // synced. Until then the face stays hidden (the numeral fonts have no glyph
+    // to stand in for an unknown time).
     struct tm timeinfo;
-    if (!getLocalTime(&timeinfo, 0)) return;
-    clockFaceCurrent()->tick(&timeinfo);
+    if (!auraNow(&timeinfo)) return;
+    clockFaceTick(&timeinfo);
 }
 
 // ============================================================================
@@ -351,13 +326,13 @@ static void fetchClockWeather() {
     // we skip when tm_min > 0, giving 6 strictly-future hours to display.
     // temperature_unit is passed directly so the API returns values in the right
     // unit — no client-side conversion needed.
-    char url[350];
+    char url[400];   // worst case (long coordinates, fahrenheit) is 343
     snprintf(url, sizeof(url),
         "https://api.open-meteo.com/v1/forecast"
         "?latitude=%.2f&longitude=%.2f"
         "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,uv_index,apparent_temperature"
         "&hourly=weather_code,temperature_2m&forecast_hours=7"
-        "&daily=sunrise,sunset&forecast_days=2"
+        "&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min&forecast_days=2"
         "&timezone=auto"
         "&temperature_unit=%s",
         lat, lon, clock_wx_fahrenheit ? "fahrenheit" : "celsius");
@@ -403,6 +378,19 @@ static void fetchClockWeather() {
                         const char* s = d_set[0].as<const char*>();
                         if (s && strlen(s) >= 16) { strncpy(sunset_str, s + 11, 5); sunset_str[5] = '\0'; }
                     }
+                    // Tomorrow's sunrise (the faces' evening arc) and today's
+                    // high / low, from the same reply (forecast_days=2).
+                    char rise_next_str[8] = "--:--";
+                    if (d_rise.size() > 1) {
+                        const char* s = d_rise[1].as<const char*>();
+                        if (s && strlen(s) >= 16) { strncpy(rise_next_str, s + 11, 5); rise_next_str[5] = '\0'; }
+                    }
+                    JsonArray d_hi = doc["daily"]["temperature_2m_max"].as<JsonArray>();
+                    JsonArray d_lo = doc["daily"]["temperature_2m_min"].as<JsonArray>();
+                    const bool hilo_ok = d_hi.size() > 0 && d_lo.size() > 0 && d_hi[0].is<float>() &&
+                                         d_lo[0].is<float>();
+                    const int hi = hilo_ok ? (int)roundf(d_hi[0].as<float>()) : 0;
+                    const int lo = hilo_ok ? (int)roundf(d_lo[0].as<float>()) : 0;
 
                     // Hourly forecast — next 6 FUTURE hours.
                     // Time format: "2025-02-24T15:00" — hour at chars [11..12].
@@ -444,6 +432,10 @@ static void fetchClockWeather() {
                     clock_wx_apparent = apparent;
                     strncpy(clock_wx_sunrise, sunrise_str, sizeof(clock_wx_sunrise));
                     strncpy(clock_wx_sunset,  sunset_str,  sizeof(clock_wx_sunset));
+                    strncpy(clock_wx_sunrise_next, rise_next_str, sizeof(clock_wx_sunrise_next));
+                    clock_wx_hi         = hi;
+                    clock_wx_lo         = lo;
+                    clock_wx_hilo_valid = hilo_ok;
                     memcpy(clock_wx_hourly, hourly, sizeof(hourly));
                     clock_wx_valid        = true;
                     clock_weather_updated = true;
@@ -480,7 +472,8 @@ void clockBgTask(void* /*param*/) {
 
     while (!clock_bg_shutdown_requested) {
         // --- Download the Bing daily wallpaper (HTTPS, one attempt) ---
-        // Skipped entirely when clock_picsum_enabled is false (weather-only mode).
+        // Skipped entirely when the current face has its Photo option off
+        // (weather-only mode).
         // Two-step: GET the wallpaper index as JSON → pick one → GET the image.
         //
         // picsum.photos is still NOT usable: it serves progressive JPEG and
@@ -490,7 +483,7 @@ void clockBgTask(void* /*param*/) {
         uint8_t* dl_buf = nullptr;
         int dl_total = 0;
 
-        if (clock_picsum_enabled && clockFaceUsesPhotoBg() && !clock_bg_weather_only) {
+        if (clockFaceWantsPhoto() && !clock_bg_weather_only) {
             // DMA guard: skip photo if DMA is depleted. SDIO TX copy buffer (transport_drv.c:290)
             // fails during HTTP SYN when session DMA loss ≥ -66KB — confirmed log16 crash3.
             // Photo is non-critical; weather fetch runs regardless.
@@ -886,11 +879,11 @@ void clockRequestWeatherRefresh() {
 // ============================================================================
 void createClockScreen() {
     scr_clock = lv_obj_create(NULL);
-    // The Aura ground, not black: with a photo background the faces drop their
-    // own fill for a light veil, and until the photo arrives (or for the whole
-    // session if it does not) this is what shows through. A shared style, not a
-    // local colour - a local bg_color would win over it.
-    lv_obj_add_style(scr_clock, &aura_st_bg, LV_PART_MAIN);
+    // The face's own ground, not black: with a photo background the face drops
+    // its fill for scrims, and until the photo arrives (or for the whole session
+    // if it does not) this is what shows through - amber for an Amber-themed
+    // face. A shared kit style (ckPalReset sets it), not a local colour.
+    ckScreenStyle(scr_clock);
     lv_obj_set_scrollable(scr_clock, false);
 
     // Background image (hidden until clockBgTask fetches a photo)
@@ -903,8 +896,8 @@ void createClockScreen() {
     // the JPEG dimensions differ from CLOCK_BG_WIDTH×CLOCK_BG_HEIGHT)
     lv_image_set_align(clock_bg_img, LV_IMAGE_ALIGN_STRETCH);
 
-    // The face roots are built by applyClockStyle() and sit above the photo.
-    applyClockStyle();
+    // No face yet: only the current face exists, and only while the clock is up
+    // (applyClockStyle() on entry builds it above the photo; exit deletes it).
 
     // Touch anywhere on the screen to dismiss — except the touch that just woke
     // the screen during night hours (issue #172). At 3am you want to see the
@@ -917,7 +910,50 @@ void createClockScreen() {
         }
         exitClockScreen();
     }, LV_EVENT_CLICKED, NULL);
+    // The fade back to the player has finished drawing this screen: the face
+    // can go (CLOCK_EXITING). Tied to the screen, not a timer, because the
+    // fade runs on the LVGL tick and the loop can stall during the exit.
+    lv_obj_add_event_cb(scr_clock, [](lv_event_t* /*e*/) {
+        s_clock_unloaded = true;
+    }, LV_EVENT_SCREEN_UNLOADED, NULL);
 }
+
+#if AURA_DEV_NAV
+// `nav fakephoto` (aura_devnav.cpp): a synthetic dusk photo, no network, so the
+// photo states of every face can be captured deterministically. A dark sky, a
+// bright band across the middle (y 160-240 in design rows: the hard case for a
+// scrim) and a dark lower third. CLOCK_ACTIVE picks it up like a real photo.
+void clockDevFakePhoto(void) {
+    // clockBgTask decodes into the same buffer: never write it while the task
+    // is alive (a real photo would also replace the fake mid-session).
+    if (clockBgTaskHandle != nullptr || clock_photo_in_progress) {
+        Serial.println("[CLOCK] fakephoto: photo task running, try again when it is idle");
+        return;
+    }
+    const size_t px = (size_t)CLOCK_BG_WIDTH * CLOCK_BG_HEIGHT;
+    if (!clock_bg_buffer)
+        clock_bg_buffer = (uint16_t*)heap_caps_malloc(px * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!clock_bg_buffer) return;
+    for (int y = 0; y < CLOCK_BG_HEIGHT; y++) {
+        const int dy = y * 480 / CLOCK_BG_HEIGHT;   // design row
+        int r, g, b;
+        if (dy < 160)      { r = 20 + dy * 210 / 160; g = 30 + dy * 110 / 160; b = 70 + dy * 20 / 160; }
+        else if (dy < 240) { r = 250; g = 200 - (dy - 160) / 3; b = 140 - (dy - 160) / 3; }
+        else if (dy < 320) { r = 240 - (dy - 240) * 2; g = 175 - (dy - 240) * 3 / 2; b = 115 - (dy - 240); }
+        else               { r = 26; g = 22; b = 28; }
+        for (int x = 0; x < CLOCK_BG_WIDTH; x++) {
+            // A soft vertical stripe pattern in the lower third: texture, not flat.
+            int rr = r, gg = g, bb = b;
+            if (dy >= 320 && ((x / 40) & 1)) { rr += 14; gg += 12; bb += 10; }
+            clock_bg_buffer[(size_t)y * CLOCK_BG_WIDTH + x] =
+                (uint16_t)(((rr & 0xF8) << 8) | ((gg & 0xFC) << 3) | ((bb & 0xF8) >> 3));
+        }
+    }
+    clock_decoded_w = CLOCK_BG_WIDTH;
+    clock_decoded_h = CLOCK_BG_HEIGHT;
+    clock_bg_ready = true;
+}
+#endif
 
 // ============================================================================
 // exitClockScreen — called from touch handler OR when music auto-resumes.
@@ -930,6 +966,7 @@ void exitClockScreen() {
     Serial.println("[CLOCK] Exiting clock screen");
     clock_state = CLOCK_EXITING;
     clock_exiting_start_ms = millis();
+    s_clock_unloaded = false;
 
     // Stop the 1-second tick timer immediately
     if (clock_tick_timer) {
@@ -988,11 +1025,29 @@ static void beginClockEntry(void) {
     lyrics_shutdown_requested = true;
 }
 
+// "When music starts" (#229): when did ui_playing go false (0 = playing),
+// and did it just come back on after a real stop (>= CLOCK_RETURN_QUIET_MS)?
+// Tracked on every loop pass, whatever the setting, so the first start after
+// the option is on is seen. s_music_started is cleared when the clock comes up:
+// only a start WHILE the clock is up closes it.
+static uint32_t s_quiet_since   = 0;
+static bool     s_music_started = false;
+
+static void trackPlaying(void) {
+    if (!ui_playing) {
+        if (!s_quiet_since) s_quiet_since = millis() | 1;   // never 0
+    } else if (s_quiet_since) {
+        if (millis() - s_quiet_since >= CLOCK_RETURN_QUIET_MS) s_music_started = true;
+        s_quiet_since = 0;
+    }
+}
+
 // ============================================================================
 // checkClockTrigger — call every loop() iteration.
 // Drives the clock state machine without blocking the main thread.
 // ============================================================================
 void checkClockTrigger() {
+    trackPlaying();
     switch (clock_state) {
 
         // ------------------------------------------------------------------
@@ -1004,22 +1059,14 @@ void checkClockTrigger() {
 #else
             const bool dev_force = false;
 #endif
-            // Appearance > Home screen: Clock. The clock is home, so it comes
-            // back a short while after the player was last touched - playing or
-            // not, whatever "Show the clock" says - but only from the player
-            // itself: never over Settings, the Library or an open drawer.
-            if (aura_home_clock && !dev_force) {
-                if (ota_in_progress) return;
-                if (millis() - last_touch_time    < AURA_HOME_CLOCK_IDLE_MS) return;
-                if (millis() - last_clock_exit_ms < AURA_HOME_CLOCK_IDLE_MS) return;
-                if (!scr_main || lv_screen_active() != scr_main || auraDrawerOpen()) return;
-                Serial.println("[CLOCK] Home screen is the clock - entering");
-                beginClockEntry();
-                break;
-            }
             // Not re-triggering soon after a manual dismiss
             if (!dev_force && millis() - last_clock_exit_ms < CLOCK_EXIT_COOLDOWN_MS) return;
             if (!dev_force && clock_mode == CLOCK_MODE_DISABLED) return;
+            // Only from the player. Leaving the clock always loads the player,
+            // so coming up over Settings, the Library or an open drawer would
+            // throw away the page (or a half-typed password). The old Home
+            // screen clock had this rule; every mode has it now.
+            if (!dev_force && (!scr_main || lv_screen_active() != scr_main || auraDrawerOpen())) return;
 
             // Periodic debug: which condition is blocking the screensaver.
             //
@@ -1107,13 +1154,13 @@ void checkClockTrigger() {
             setenv("TZ", CLOCK_ZONES[clock_tz_idx].posix, 1);
             tzset();
 
-            // Re-run the face's show/backdrop path on every entry: it picks up a
-            // Photo Background toggled since the last session, and the face's
-            // backdrop marks the start of a session (aura_face_kit.cpp).
+            // Build the face for this visit and start its session. No photo is
+            // on screen yet: the face shows its own ground until one lands.
+            clockFacePhotoShown(false);
             applyClockStyle();
 
             // Allocate and zero pixel buffer for background (800×480 RGB565 = 768 KB in PSRAM)
-            if (clock_picsum_enabled && clockFaceUsesPhotoBg() && !clock_bg_buffer) {
+            if (clockFaceWantsPhoto() && !clock_bg_buffer) {
                 size_t buf_sz = (size_t)CLOCK_BG_WIDTH * CLOCK_BG_HEIGHT * 2;
                 clock_bg_buffer = (uint16_t*)heap_caps_malloc(
                     buf_sz, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -1126,7 +1173,7 @@ void checkClockTrigger() {
 
             // Start background task for photo download and/or weather fetch.
             // Run if either feature is enabled (task skips photo section when picsum is off).
-            if ((clock_picsum_enabled && clockFaceUsesPhotoBg()) || clock_weather_enabled) {
+            if (clockFaceWantsPhoto() || clock_weather_enabled) {
                 clock_bg_shutdown_requested = false;
                 clock_bg_ready              = false;
                 // A shelf-clock weather run may be in flight. The guard below
@@ -1134,7 +1181,7 @@ void checkClockTrigger() {
                 // instead: that run then keeps looping as this session's task
                 // rather than exiting and leaving the screensaver with none.
                 clock_bg_weather_only       = false;
-                if (clock_picsum_enabled && clockFaceUsesPhotoBg()) memset(&clock_bg_dsc, 0, sizeof(clock_bg_dsc));
+                if (clockFaceWantsPhoto()) memset(&clock_bg_dsc, 0, sizeof(clock_bg_dsc));
                 // Allocate stack in PSRAM to free 8KB of DMA SRAM for SDIO RX buffers.
                 // Same pattern as art task (20KB) and lyrics task (8KB).
                 // Safe: clockBgTask never calls NVS/flash write functions.
@@ -1186,6 +1233,7 @@ void checkClockTrigger() {
             updateToastHide();
 
             clock_state = CLOCK_ACTIVE;
+            s_music_started = false;   // a start before the clock came up does not count
             lv_screen_load_anim(scr_clock, LV_SCR_LOAD_ANIM_FADE_IN, 500, 0, false);
             Serial.println("[CLOCK] Clock screen active");
             break;
@@ -1193,10 +1241,21 @@ void checkClockTrigger() {
 
         // ------------------------------------------------------------------
         case CLOCK_ACTIVE: {
-            // No auto-exit when music starts. The faces carry the player
-            // (cover, track, play controls), so pressing play on the clock, or
-            // music starting from the Sonos app, keeps the clock up. The mode
-            // only decides when it APPEARS; a tap anywhere else dismisses it.
+            // By default no auto-exit when music starts. The faces carry the
+            // player (cover, track, play controls), so pressing play on the
+            // clock, or music starting from the Sonos app, keeps the clock up.
+            // The mode only decides when it APPEARS; a tap anywhere else
+            // dismisses it. Settings > Clock > When music starts > Show the
+            // player (#229) opts in: a start after a real stop goes back to the full player,
+            // through the same exit as a tap.
+            if (s_music_started) {
+                s_music_started = false;
+                if (clock_return_to_player) {
+                    Serial.println("[CLOCK] Music started - back to the player (#229)");
+                    exitClockScreen();
+                    return;
+                }
+            }
 
             // Apply new background image when the bg task has one ready
             if (clock_bg_ready && clock_bg_buffer && clock_bg_img) {
@@ -1216,6 +1275,8 @@ void checkClockTrigger() {
                 lv_image_set_src(clock_bg_img, &clock_bg_dsc);
                 lv_obj_set_style_image_opa(clock_bg_img, LV_OPA_TRANSP, 0);  // Start hidden
                 lv_obj_invalidate(clock_bg_img);
+                // The face swaps its ground for its photo scrims on the next tick.
+                clockFacePhotoShown(true);
 
                 // Fade in the new photo over 1.5 seconds
                 lv_anim_t a;
@@ -1233,10 +1294,14 @@ void checkClockTrigger() {
 
         // ------------------------------------------------------------------
         case CLOCK_EXITING: {
+            // The 300 ms fade back to the player draws the old screen: the face
+            // must outlive it before it is deleted below. LV_EVENT_SCREEN_UNLOADED
+            // says the fade is done; the timeout is only a fallback.
+            if (!s_clock_unloaded && millis() - clock_exiting_start_ms < CLOCK_FACE_FREE_TIMEOUT_MS) return;
             // Wait for the background task to finish writing its buffer
             bool bg_done  = (clockBgTaskHandle == nullptr);
             bool timed_out = (millis() - clock_exiting_start_ms > 2000);
-            bool bg_was_running = (clock_picsum_enabled || clock_weather_enabled);
+            bool bg_was_running = (clockFaceWantsPhoto() || clock_weather_enabled);
 
             if (!bg_done && !timed_out && bg_was_running) return;
 
@@ -1261,6 +1326,10 @@ void checkClockTrigger() {
             }
             // Zero out descriptor so it no longer references freed memory
             memset(&clock_bg_dsc, 0, sizeof(clock_bg_dsc));
+
+            // Only the current face exists, and only while the clock is up.
+            clockFacePhotoShown(false);
+            clockFaceHide();
 
             clock_state = CLOCK_IDLE;
             Serial.println("[CLOCK] Exit complete");
