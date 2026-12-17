@@ -121,9 +121,13 @@ the screen:
 | Setting | When the clock appears |
 |---|---|
 | **Never** *(default)* | Never |
-| **On inactivity** | After the wait, whether or not music is playing |
-| **When paused** | After the wait, only while nothing is playing |
-| **When stopped** | After the wait, only when nothing is loaded at all |
+| **On inactivity** | After the wait, whether or not music is playing (but see **Show the player** below) |
+| **When paused** | After the wait, only while no music or radio is playing |
+| **When stopped** | After the wait, only when nothing is loaded, or the speaker is on TV audio or line-in |
+
+TV audio from a soundbar and line-in count as nothing playing: a soundbar
+reports "playing" for as long as the TV input is on, so the clock would
+otherwise never come up during an evening of TV.
 
 ![Settings, Clock: Show the clock, After and When music starts, then the Face](/aura/settings-clock.webp)
 
@@ -131,7 +135,8 @@ The clock only comes up from the player, never over Settings, the Library
 or an open drawer such as Rooms, so nothing you were doing there is lost.
 
 Touch the screen to go back to the player. The play controls on the faces
-work without leaving the clock.
+work without leaving the clock, unless **When music starts** is on
+**Show the player** (see below).
 
 **When music starts** decides what happens when your speaker starts playing
 while the clock is up, for example from the Sonos app:
@@ -139,7 +144,14 @@ while the clock is up, for example from the Sonos app:
 | Setting | What happens |
 |---|---|
 | **Keep the clock** *(default)* | The clock stays up, with the track on it if the face's **Now playing** is on |
-| **Show the player** | The panel goes back to the full-screen player, with the lyrics |
+| **Show the player** | The panel goes back to the full-screen player, with the lyrics, and by day the clock stays away while music plays, in every mode |
+
+**Show the player** only reacts to music and radio. TV audio and line-in keep
+the clock up, since there is no track to show. During night hours
+(**Night mode** in **Settings → Screen**) it keeps the clock up too, so music started
+from your phone or an alarm does not light up a dark bedroom. Music that was
+already playing during night hours keeps the clock up after the night ends,
+until it stops. Pressing play on a face counts as music starting.
 
 ::: tip Check your time zone
 The clock starts on UTC. Pick your zone in **Settings → Clock → Time zone**.

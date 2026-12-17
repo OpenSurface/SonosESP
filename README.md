@@ -235,7 +235,7 @@ All three have the sleep timer and the battery indicator. Aura replaced the old 
 
 ## Clock faces
 
-The clock is off by default. Turn it on in **Settings → Clock → Show the clock** (*On inactivity*, *When paused* or *When stopped*), and choose a look under **Face**, which shows a preview of each. **After** sets how long the panel waits, from 1 to 60 minutes. With *On inactivity* the clock comes up after that wait whether music is playing or not, and with the face's **Now playing** switch on it shows what is playing. It only comes up over the player, never over Settings, the Library or an open drawer.
+The clock is off by default. Turn it on in **Settings → Clock → Show the clock** (*On inactivity*, *When paused* or *When stopped*), and choose a look under **Face**, which shows a preview of each. **After** sets how long the panel waits, from 1 to 60 minutes. With *On inactivity* the clock comes up after that wait whether music is playing or not (unless **When music starts** is on *Show the player*, which keeps it away by day while music or radio plays), and with the face's **Now playing** switch on it shows what is playing. It only comes up over the player, never over Settings, the Library or an open drawer.
 
 | Face | Look |
 |---|---|
@@ -291,7 +291,7 @@ All but Photo background start on. Here is Aura with the switches changed:
   </tr>
 </table>
 
-The play controls on the faces work without leaving the clock; tap anywhere else to go back to the player. If music starts while the clock is up, for example from the Sonos app, **Settings → Clock → When music starts** picks what happens: *Keep the clock* (the default) leaves it up, *Show the player* goes back to the player.
+The play controls on the faces work without leaving the clock (with *Show the player*, pressing play counts as music starting); tap anywhere else to go back to the player. If music starts while the clock is up, for example from the Sonos app, **Settings → Clock → When music starts** picks what happens: *Keep the clock* (the default) leaves it up, *Show the player* goes back to the player and keeps the clock away while music plays. Only music and radio count: TV audio and line-in keep the clock, and so do the night hours set under **Settings → Screen → Night mode**, when it is on. For *When paused* and *When stopped*, TV audio and line-in count as nothing playing.
 
 After the update, your panel moves to the closest of the new faces and keeps your photo background choice on it. A new panel starts on Aura with the photo off. If you had the clock as your home screen, it now comes up after a minute without a touch and stays up when music starts. If you go back to a 2.5.x release, pick your face again under **Face**. More in the [themes guide](https://opensurface.github.io/SonosESP/guide/themes).
 

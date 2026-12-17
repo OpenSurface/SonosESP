@@ -275,8 +275,14 @@ The clock screensaver is **off until you turn it on**. Go to
 **Settings → Clock** and set **Show the clock** to **On inactivity**, **When
 paused** or **When stopped**. It then appears after the time set by **After**
 (5 minutes by default) without a touch. With **When paused** it only appears
-while nothing is playing, and with **When stopped** only when nothing is
-loaded at all.
+while no music or radio is playing, and with **When stopped** only when nothing
+is loaded at all. TV audio and line-in count as nothing playing.
+
+With **When music starts** set to **Show the player**, the clock stays away by
+day while music or radio plays, in every mode. Once the music has stopped for
+about ten seconds, the clock follows the **Show the clock** rule above again.
+If the panel loses the speaker for more than 30 seconds, it counts as nothing
+playing, so the clock can come up.
 
 The clock only comes up over the player. While Settings, the Library or a
 drawer such as the Queue is open, it waits until you are back on the player.

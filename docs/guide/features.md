@@ -104,7 +104,11 @@ listed under [Limitations](#limitations).
   skip without leaving the clock. The clock only comes up from the player,
   never over Settings, the Library or an open drawer. **When music starts**
   decides what happens when music starts while the clock is up: **Keep the
-  clock** (the default) or **Show the player**.
+  clock** (the default) or **Show the player**. Show the player reacts to
+  music and radio by day; TV audio, line-in and Night mode hours keep the
+  clock.
+  For **When paused** and **When stopped**, TV audio and line-in count as
+  nothing playing.
 - **A panel that rests on the clock.** Set **Show the clock** to
   **On inactivity**, **After** to 1 minute and **When music starts** to
   **Keep the clock**. The clock comes back a minute after your last touch,

@@ -605,9 +605,26 @@
 #define CLOCK_DEFAULT_KW_IDX     0    // Index 0 = Random (no keyword)
 #define CLOCK_DEFAULT_12H        0    // 0 = 24h, 1 = 12h
 #define CLOCK_DEFAULT_RETURN_PLAY 0   // #229: leave the clock for the player when music starts (off)
-// A "start" is playing after at least this long not playing: HLS track changes
-// report not-playing for ~300-500 ms, which must not count as a start.
+// Music (or radio) off for at least this long ends a listening session: HLS
+// track changes report not-playing for ~300-500 ms, which must not count.
 #define CLOCK_RETURN_QUIET_MS    2000
+// Music must be on this long before "Show the player" hands the clock back, so
+// a one-poll blip (a theme switch, an optimistic play) is not a start.
+#define CLOCK_MUSIC_HOLD_MS      1000
+// "Show the player" keeps the clock away while music plays; it may come up once
+// music has been off this long. Longer than the session gap, so a radio
+// rebuffer does not flash the clock up and straight back.
+#define CLOCK_ENTER_QUIET_MS     10000
+// A speaker unreachable for less than this freezes the music state; longer, and
+// it counts as nothing playing.
+#define CLOCK_DISCONNECT_GRACE_MS 30000
+// Music that played during night hours never hands the clock back; that
+// memory survives gaps shorter than this (track changes, rebuffers, reconnects).
+#define CLOCK_NIGHT_FORGET_MS    60000
+// "Show the player" never hands back within this long of a touch: Play on a
+// face sets the play state before the speaker answers, and a failed Play (HTTP
+// 500) holds off the next state read for SDIO_STORM_COOLDOWN_MS (3 s).
+#define CLOCK_TOUCH_HOLD_MS      6000
 #define CLOCK_DEFAULT_WEATHER_EN   1  // Weather widget enabled by default
 #define CLOCK_DEFAULT_WEATHER_CITY 0  // 0 = Auto-detect from IP
 #define CLOCK_WX_REFRESH_MIN      15  // Re-fetch weather every 15 min (independent of photo rate)
