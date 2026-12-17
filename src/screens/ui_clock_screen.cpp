@@ -1019,6 +1019,9 @@ void exitClockScreen() {
 // 3s before the photo's HTTPS and 1s before art's HTTP. It is the same pairing
 // the player runs all day with lyrics.
 static void beginClockEntry(void) {
+    // A wake from a new track (screenWake) can leave night_wake_ms set; it must
+    // not swallow the first real tap on the clock.
+    night_wake_ms           = 0;
     clock_state             = CLOCK_ENTERING;
     clock_entering_start_ms = millis();
     art_shutdown_requested    = false;
@@ -1032,9 +1035,9 @@ static void beginClockEntry(void) {
 // "Music" is music or radio on a reachable speaker. TV audio and line-in are
 // NOT music: a soundbar reports PLAYING for as long as the TV input is selected
 // (even with the TV silent or off), and a turntable input can sit PLAYING all
-// day. Counting them as music kept the clock away all evening in When paused /
-// When stopped, and threw "Show the player" users onto an empty TV Audio
-// player the moment the TV came on (John, #229). An unreachable speaker is not
+// day. Counting them as music kept the clock away all evening, and threw
+// v2.6.0's "Show the player" users onto an empty TV Audio player the moment
+// the TV came on (John, #229). An unreachable speaker is not
 // music either: ui_playing freezes at its last value while d->connected is
 // false, and must not hold the clock off all day.
 //
@@ -1053,12 +1056,8 @@ static bool     s_off       = false;      // music is off right now
 static uint32_t s_off_since = 0;          // ... since
 static bool     s_on_from_night = false;  // this session played during night hours
 static uint32_t s_clock_active_ms = 0;   // when the clock came up (fade-in guard)
+static uint32_t s_seen_use = 0;          // clock_activity_ms already looked at in CLOCK_ACTIVE
 static bool     s_unreach_grace = false; // speaker briefly unreachable: judge nothing
-
-static bool clockLiveInput(void) {
-    SonosDevice* d = sonos.getCurrentDevice();
-    return d && (d->isTvAudio || d->isLineIn);
-}
 
 static bool musicOn(void) {
     SonosDevice* d = sonos.getCurrentDevice();
@@ -1124,18 +1123,34 @@ static void trackMusic(void) {
 static bool musicQuietFor(uint32_t ms) {
     return !s_unreach_grace && s_off && millis() - s_off_since >= ms;
 }
-static bool musicQuiet(void) { return musicQuietFor(CLOCK_RETURN_QUIET_MS); }
 
 // Music on right now, and the session has lasted CLOCK_MUSIC_HOLD_MS.
 static bool musicPlaying(void) {
     return !s_unreach_grace && s_on && !s_off && millis() - s_on_since >= CLOCK_MUSIC_HOLD_MS;
 }
 
-// "When music starts > Show the player", by day only. At night the clock keeps
-// the panel dim (#172): music started from a phone or an alarm must not light
-// a bedroom up.
+// When music stops hands the clock back to the player when music plays, by day
+// only. At night music never does (#172): a phone or an alarm must not light a
+// bedroom up. A tap still does.
 static bool playerWins(void) {
-    return clock_return_to_player && !clockNight();
+    return clock_show == CLOCK_SHOW_MUSIC_STOPS && !clockNight();
+}
+
+// How long the clock has waited, for the After setting.
+//   Always:           since the last real use of the panel (clock_activity_ms:
+//                     a touch, or leaving the clock; a new track is not one).
+//   When music stops: since the later of that and the moment the music
+//                     stopped, so "the clock After min after it stops" holds,
+//                     and a short pause or stopping an album you sat through
+//                     untouched does not bring the clock at once.
+// 0 while music plays in When music stops.
+static uint32_t clockWaitedMs(void) {
+    const uint32_t now = millis();
+    const uint32_t since_use = now - clock_activity_ms;
+    if (clock_show != CLOCK_SHOW_MUSIC_STOPS) return since_use;
+    if (!s_off || s_unreach_grace) return 0;
+    const uint32_t since_off = now - s_off_since;
+    return since_off < since_use ? since_off : since_use;
 }
 
 // ============================================================================
@@ -1157,82 +1172,48 @@ void checkClockTrigger() {
 #endif
             // Not re-triggering soon after a manual dismiss
             if (!dev_force && millis() - last_clock_exit_ms < CLOCK_EXIT_COOLDOWN_MS) return;
-            if (!dev_force && clock_mode == CLOCK_MODE_DISABLED) return;
+            if (!dev_force && clock_show == CLOCK_SHOW_NEVER) return;
             // Only from the player. Leaving the clock always loads the player,
             // so coming up over Settings, the Library or an open drawer would
             // throw away the page (or a half-typed password). The old Home
             // screen clock had this rule; every mode has it now.
             if (!dev_force && (!scr_main || lv_screen_active() != scr_main || auraDrawerOpen())) return;
 
+            const uint32_t after_ms = (uint32_t)clock_timeout_min * 60000UL;
+
+            // When music stops: the player stays while music or radio plays (by
+            // day and by night), and the clock comes once it has been off for
+            // CLOCK_ENTER_QUIET_MS - not the 2 s session gap, so a radio stream
+            // rebuffering is not a stop - with no cover or photo download in
+            // flight (a track change sets art_download_in_progress, so the
+            // clock does not fire while the next song is about to start).
+            // TV audio and line-in count as stopped (the tracker above).
+            const bool stopped_and_stable = musicQuietFor(CLOCK_ENTER_QUIET_MS) &&
+                                            !art_download_in_progress && !clock_photo_in_progress;
+
             // Periodic debug: which condition is blocking the screensaver.
-            //
-            // This used to sit ABOVE the two returns and print unconditionally, so
-            // a default device -- CLOCK_DEFAULT_MODE is disabled -- pushed ~150
-            // characters into the USB CDC twice a minute for its entire life, to
-            // say that a feature nobody enabled had not triggered. That is the
-            // exact traffic DEBUG_DMA_TELEMETRY was introduced to gate, and the
-            // exact ISR that issue #164 is about. It also read ui_title, an
-            // Arduino String owned by another task, without a lock.
-            //
-            // Now it is behind the telemetry flag and below the early returns, so
-            // it only speaks when the screensaver is genuinely armed and waiting.
+            // Behind the telemetry flag and below the early returns, so it only
+            // speaks when the screensaver is genuinely armed and waiting (an
+            // unconditional print here once fed the USB CDC ISR of issue #164).
             {
                 static uint32_t last_dbg_ms = 0;
                 if (millis() - last_dbg_ms >= 30000) {
                     last_dbg_ms = millis();
-                    uint32_t inact_ms  = (uint32_t)clock_timeout_min * 60000UL;
-                    uint32_t since_exit  = millis() - last_clock_exit_ms;
-                    uint32_t since_touch = millis() - last_touch_time;
-                    bool trig = (clock_mode == CLOCK_MODE_INACTIVITY) ? true
-                              : (clock_mode == CLOCK_MODE_PAUSED)     ? musicQuietFor(CLOCK_ENTER_QUIET_MS)
-                              : (clock_mode == CLOCK_MODE_NOTHING)    ? (musicQuietFor(CLOCK_ENTER_QUIET_MS) && (ui_title.isEmpty() || clockLiveInput()))
-                              : false;
-                    DMA_LOG("[CLOCK DBG] mode=%d timeout=%dmin | exit_ok=%d(+%lus) disabled=%d inact_ok=%d(%lu/%lus) trig=%d playing=%d music=%d quiet=%d live_in=%d hold=%d art_dl=%d\n",
-                        clock_mode, clock_timeout_min,
-                        (since_exit >= CLOCK_EXIT_COOLDOWN_MS),  since_exit/1000,
-                        (clock_mode == CLOCK_MODE_DISABLED),
-                        (since_touch >= inact_ms),               since_touch/1000, inact_ms/1000,
-                        trig,
-                        ui_playing, (int)musicOn(), (int)musicQuiet(), (int)clockLiveInput(),
-                        (int)(playerWins() && !musicQuietFor(CLOCK_ENTER_QUIET_MS)), (int)art_download_in_progress);
+                    DMA_LOG("[CLOCK DBG] show=%d after=%dmin | waited=%lus since_use=%lus music=%d off=%d(%lus) stable=%d unreach=%d night=%d art_dl=%d\n",
+                        clock_show, clock_timeout_min,
+                        (unsigned long)(clockWaitedMs() / 1000),
+                        (unsigned long)((millis() - clock_activity_ms) / 1000),
+                        (int)musicOn(), (int)s_off,
+                        (unsigned long)(s_off ? (millis() - s_off_since) / 1000 : 0),
+                        (int)stopped_and_stable, (int)s_unreach_grace, (int)clockNight(),
+                        (int)art_download_in_progress);
                 }
             }
 
-            uint32_t inactivity_ms = (uint32_t)clock_timeout_min * 60000UL;
-            if (!dev_force && millis() - last_touch_time < inactivity_ms) return;
-
-            // "Show the player" (#229), by day: the player stays while music
-            // plays, whatever the mode. Without this, On inactivity put the clock
-            // over playing music, and it only left again after a pause and resume.
-            // A longer quiet than the one that ends a session: nothing here is
-            // urgent, and a radio rebuffer must not flash the clock up and back.
-            if (!dev_force && playerWins() && !musicQuietFor(CLOCK_ENTER_QUIET_MS)) return;
-
-            // "paused and stable" = no music for CLOCK_RETURN_QUIET_MS (the
-            // tracker above, so TV audio and line-in count as nothing playing)
-            // AND no art download in progress. art_download_in_progress is true
-            // during every track change (set by requestAlbumArt(), cleared only
-            // after the art cycle completes), so the clock does not fire
-            // mid-transition while music is about to carry on.
-            //
-            // The tracker runs on every pass. The statics it replaces were only
-            // updated past the returns above, so a stale "not playing since"
-            // could survive a whole clock session and read as a long pause.
-            // CLOCK_ENTER_QUIET_MS, not the 2 s session gap: a radio stream
-            // rebuffering reports TRANSITIONING for several seconds, and that
-            // must not read as a pause and put the clock over the radio.
-            bool paused_and_stable = musicQuietFor(CLOCK_ENTER_QUIET_MS) &&
-                                    !art_download_in_progress && !clock_photo_in_progress;
-
-            // When stopped: nothing loaded, or only a TV / line-in input, which
-            // has no track to show.
-            bool trigger = false;
-            switch (clock_mode) {
-                case CLOCK_MODE_INACTIVITY: trigger = true;                                                      break;
-                case CLOCK_MODE_PAUSED:     trigger = paused_and_stable;                                         break;
-                case CLOCK_MODE_NOTHING:    trigger = paused_and_stable && (ui_title.isEmpty() || clockLiveInput()); break;
+            if (!dev_force) {
+                if (clockWaitedMs() < after_ms) return;
+                if (clock_show == CLOCK_SHOW_MUSIC_STOPS && !stopped_and_stable) return;
             }
-            if (!trigger && !dev_force) return;
 
             Serial.println("[CLOCK] Trigger — entering clock screen");
             beginClockEntry();
@@ -1321,7 +1302,7 @@ void checkClockTrigger() {
             // draws above every screen, so the pill would sit over the clock
             // and take the user's first tap — the tap that would otherwise
             // reach scr_clock's CLICKED handler, the only caller of
-            // exitClockScreen() in CLOCK_MODE_INACTIVITY. Loading scr_ota from
+            // exitClockScreen() in Always. Loading scr_ota from
             // under it strands clock_state at CLOCK_ACTIVE: no lyrics,
             // clockBgTask still fetching photos, and no recovery short of a
             // reboot.
@@ -1332,6 +1313,7 @@ void checkClockTrigger() {
 
             clock_state = CLOCK_ACTIVE;
             s_clock_active_ms = millis();
+            s_seen_use        = clock_activity_ms;
             // A clock that comes up by day starts with a clean slate: music
             // that then starts is a daytime start, even if the last session
             // carried over from the night.
@@ -1343,15 +1325,14 @@ void checkClockTrigger() {
 
         // ------------------------------------------------------------------
         case CLOCK_ACTIVE: {
-            // By default no auto-exit when music starts. The faces carry the
-            // player (cover, track, play controls), so pressing play on the
-            // clock, or music starting from the Sonos app, keeps the clock up.
-            // The mode only decides when it APPEARS; a tap anywhere else
+            // Always: no auto-exit. The faces carry the player (cover, track,
+            // play controls), so pressing play on the clock, or music starting
+            // from the Sonos app, keeps the clock up. A tap anywhere else
             // dismisses it.
             //
-            // Settings > Clock > When music starts > Show the player (#229)
-            // opts in: by day, music or radio playing for CLOCK_MUSIC_HOLD_MS
-            // goes back to the full player, through the same exit as a tap.
+            // When music stops (#229): by day, music or radio playing for
+            // CLOCK_MUSIC_HOLD_MS goes back to the full player, through the
+            // same exit as a tap.
             // A state, not an edge, so a start missed during the fade-in, or a
             // TV-to-music switch with no silence between, still hands back.
             // TV audio and line-in never do: there is no track to show.
@@ -1359,7 +1340,12 @@ void checkClockTrigger() {
             // the end of night does not light the panel up under it.
             // A touch by day on the clock (its only touches that do not leave
             // are the face keys) is someone up and using it: the night is over.
-            if (!clockNight() && (int32_t)(last_touch_time - s_clock_active_ms) > 0) s_on_from_night = false;
+            // Judged on the pass after the touch (one loop later), so a tap made
+            // at night - just to see the time - does not count once night ends.
+            if (clock_activity_ms != s_seen_use) {
+                s_seen_use = clock_activity_ms;
+                if (!clockNight()) s_on_from_night = false;
+            }
 
             // Not inside the 500 ms fade-in: let the clock finish appearing.
             // Not within CLOCK_TOUCH_HOLD_MS of a touch: Play on a face sets the
@@ -1368,7 +1354,7 @@ void checkClockTrigger() {
             // out that window means a failed Play leaves you on the clock.
             if (playerWins() && musicPlaying() && !s_on_from_night &&
                 millis() - s_clock_active_ms >= 500 &&
-                millis() - last_touch_time >= CLOCK_TOUCH_HOLD_MS) {
+                millis() - clock_activity_ms >= CLOCK_TOUCH_HOLD_MS) {
                 Serial.println("[CLOCK] Music playing - back to the player (#229)");
                 exitClockScreen();
                 return;

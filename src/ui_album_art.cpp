@@ -2107,13 +2107,15 @@ void requestAlbumArt(const String& url) {
     // art task loop, where flag=false allows polling to keep SDIO warm during the
     // storm-gate wait. Setting it here blocks polling → SDIO idle → DMA clock-gate.
     last_track_change_ms = millis();
-    // Track change from any controller (ESP32 or Sonos app) counts as activity.
-    // Prevents the clock screensaver firing just because the user controlled Sonos
-    // from their phone/computer without touching the ESP32.
+    // A track change from any controller (ESP32 or Sonos app) wakes the screen
+    // and restarts auto-dim.
     //
     // Only while the clock is NOT up (issue #172). That trigger is evaluated in
     // CLOCK_IDLE alone, so once the clock is showing the reason is gone - and
     // the wake was an instant full-brightness flash at every new track, all
     // night, in a dark bedroom. The artwork still loads; only the wake is skipped.
-    if (clock_state == CLOCK_IDLE) resetScreenTimeout();
+    // screenWake(), not resetScreenTimeout(): the screen wakes and auto-dim
+    // restarts, but the clock's After wait does not (Always must come during an
+    // album, and When music stops counts from when the music stopped).
+    if (clock_state == CLOCK_IDLE) screenWake();
 }

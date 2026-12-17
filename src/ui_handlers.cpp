@@ -52,7 +52,19 @@ static void brightness_anim_cb(void* var, int32_t v) {
     display_set_brightness(v);
 }
 
+// The clock's own "someone used the panel" stamp: every resetScreenTimeout()
+// (a touch, the boot hand-over, leaving the clock), but NOT a new track. A new
+// track still wakes the screen through screenWake(), so auto-dim is unchanged,
+// but it no longer restarts the clock's After wait: with After 5 min and an
+// album playing, Always never came. LVGL task only.
+uint32_t clock_activity_ms = 0;
+
 void resetScreenTimeout() {
+    clock_activity_ms = millis();
+    screenWake();
+}
+
+void screenWake() {
     last_touch_time = millis();
     if (!screen_dimmed) return;
     screen_dimmed = false;
@@ -1565,7 +1577,7 @@ void otaBackgroundCheckTick() {
     // Never over the screensaver. The toast lives on lv_layer_top(), so it draws
     // above scr_clock and takes the tap that would otherwise reach the clock's
     // own LV_EVENT_CLICKED handler — the only thing that calls exitClockScreen()
-    // in CLOCK_MODE_INACTIVITY. Loading scr_ota from under it leaves clock_state
+    // in Always. Loading scr_ota from under it leaves clock_state
     // at CLOCK_ACTIVE with art_shutdown_requested still set, so album art and
     // lyrics never come back and clockBgTask keeps fetching photos. Hold the
     // notice instead: toast_pending stays set and it appears once the user is
@@ -2253,10 +2265,10 @@ static void updateAlbumArtRequest(SonosDevice* d) {
     //
     // updateUI() runs every 200ms and the poll posts an event every 300ms, so this
     // re-requested art ~5x/s for as long as that station or album played. The worst
-    // consequence is not the wasted fetch: requestAlbumArt() calls
-    // resetScreenTimeout(), which stamps last_touch_time — so **the clock
-    // screensaver and auto-dim could never fire**, including all night on a bedside
-    // panel. It also pinned last_track_change_ms and put ~10 log lines/s into the CDC.
+    // consequence is not the wasted fetch: requestAlbumArt() calls screenWake(),
+    // which stamps last_touch_time — so **auto-dim could never fire** (and, before
+    // v2.6.1, when it called resetScreenTimeout(), neither could the clock),
+    // including all night on a bedside panel. It also pinned last_track_change_ms and put ~10 log lines/s into the CDC.
     //
     // Comparing reported-against-reported also makes the original HTTPS-vs-HTTP
     // note below unnecessary rather than merely satisfied: both sides now come from

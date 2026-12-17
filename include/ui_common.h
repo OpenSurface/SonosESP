@@ -21,7 +21,7 @@
 #define DEFAULT_WIFI_PASSWORD ""
 
 // Firmware version
-#define FIRMWARE_VERSION "2.6.0"
+#define FIRMWARE_VERSION "2.6.1"
 #define GITHUB_REPO "OpenSurface/SonosESP"
 
 // Album art configuration
@@ -279,6 +279,10 @@ void setBackgroundColor(uint32_t hex_color);
 void runPanelWizard();   // 7": confirm-or-advance panel selection (no-op on 4")
 void setBrightness(int level);
 void resetScreenTimeout();
+// resetScreenTimeout() without restarting the clock's After wait: a new track
+// wakes the screen but is not someone using the panel.
+void screenWake();
+extern uint32_t clock_activity_ms;   // last resetScreenTimeout(), for the clock
 
 // True while main.cpp's deferred task is loading the cached speaker (Wi-Fi came
 // up after boot). It writes the device table without setting

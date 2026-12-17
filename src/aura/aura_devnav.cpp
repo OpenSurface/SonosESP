@@ -13,6 +13,7 @@
  *   Clock faces (nothing below writes NVS):
  *       | face <id or N> (the clock face, rebuilt in place when the clock is up)
  *       | clockopt <id> <player 0|1> <weather 0|1> <photo 0|1> <low 0|1>
+ *       | clockshow 0|1|2 (Settings > Clock > Show the clock: Never / When music stops / Always, RAM only)
  *       | night 0|1|auto (force the night state) | demo 0|1 (sample track, weather, 10:42)
  *       | time HH:MM|off (fixed displayed time) | pause 0|1 (demo: paused state)
  *       | fakephoto (a synthetic photo, no network)
@@ -78,6 +79,10 @@ bool auraDevNavCommand(const char* cmd) {
     else if (!strncmp(a, "set ", 4)) {
         int s = atoi(a + 4);
         if (s >= 0 && s < AURA_SET_COUNT) { toPlayer(); auraOpenSettings((AuraSection)s); }
+    }
+    else if (!strncmp(a, "clockshow ", 10)) {   // Settings > Clock > Show the clock, RAM only
+        extern void asClockDevShow(int v);
+        asClockDevShow(atoi(a + 10));
     }
     else if (!strcmp(a, "clock")) {
         // Already up: re-apply in place, so a capture a few seconds later is ready.

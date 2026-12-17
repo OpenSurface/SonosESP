@@ -67,6 +67,7 @@ Then type a command on the serial port before `screenshot`:
 | `nav face ID` · `nav clockopt ID P W PH L` | Clock face by id (`aura`, `sleeve`, `almanac`, `tuner`, `orbit`, `hairline`) or index; its Now playing, Weather, Photo background and Low light at night switches (0/1). Not saved |
 | `nav night 0\|1\|auto` · `nav time HH:MM\|off` | Force the clock's night state; a fixed displayed time |
 | `nav h12 0\|1` | 24-hour or 12-hour time on the clock. Not saved |
+| `nav clockshow 0\|1\|2` | Settings → Clock → Show the clock: Never, When music stops, Always. Not saved |
 | `nav demo 0\|1` · `nav pause 0\|1` | Sample track and weather at 10:42 (no city); the sample track paused |
 | `nav fakephoto` | A striped test photo behind the clock. For testing only, not for the docs |
 | `nav about` | Settings → System → About |

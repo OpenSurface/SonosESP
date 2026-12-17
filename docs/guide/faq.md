@@ -138,7 +138,14 @@ section.
 ### How do I turn on the clock screensaver?
 
 It is off until you turn it on. In **Settings → Clock**, set
-**Show the clock** to **On inactivity**, **When paused** or **When stopped**.
+**Show the clock** to **When music stops** or **Always**:
+
+- **When music stops**: the player, with lyrics, while music plays, and the
+  clock once it stops. Music starting brings the player back (by day; see
+  [Night hours](/guide/themes#night-hours)).
+- **Always**: the clock even with music on. It stays when music starts and
+  shows the track. Tap it for the player.
+
 The **After** slider sets the wait: 5 minutes by default, anything from 1 to
 60.
 
@@ -147,8 +154,8 @@ Sleeve, Almanac, Tuner, Orbit and Hairline. Under the face, four switches
 of its own turn **Now playing**, **Weather**, **Photo background** and
 **Low light at night** on or off. Low light at night needs **Night mode** on
 in **Settings → Screen**.
-If you want the clock most of the time, choose **On inactivity**, set
-**After** to 1 minute and leave **When music starts** on **Keep the clock**.
+If you want the clock most of the time, choose **Always** and set **After**
+to 1 minute.
 See [Themes](/guide/themes).
 
 ### Can I change how the player looks?
@@ -190,9 +197,10 @@ below 20%.
 
 ### Is "Night mode" in the Screen settings the same as Sonos Night Sound?
 
-No. **Settings → Screen → Night mode** is for the screen: between the
-**Hours** you choose, the screen rests at a lower brightness, or goes dark if
-you set **Night brightness** to 0. The soundbar's Night Sound and speech
+No. **Settings → Screen → Night mode** is for the panel: between the
+**Hours** you choose, once **Auto-dim after** has dimmed it, the screen rests
+at a lower brightness, or goes dark if you set **Night brightness** to 0. The
+same hours are the clock's [night hours](/guide/themes#night-hours). The soundbar's Night Sound and speech
 enhancement are not controlled from the panel.
 
 ### Does the screen still flash blue when I save a setting?

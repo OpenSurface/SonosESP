@@ -260,38 +260,39 @@ All of these live in **Settings → Screen**:
 - **Dim to**: how bright it is once dimmed (20% by default). The lowest you
   can set is 1% on the 4-inch and 5% on the 7-inch.
 - **Night mode**: if it's on, the screen rests at **Night brightness** between
-  the **Hours** you set, and 0 means fully off. A touch at night brightens it
+  the **Hours** you set, once **Auto-dim after** has dimmed it, and 0 means
+  fully off. A touch at night brightens it
   to **A touch at night wakes to**.
 - **Brightness**: the normal level when you're using it.
 
-Night mode here is only about the screen. It has nothing to do with the
-Night Sound setting on a Sonos soundbar.
+Night mode belongs to the panel, not your speakers: it has nothing to do with
+the Night Sound setting on a Sonos soundbar. Its hours also count as night for
+the clock: **Low light at night** uses them, and during them music never
+brings the player back over the clock. See
+[Night hours](./guide/themes.md#night-hours).
 
 ---
 
 ## The clock never appears
 
 The clock screensaver is **off until you turn it on**. Go to
-**Settings → Clock** and set **Show the clock** to **On inactivity**, **When
-paused** or **When stopped**. It then appears after the time set by **After**
-(5 minutes by default) without a touch. With **When paused** it only appears
-while no music or radio is playing, and with **When stopped** only when nothing
-is loaded at all. TV audio and line-in count as nothing playing.
+**Settings → Clock** and set **Show the clock** to **When music stops** or
+**Always**.
 
-With **When music starts** set to **Show the player**, the clock stays away by
-day while music or radio plays, in every mode. Once the music has stopped for
-about ten seconds, the clock follows the **Show the clock** rule above again.
-If the panel loses the speaker for more than 30 seconds, it counts as nothing
-playing, so the clock can come up.
+- With **Always** it appears **After** minutes (5 by default) after your last
+  touch, whether music is playing or not.
+- With **When music stops** it never appears while music or radio plays. It
+  appears **After** minutes after the music stops (and after your last touch,
+  whichever is later). TV audio and line-in count as stopped. If the panel
+  loses the speaker for more than 30 seconds, that counts as stopped too.
 
 The clock only comes up over the player. While Settings, the Library or a
 drawer such as the Queue is open, it waits until you are back on the player.
 More in [Themes and clock faces](./guide/themes.md).
 
-If the clock comes up and then goes straight back to the player when a song
-starts, set **Settings → Clock → When music starts** to **Keep the clock**.
-With **Now playing** on under **Face**, the clock shows the track and the play
-controls itself.
+If the clock goes back to the player whenever a song starts and you'd rather
+it stayed, set **Show the clock** to **Always**. With **Now playing** on under
+**Face**, the clock shows the track and the play controls itself.
 
 ## The time is wrong
 

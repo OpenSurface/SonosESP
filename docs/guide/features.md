@@ -95,23 +95,20 @@ listed under [Limitations](#limitations).
 ## Clock
 
 - **Clock screensaver.** It is off until you set
-  **Settings → Clock → Show the clock**. You can have it appear after a period
-  of inactivity (5 minutes by default), whenever the music is paused, or when
-  it is stopped. There are six faces: Aura (the default), Sleeve, Almanac,
+  **Settings → Clock → Show the clock**. **When music stops** gives you the
+  player, with lyrics, while music plays and the clock once it stops;
+  **Always** brings the clock even with music on. **After** sets the wait (5
+  minutes by default). There are six faces: Aura (the default), Sleeve, Almanac,
   Tuner, Orbit and Hairline. Each has its own switches: **Now playing**,
   **Weather**, **Photo background** and **Low light at night**, and the face
   rearranges itself for what is off. With Now playing on, you can pause or
   skip without leaving the clock. The clock only comes up from the player,
-  never over Settings, the Library or an open drawer. **When music starts**
-  decides what happens when music starts while the clock is up: **Keep the
-  clock** (the default) or **Show the player**. Show the player reacts to
-  music and radio by day; TV audio, line-in and Night mode hours keep the
-  clock.
-  For **When paused** and **When stopped**, TV audio and line-in count as
-  nothing playing.
-- **A panel that rests on the clock.** Set **Show the clock** to
-  **On inactivity**, **After** to 1 minute and **When music starts** to
-  **Keep the clock**. The clock comes back a minute after your last touch,
+  never over Settings, the Library or an open drawer. Only music and radio
+  count as playing: TV audio and line-in count as stopped, so the TV never
+  switches the panel to the player. At night, music never brings the player
+  back by itself.
+- **A panel that rests on the clock.** Set **Show the clock** to **Always**
+  and **After** to 1 minute. The clock comes back a minute after your last touch,
   playing or not, and when music starts from the Sonos app the clock stays up
   and, with the face's **Now playing** on (the default), shows the track.
 - **Weather.** The temperature and conditions, and on every face but
@@ -142,8 +139,8 @@ listed under [Limitations](#limitations).
   showing.
 - **Night mode.** In **Settings → Screen → Night mode**, set the **Hours**,
   such as 21:00 to 07:00, when the screen rests darker or fully off
-  (**Night brightness**), with its own level for when you touch it
-  (**A touch at night wakes to**). The first
+  (**Night brightness**) once **Auto-dim after** has dimmed it, with its own
+  level for when you touch it (**A touch at night wakes to**). The first
   touch at night just brings the screen up, so checking the time in the dark does
   not throw you back into the player. This is about the screen; it is not
   Sonos's Night Sound setting.

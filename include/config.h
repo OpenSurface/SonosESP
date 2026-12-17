@@ -570,12 +570,20 @@
 // =============================================================================
 // CLOCK / SCREENSAVER
 // =============================================================================
-#define CLOCK_MODE_DISABLED    0  // Never show clock screen
-#define CLOCK_MODE_INACTIVITY  1  // Show after X mins no touch (any play state)
-#define CLOCK_MODE_PAUSED      2  // Show only when paused/stopped + X mins inactivity
-#define CLOCK_MODE_NOTHING     3  // Show only when nothing playing + X mins inactivity
+// Settings > Clock > Show the clock (v2.6.1+, NVS "clk_show"). One row picks
+// both when the clock comes up and whether music hands back to the player.
+#define CLOCK_SHOW_NEVER       0  // The player stays on screen
+#define CLOCK_SHOW_MUSIC_STOPS 1  // The player while music plays, the clock After min after it stops
+#define CLOCK_SHOW_ALWAYS      2  // The clock After min after the last touch, playing or not
 
-// Clock face style (independent of CLOCK_MODE_*, which controls WHEN it appears)
+// The v2.6.0 and older two-row settings ("clk_mode" + "clk_ret_play"). Read once
+// by the migration in main.cpp, then left untouched so a downgrade finds them.
+#define CLOCK_MODE_DISABLED    0  // Never
+#define CLOCK_MODE_INACTIVITY  1  // On inactivity
+#define CLOCK_MODE_PAUSED      2  // When paused
+#define CLOCK_MODE_NOTHING     3  // When stopped
+
+// Clock face style (independent of CLOCK_SHOW_*, which controls WHEN it appears)
 // Face indices. These are persisted in NVS, so the order is fixed — see the
 // CLOCK_FACE_SCHEMA migration in clock_face.cpp, which maps every older
 // numbering (pre-1.11 Classic, StandBy/Orbit/Monolith/Horizon, then the 2.x
@@ -598,22 +606,21 @@
 // Inside night hours a touch shows the day state for this long (SYSTEM 6).
 #define CK_NIGHT_PEEK_MS       10000
 
-#define CLOCK_DEFAULT_MODE       0    // Disabled by default
+#define CLOCK_DEFAULT_SHOW       CLOCK_SHOW_NEVER   // off until the user picks one
 #define CLOCK_DEFAULT_TIMEOUT    5    // 5 minutes inactivity before clock
 #define CLOCK_DEFAULT_TZ_IDX     0    // Index 0 = UTC
 #define CLOCK_DEFAULT_REFRESH    10   // Refresh background every 10 minutes
 #define CLOCK_DEFAULT_KW_IDX     0    // Index 0 = Random (no keyword)
 #define CLOCK_DEFAULT_12H        0    // 0 = 24h, 1 = 12h
-#define CLOCK_DEFAULT_RETURN_PLAY 0   // #229: leave the clock for the player when music starts (off)
 // Music (or radio) off for at least this long ends a listening session: HLS
 // track changes report not-playing for ~300-500 ms, which must not count.
 #define CLOCK_RETURN_QUIET_MS    2000
-// Music must be on this long before "Show the player" hands the clock back, so
+// Music must be on this long before When music stops hands the clock back, so
 // a one-poll blip (a theme switch, an optimistic play) is not a start.
 #define CLOCK_MUSIC_HOLD_MS      1000
-// "Show the player" keeps the clock away while music plays; it may come up once
-// music has been off this long. Longer than the session gap, so a radio
-// rebuffer does not flash the clock up and straight back.
+// When music stops only brings the clock up once music has been off at least
+// this long (and After has passed). Longer than the session gap, so a radio
+// rebuffer is not a stop.
 #define CLOCK_ENTER_QUIET_MS     10000
 // A speaker unreachable for less than this freezes the music state; longer, and
 // it counts as nothing playing.
@@ -621,7 +628,7 @@
 // Music that played during night hours never hands the clock back; that
 // memory survives gaps shorter than this (track changes, rebuffers, reconnects).
 #define CLOCK_NIGHT_FORGET_MS    60000
-// "Show the player" never hands back within this long of a touch: Play on a
+// When music stops never hands back within this long of a touch: Play on a
 // face sets the play state before the speaker answers, and a failed Play (HTTP
 // 500) holds off the next state read for SDIO_STORM_COOLDOWN_MS (3 s).
 #define CLOCK_TOUCH_HOLD_MS      6000
@@ -653,7 +660,8 @@
 #define NVS_KEY_CLOCK_REFRESH   "clk_refresh"
 #define NVS_KEY_CLOCK_KW        "clk_kw"
 #define NVS_KEY_CLOCK_12H       "clk_12h"
-#define NVS_KEY_CLOCK_RETURN_PLAY "clk_ret_play"   // #229 (<=15 chars)
+#define NVS_KEY_CLOCK_RETURN_PLAY "clk_ret_play"   // v2.6.0 #229: migration read only
+#define NVS_KEY_CLOCK_SHOW      "clk_show"       // CLOCK_SHOW_* (v2.6.1+)
 #define NVS_KEY_CLOCK_STYLE     "clk_style"
 #define NVS_KEY_CLOCK_FACE_VER  "clk_face_v"   // face-index schema version (<=15 chars)
 #define NVS_KEY_CLOCK_WEATHER_EN   "clk_wx_en"
