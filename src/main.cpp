@@ -500,29 +500,53 @@ void setup() {
                   brightness_level, brightness_dimmed, autodim_timeout, lyrics_enabled ? "on" : "off");
 
     // Load clock settings from NVS
-    clock_mode           = wifiPrefs.getInt(NVS_KEY_CLOCK_MODE,    CLOCK_DEFAULT_MODE);
     clock_timeout_min    = wifiPrefs.getInt(NVS_KEY_CLOCK_TIMEOUT,  CLOCK_DEFAULT_TIMEOUT);
     clock_tz_idx         = wifiPrefs.getInt(NVS_KEY_CLOCK_TZ,       CLOCK_DEFAULT_TZ_IDX);
     clock_refresh_min    = wifiPrefs.getInt(NVS_KEY_CLOCK_REFRESH,  CLOCK_DEFAULT_REFRESH);
     clock_bg_kw_idx      = wifiPrefs.getInt(NVS_KEY_CLOCK_KW,       CLOCK_DEFAULT_KW_IDX);
     clock_12h            = wifiPrefs.getBool(NVS_KEY_CLOCK_12H,     (bool)CLOCK_DEFAULT_12H);
-    clock_return_to_player = wifiPrefs.getBool(NVS_KEY_CLOCK_RETURN_PLAY, (bool)CLOCK_DEFAULT_RETURN_PLAY);
     // Appearance > Home screen (bool "au_home", v2.5.0-v2.5.2) is gone.
-    // "Clock with player" becomes Clock > Show the clock: On inactivity, After
-    // 1 min (the slider's minimum; home clock was 15 s), When music starts: Keep
-    // the clock. Same keys and types as the Clock page. Runs once: key removed.
+    // "Clock with player" is the clock after 1 min (the slider's minimum; the
+    // home clock was 15 s) that stays when music starts: On inactivity + Keep
+    // the clock in v2.6.0's keys (written too, so a downgrade to 2.6.0 keeps it),
+    // which the migration below turns into Always. Runs once: key removed.
     if (wifiPrefs.isKey("au_home")) {
         if (wifiPrefs.getBool("au_home", false)) {
-            clock_mode             = CLOCK_MODE_INACTIVITY;
-            clock_timeout_min      = 1;
-            clock_return_to_player = false;
-            wifiPrefs.putInt(NVS_KEY_CLOCK_MODE, clock_mode);
+            clock_timeout_min = 1;
+            wifiPrefs.putInt(NVS_KEY_CLOCK_MODE, CLOCK_MODE_INACTIVITY);
             wifiPrefs.putInt(NVS_KEY_CLOCK_TIMEOUT, clock_timeout_min);
-            wifiPrefs.putBool(NVS_KEY_CLOCK_RETURN_PLAY, clock_return_to_player);
-            Serial.println("[CLOCK] Migrated Home screen: Clock -> On inactivity, 1 min");
+            wifiPrefs.putBool(NVS_KEY_CLOCK_RETURN_PLAY, false);
+            // And the new key, in case clk_show already exists (2.6.1 -> 2.5.x
+            // -> 2.6.1): the migration below would not run again.
+            wifiPrefs.putInt(NVS_KEY_CLOCK_SHOW, CLOCK_SHOW_ALWAYS);
+            Serial.println("[CLOCK] Migrated Home screen: Clock -> Always, 1 min");
         }
         wifiPrefs.remove("au_home");
     }
+    // v2.6.0's two rows (Show the clock: Never / On inactivity / When paused /
+    // When stopped, and When music starts: Keep the clock / Show the player)
+    // become one, Show the clock: Never / When music stops / Always. Runs once,
+    // when "clk_show" does not exist yet. The old keys are left as they are, so
+    // a downgrade to 2.6.0 finds its own settings.
+    //   Never                          -> Never
+    //   On inactivity + Keep the clock -> Always (the same thing)
+    //   anything else                  -> When music stops: On inactivity +
+    //     Show the player behaves the same by day (at night the clock no longer
+    //     comes over playing music), and When paused / When stopped already
+    //     meant "the clock when the music stops"; with Keep the clock, music
+    //     starting now hands back to the player by day. Release-noted.
+    if (!wifiPrefs.isKey(NVS_KEY_CLOCK_SHOW)) {
+        const int  old_mode = wifiPrefs.getInt(NVS_KEY_CLOCK_MODE, CLOCK_MODE_DISABLED);
+        const bool old_ret  = wifiPrefs.getBool(NVS_KEY_CLOCK_RETURN_PLAY, false);
+        int show = CLOCK_SHOW_NEVER;
+        if (old_mode == CLOCK_MODE_INACTIVITY && !old_ret) show = CLOCK_SHOW_ALWAYS;
+        else if (old_mode >= CLOCK_MODE_INACTIVITY && old_mode <= CLOCK_MODE_NOTHING) show = CLOCK_SHOW_MUSIC_STOPS;
+        wifiPrefs.putInt(NVS_KEY_CLOCK_SHOW, show);
+        if (wifiPrefs.isKey(NVS_KEY_CLOCK_MODE))
+            Serial.printf("[CLOCK] Migrated clk_mode=%d ret=%d -> clk_show=%d\n", old_mode, (int)old_ret, show);
+    }
+    clock_show = wifiPrefs.getInt(NVS_KEY_CLOCK_SHOW, CLOCK_DEFAULT_SHOW);
+    if (clock_show < CLOCK_SHOW_NEVER || clock_show > CLOCK_SHOW_ALWAYS) clock_show = CLOCK_DEFAULT_SHOW;
     clock_style          = wifiPrefs.getInt(NVS_KEY_CLOCK_STYLE,   CLOCK_DEFAULT_STYLE);
     clockFaceMigrate();      // rewrite older face indices; the photo switch becomes a face option
     clockFaceClampStyle();   // registry-driven: survives a face being removed by a downgrade
@@ -553,8 +577,8 @@ void setup() {
         Serial.printf("[CLOCK] face=%s player=%d weather=%d photo=%d low=%d\n", clockFaceCurrent()->id,
                       (int)fo.player, (int)fo.weather, (int)fo.photo, (int)fo.low_light);
     }
-    Serial.printf("[CLOCK] mode=%d timeout=%dmin tz=%s refresh=%dmin region=%s 12h=%s weather=%s city=%s\n",
-                  clock_mode, clock_timeout_min,
+    Serial.printf("[CLOCK] show=%d timeout=%dmin tz=%s refresh=%dmin region=%s 12h=%s weather=%s city=%s\n",
+                  clock_show, clock_timeout_min,
                   CLOCK_ZONES[clock_tz_idx].name,
                   clock_refresh_min,
                   CLOCK_BG_REGIONS[clock_bg_kw_idx].label,
@@ -912,6 +936,10 @@ void setup() {
         bootScreenProgress(100);  // Complete!
         delay(300);  // Show 100% briefly
 
+        // The clock's After wait counts from the player appearing, as on the
+        // bootWaitHandOver() path. Not resetScreenTimeout(): set directly, the
+        // LVGL task is not running yet.
+        clock_activity_ms = millis();
         bootScreenFinish(scr_main);   // cross-fade to the player, then free the boot screen
     }
     Serial.println("Ready!");

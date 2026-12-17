@@ -110,8 +110,9 @@ A few things worth knowing about, all in Settings:
   colour). See
   [Themes](/guide/themes).
 - **Turn on the clock screensaver.** It is off until you choose when it appears:
-  **Clock → Show the clock** offers *On inactivity*, *When paused* and
-  *When stopped*. Pick a face under **Face**.
+  **Clock → Show the clock** offers *When music stops* (the player while music
+  plays, the clock once it stops) and *Always* (the clock even with music on).
+  Pick a face under **Face**.
 - **Weather.** The clock shows the weather, with your location guessed from your
   internet connection. To set it yourself, set **Clock → Location** to
   *A city* or *Coordinates*. Pick **°F** under **Temperature** for Fahrenheit.
@@ -141,8 +142,9 @@ A few things worth knowing about, all in Settings:
   music. See [Music sources](/guide/sources).
 - **Rooms, the queue and the sleep timer open over the player**, so the
   controls stay in reach. Tap outside to close them.
-- **Leaving the clock:** touch the screen. During night mode the first touch only
-  brightens the screen, so you can check the time without leaving the clock.
+- **Leaving the clock:** touch the screen. During night mode, once the screen has
+  dimmed, the first touch only brightens it, so you can check the time without
+  leaving the clock.
 
 ## Next time it starts
 

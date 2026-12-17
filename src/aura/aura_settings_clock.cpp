@@ -28,6 +28,9 @@ static const int REFRESH_MIN[] = { 1, 2, 5, 10, 15, 20, 30, 45, 60 };
 
 static lv_obj_t* s_scr = nullptr;
 static lv_obj_t* s_after_val = nullptr;
+static lv_obj_t* s_after_slider = nullptr;
+static lv_obj_t* s_show_note = nullptr;   // under card 1: what the picked option does
+static lv_obj_t* s_show_seg = nullptr;
 static lv_obj_t* s_face_val = nullptr;
 static lv_obj_t* s_face_desc = nullptr;
 static lv_obj_t* s_region_val = nullptr;
@@ -89,8 +92,63 @@ static void swSet(lv_obj_t* sw, bool on) {
     if (sw) lv_obj_set_state(sw, LV_STATE_CHECKED, on);
 }
 
+// ── Show the clock ──────────────────────────────────────────────────────────
+// Segment order is the stored order: Never, When music stops, Always.
+//
+// The note under the card says what the picked option does, with the live
+// After value. The night line only shows while Night mode is on (it is set in
+// Settings > Screen, so this is re-read on every visit); with it on, the note
+// keeps a two-line height so switching options does not move the cards below.
+static void showRefresh(void) {
+    if (!s_show_note) return;
+    const int m = clock_timeout_min;
+    switch (clock_show) {
+        case CLOCK_SHOW_MUSIC_STOPS:
+            if (night_enabled)
+                lv_label_set_text_fmt(s_show_note,
+                    "The player while music plays, the clock %d min after it stops.\n"
+                    "At night the clock stays when music starts.", m);
+            else
+                lv_label_set_text_fmt(s_show_note,
+                    "The player while music plays, the clock %d min after it stops.", m);
+            break;
+        case CLOCK_SHOW_ALWAYS:
+            lv_label_set_text_fmt(s_show_note, "The clock %d min after your last touch, even with music on.", m);
+            break;
+        default:
+            lv_label_set_text(s_show_note, "The player stays on screen.");
+            break;
+    }
+    lv_obj_set_height(s_show_note,
+                      night_enabled ? 2 * lv_font_get_line_height(&font_text_14) : LV_SIZE_CONTENT);
+
+    // After means nothing on Never: greyed out, value kept. Child by child,
+    // skipping the row's first child, the hairline above it, which must stay
+    // like every other divider.
+    if (s_after_slider) {
+        const bool never = (clock_show == CLOCK_SHOW_NEVER);
+        lv_obj_set_state(s_after_slider, LV_STATE_DISABLED, never);
+        lv_obj_t* row = lv_obj_get_parent(s_after_slider);
+        const uint32_t n = lv_obj_get_child_count(row);
+        for (uint32_t i = 1; i < n; i++)
+            lv_obj_set_style_opa(lv_obj_get_child(row, i), never ? LV_OPA_40 : LV_OPA_COVER, LV_PART_MAIN);
+    }
+}
+
+#if AURA_DEV_NAV
+// Dev builds only (`nav clockshow N`): pick an option in RAM, for screenshots.
+// Not saved.
+void asClockDevShow(int v) {
+    if (v < CLOCK_SHOW_NEVER || v > CLOCK_SHOW_ALWAYS) return;
+    clock_show = v;
+    if (s_show_seg) auraSegSet(s_show_seg, v);
+    showRefresh();
+}
+#endif
+
 // ── the Clock page values ───────────────────────────────────────────────────
 static void clockRefresh(void) {
+    showRefresh();
     const ClockFaceDef* f = faceAt(clock_style);
     lv_label_set_text(s_face_val, f ? f->name : "");
     lv_label_set_text(s_face_desc, f ? f->desc : "");
@@ -132,24 +190,20 @@ static void clockRefresh(void) {
 static void clockLoadStart(lv_event_t*) { clockRefresh(); }
 
 // ── Clock page handlers (legacy side effects) ───────────────────────────────
-static void modeChanged(lv_event_t* e) {
-    clock_mode = auraSegGet((lv_obj_t*)lv_event_get_current_target(e));
-    wifiPrefs.putInt(NVS_KEY_CLOCK_MODE, clock_mode);
+static void showChanged(lv_event_t* e) {
+    const int v = auraSegGet((lv_obj_t*)lv_event_get_current_target(e));
+    clock_show = (v >= CLOCK_SHOW_NEVER && v <= CLOCK_SHOW_ALWAYS) ? v : CLOCK_SHOW_NEVER;
+    wifiPrefs.putInt(NVS_KEY_CLOCK_SHOW, clock_show);
+    showRefresh();
 }
 
 static void afterChanged(lv_event_t* e) {
     clock_timeout_min = lv_slider_get_value((lv_obj_t*)lv_event_get_current_target(e));
     minText(s_after_val, clock_timeout_min);
+    showRefresh();   // the note quotes the minutes
 }
 
 static void afterEnd(lv_event_t*) { wifiPrefs.putInt(NVS_KEY_CLOCK_TIMEOUT, clock_timeout_min); }
-
-// #229, "When music starts": 0 = Keep the clock, 1 = Show the player (music
-// starting closes the clock; ui_clock_screen.cpp, CLOCK_ACTIVE).
-static void returnChanged(lv_event_t* e) {
-    clock_return_to_player = auraSegGet((lv_obj_t*)lv_event_get_current_target(e)) == 1;
-    wifiPrefs.putBool(NVS_KEY_CLOCK_RETURN_PLAY, clock_return_to_player);
-}
 
 static void h24Changed(lv_event_t* e) {
     clock_12h = !lv_obj_has_state((lv_obj_t*)lv_event_get_current_target(e), LV_STATE_CHECKED);
@@ -419,14 +473,22 @@ void asBuildClock(void) {
     lv_obj_t* list = asList(s_scr);
 
     lv_obj_t* c1 = asCard(list);
-    asSegRow(c1, "Show the clock", "Never\nOn inactivity\nWhen paused\nWhen stopped",
-             (clock_mode >= 0 && clock_mode <= 3) ? clock_mode : 0, modeChanged);
+    // One row decides both when the clock comes up and what music does to it
+    // (#229). v2.6.0 had two rows and eight combinations, several identical.
+    s_show_seg = asSegRow(c1, "Show the clock", "Never\nWhen music stops\nAlways",
+             (clock_show >= CLOCK_SHOW_NEVER && clock_show <= CLOCK_SHOW_ALWAYS) ? clock_show : CLOCK_SHOW_NEVER,
+             showChanged);
     lv_obj_t* after = asSlider(c1, "After", 1, 60, clock_timeout_min, &s_after_val);
+    s_after_slider = after;
     minText(s_after_val, clock_timeout_min);
     lv_obj_add_event_cb(after, afterChanged, LV_EVENT_VALUE_CHANGED, nullptr);
     asOnSliderEnd(after, afterEnd, nullptr);
-    asSegRow(c1, "When music starts", "Keep the clock\nShow the player", clock_return_to_player ? 1 : 0,
-             returnChanged);
+
+    // Same style as the location note on the Location page.
+    s_show_note = auraLabel(list, &font_text_14, AU_TEXT3, "", 0);
+    lv_obj_set_width(s_show_note, SX(AS_CW - 8));
+    lv_label_set_long_mode(s_show_note, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_margin_left(s_show_note, SX(4), LV_PART_MAIN);
 
     // The face, then what it shows. The rows below the Face row act on the
     // face named in it; clockRefresh() re-reads them when the face changes.

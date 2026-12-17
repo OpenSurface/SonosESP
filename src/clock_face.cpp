@@ -316,7 +316,11 @@ void clockFaceTick(const struct tm* now_in) {
     // SYSTEM 6: a tap wakes the day state. The first tap only lights the screen
     // (night_wake grace); the day state then holds CK_NIGHT_PEEK_MS after the
     // last touch, so the transport is usable.
-    const bool peek = (millis() - last_touch_time) < CK_NIGHT_PEEK_MS;
+    // clock_activity_ms, not last_touch_time: a new track stamps the latter
+    // (screenWake), and the clock can come up seconds after one in Always,
+    // which drew the day state for ~10 s in a dark room. Every real touch
+    // stamps both.
+    const bool peek = (millis() - clock_activity_ms) < CK_NIGHT_PEEK_MS;
     c.night = dev_night_set ? dev_night : (c.opts.low_light && nightNow() && !peek);
     c.photo = c.opts.photo && s_photo_shown && !c.night;
     c.player = c.opts.player && c.np->track;

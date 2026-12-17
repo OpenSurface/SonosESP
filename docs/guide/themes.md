@@ -114,45 +114,155 @@ Out of the box the panel stays on the player. To use the clock, set
 **Settings → Clock → Show the clock**.
 :::
 
-**Show the clock** decides when the clock appears. Each option waits for the
-time set by **After** (1 to 60 minutes, 5 by default) since you last touched
-the screen:
+### Which one should I pick?
 
-| Setting | When the clock appears |
+One setting, **Settings → Clock → Show the clock**, decides it all:
+
+- **You want lyrics and the cover while music plays, and a clock when it's
+  quiet?** Pick **When music stops**. The panel follows the music.
+- **You want a clock on the wall, with the song on it?** Pick **Always**. The
+  panel rests on the clock and the face shows what's playing.
+- **You never want the clock?** Leave it on **Never**.
+
+Here is what each option does:
+
+| Show the clock | What you get |
 |---|---|
-| **Never** *(default)* | Never |
-| **On inactivity** | After the wait, whether or not music is playing |
-| **When paused** | After the wait, only while nothing is playing |
-| **When stopped** | After the wait, only when nothing is loaded at all |
+| **Never** *(default)* | The player stays on screen. |
+| **When music stops** | The full player, with lyrics, while music or radio plays. The clock comes **After** minutes after the music stops. When music starts again, the player comes back (by day). |
+| **Always** | The clock comes **After** minutes after your last touch, even with music on. It stays when music starts and shows the track. Tap it for the player. |
 
-![Settings, Clock: Show the clock, After and When music starts, then the Face](/aura/settings-clock.webp)
+**After** sets the wait, from 1 to 60 minutes (5 by default). A short note
+under the card says what the option you picked does, with your **After** time
+in it. With **Never** picked, **After** is greyed out.
 
-The clock only comes up from the player, never over Settings, the Library
-or an open drawer such as Rooms, so nothing you were doing there is lost.
+![Settings, Clock: Show the clock with Never, When music stops and Always, After, and the note under them](/aura/settings-clock.webp)
 
-Touch the screen to go back to the player. The play controls on the faces
-work without leaving the clock.
+The clock only comes up over the player, never over Settings, the Library or
+an open drawer such as Rooms, so nothing you were doing there is lost. Touch
+the clock to go back to the player; the **After** wait then starts again from
+that touch. The play controls on a face (play, pause, skip) work without
+leaving the clock, except that with **When music stops**, by day, pressing
+play brings the player back a few seconds later.
 
-**When music starts** decides what happens when your speaker starts playing
-while the clock is up, for example from the Sonos app:
+### When music stops
 
-| Setting | What happens |
-|---|---|
-| **Keep the clock** *(default)* | The clock stays up, with the track on it if the face's **Now playing** is on |
-| **Show the player** | The panel goes back to the full-screen player, with the lyrics |
+The panel follows the music: the player while it plays, the clock while it's
+quiet.
+
+- **While music or radio plays**, the player stays up, with the lyrics. The
+  clock doesn't come, by day or at night.
+- **When the music stops**, the clock comes **After** minutes later, counted
+  from the later of your last touch and the moment the music stopped. A short
+  pause doesn't bring it early, and neither does stopping an album you
+  listened to without touching the panel.
+- **When music starts while the clock is up**, for example from the Sonos
+  app, the player comes back about a second later. If the speaker is loading
+  a new cover, it can take a few seconds.
+- **Pressing play on a face**, by day, brings the player back a few seconds later. If
+  the play fails, for example on an empty queue, you stay on the clock.
+- **At night** music never brings the player back by itself. See
+  [Night hours](#night-hours).
+
+### Always
+
+The panel rests on the clock.
+
+- The clock comes **After** minutes after your last touch, playing or not. A
+  new song doesn't restart the wait, so the clock comes in the middle of an
+  album too.
+- When music starts, the clock stays. With the face's **Now playing** on, it
+  shows the track and the play controls.
+- It never goes back to the player by itself. Tap it for the player, and the
+  clock comes back **After** minutes later.
+
+### What counts as music
+
+The clock only treats **music and radio** as playing.
+
+- **TV audio** from a soundbar and **line-in** count as stopped. A soundbar
+  reports "playing" for as long as the TV input is on, even when the TV is
+  silent or off. So with **When music stops**, the clock comes during an
+  evening of TV, and the TV coming on never switches the panel to an empty
+  TV Audio player. Switching the soundbar from TV to music does bring the
+  player back.
+- **Short gaps** don't count as a stop: the gap between two songs, a radio
+  stream rebuffering, or a short pause. With **When music stops**, the clock
+  only comes once the music has been off for the whole **After** time.
+- A **speaker that drops off** the network for less than 30 seconds changes
+  nothing. After 30 seconds it counts as stopped.
+
+### Night hours
+
+Night hours are the **Night mode** hours in **Settings → Screen**, when Night
+mode is on. With **When music stops** picked, during those hours:
+
+- Music never brings the player back by itself. Music started from your phone
+  or an alarm leaves the clock up, so it doesn't light up a dark bedroom. A
+  tap still goes to the player. The note under the card says so with a second
+  line, *At night the clock stays when music starts*.
+- The clock still doesn't come over music that is playing. For a bedside
+  panel that should show the clock while music plays, pick **Always**.
+- Music that was already playing during the night doesn't bring the player
+  back when the night ends. That lasts until the music stops for a minute,
+  you touch a play control on the face, or the clock comes up again by day.
+
+**Always** is the same day and night, so night hours change nothing there.
+
+To have the screen dim at night, turn on **Auto-dim after** in
+**Settings → Screen** too: Night mode alone sets the hours and the night
+brightness, and Auto-dim is what lowers the screen to it. Once the screen has
+dimmed at night, your first touch on the clock only lights it up a little, so
+you can read the time. The next touch goes to the player.
 
 ::: tip Check your time zone
 The clock starts on UTC. Pick your zone in **Settings → Clock → Time zone**.
 For a 12-hour clock, turn off **24-hour time** in the same section.
 :::
 
-### Resting on the clock
+### Common setups
 
-To have the panel rest on the clock, set **Show the clock** to
-**On inactivity**, **After** to 1 minute and **When music starts** to
-**Keep the clock**. Leave **Now playing** on for the face. The clock then
-comes back a minute after your last touch on the player, playing or not, and
-shows what is playing. Tap it for the player.
+**A panel that rests on the clock** (living room, desk): **Show the clock**
+*Always*, **After** *1 min*, with **Now playing** on for the face. The clock
+comes back a minute after your last touch and shows what's playing. Tap it
+for the player.
+
+**The player and lyrics while music plays, the clock otherwise**: **Show the
+clock** *When music stops*.
+
+**A bedside panel**: **Always**, plus **Night mode** with your sleeping hours
+and **Auto-dim after** in **Settings → Screen**. The clock stays up and dims at
+night, whatever plays.
+
+**A living room with a soundbar**: either option works with the TV. The TV
+never switches the panel to the player. With **When music stops**, the clock
+comes during TV as if nothing were playing.
+
+### Coming from v2.6.0
+
+v2.6.0 had two rows, **Show the clock** (*Never*, *On inactivity*, *When
+paused*, *When stopped*) and **When music starts** (*Keep the clock*, *Show
+the player*). The panel moves your choice over by itself:
+
+| You had | You now have |
+|---|---|
+| Never | **Never** |
+| On inactivity + Keep the clock | **Always** |
+| On inactivity + Show the player | **When music stops** |
+| When paused, either way | **When music stops** |
+| When stopped, either way | **When music stops** |
+
+What changes for you:
+
+- **When paused** or **When stopped** with **Keep the clock**: music starting
+  now brings the player back, by day. To keep the clock up while music plays,
+  pick **Always**.
+- **When stopped**: the clock now also comes when the music is paused, not
+  only when nothing is loaded.
+- **On inactivity** with **Show the player**: at night the clock no longer
+  comes over music that is playing. For a bedside panel, pick **Always**.
+- **On inactivity** with **Keep the clock**, now **Always**: a new song no
+  longer restarts the wait, so the clock comes in the middle of an album too.
 
 ### Clock faces
 
@@ -181,8 +291,8 @@ own. The face rearranges itself for whatever you switch off:
 - **Photo background**: Bing's daily photo behind this face.
 - **Low light at night**: a dim red version of the face during the
   **Night mode** hours in **Settings → Screen**. Night mode has to be on
-  there. Off keeps the day look all night. A tap shows the day look for a
-  few seconds.
+  there. Off keeps the day look all night. A tap shows the day look for
+  about 10 seconds.
 
 Now playing, Weather and Low light at night start on; Photo background
 starts off.
@@ -209,9 +319,8 @@ The clock faces before this version were replaced. After the update your
 panel shows the nearest new face, and the **Photo background** setting moves
 to that face. A panel that never picked a face starts on Sleeve. A new panel
 starts on Aura with the photo off. If you had the clock as your home screen,
-the panel now has **Show the clock** on **On inactivity**, **After** on 1
-minute and **When music starts** on **Keep the clock**. The clock then comes
-back a minute after your last touch. If you go back to 2.5.x, check **Face**
+the panel now has **Show the clock** on **Always** and **After** on 1 minute.
+The clock then comes back a minute after your last touch. If you go back to 2.5.x, check **Face**
 afterwards.
 
 ### Photo background
@@ -244,7 +353,8 @@ The weather comes from Open-Meteo and needs no account or key. Set it up in
 ### Dimming at night
 
 The screen's brightness, auto-dim and night mode live in
-**Settings → Screen**, not here. Night mode there is for the screen only.
-It has nothing to do with Sonos's Night Sound. When the clock is up at
-night, your first touch just brightens the screen, so you can read it
-without leaving the clock.
+**Settings → Screen**, not here. Night mode belongs to the panel, not your
+speakers: it has nothing to do with Sonos's Night Sound. Its hours are also
+the [night hours](#night-hours) the clock follows. Once **Auto-dim after** has
+dimmed the screen at night, your first touch on the clock only brightens it a
+little, so you can read it without leaving the clock.
