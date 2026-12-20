@@ -670,6 +670,17 @@ static DecodeResult decodeToRGB565(uint8_t* buf, size_t len, bool isJPEG, bool i
                 uint8_t* p   = buf;
                 uint8_t* end = buf + len;
                 uint8_t* dst = buf;
+                // Up to the first scan a JPEG is a chain of segments, and while
+                // in_header is set p only ever stands on a marker. A whole
+                // segment that is not a comment is kept as it is, so FF FE inside
+                // one is never mistaken for a comment: embedded photo data (EXIF,
+                // ICC, XMP, Photoshop) holds that byte pair often enough, and
+                // cutting "the comment" out of the middle of such a segment left
+                // its length pointing into the next one - no decoder could read
+                // the cover after that. Anything the walk does not recognise, and
+                // everything from the first scan on, is scanned byte by byte
+                // exactly as before (in scan data FF FE can only be a marker).
+                bool in_header = true;
                 while (p + 3 < end) {
                     if (p[0] == 0xFF && p[1] == 0xFE) {
                         uint16_t marker_len = ((uint16_t)p[2] << 8) | p[3];
@@ -687,6 +698,28 @@ static DecodeResult decodeToRGB565(uint8_t* buf, size_t len, bool isJPEG, bool i
                         }
                         p += 2 + marker_len;
                         continue;
+                    }
+                    if (in_header) {
+                        const uint8_t m = p[1];
+                        size_t keep = 0;   // bytes to keep whole; 0 = leave the walk
+                        if (p[0] != 0xFF) {
+                            keep = 0;                           // not a marker
+                        } else if (m == 0xFF) {
+                            keep = 1;                           // fill byte before a marker
+                        } else if (m == 0xD8 && p == buf) {
+                            keep = 2;                           // SOI: no length
+                        } else if (m >= 0xC0 && !(m >= 0xD0 && m <= 0xDA)) {
+                            // SOFn, DHT, DQT, DRI, APPn...: marker + length + payload.
+                            // Not RSTn/SOI/EOI (no length) and not SOS (the scan).
+                            keep = 2 + (((size_t)p[2] << 8) | p[3]);
+                            if (keep < 4 || keep > (size_t)(end - p)) keep = 0;
+                        }
+                        if (keep) {
+                            if (dst != p) memmove(dst, p, keep);
+                            dst += keep; p += keep;
+                            continue;
+                        }
+                        in_header = false;
                     }
                     if (dst != p) *dst = *p;
                     dst++; p++;
