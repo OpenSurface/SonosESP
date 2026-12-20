@@ -390,6 +390,20 @@ void asBuildNetwork(void) {
     buildWifiList();
 }
 
+// The main pill of the player's NoSpeakers layer while Wi-Fi is not connected
+// (aura_ui.h): the list itself, without the detour through Network > Change.
+void auraOpenWifiSetup(void) {
+    asLoad(s_wl_scr);
+    // A scan drops the connection, so it starts by itself only when there is
+    // none to drop: not connected, no network saved, and no join still being
+    // tried in the background (#85). Everyone else taps Scan, as before.
+    if (WiFi.status() == WL_CONNECTED || wifi_creds_need_save) return;
+    if (wifiPrefs.getString(NVS_KEY_SSID, "").length() > 0) return;
+    Serial.println("[WIFI] First run: no network saved - scanning");
+    lv_refr_now(NULL);
+    wifiScan(nullptr);
+}
+
 #if AURA_DEV_NAV
 // `nav do wifiscan` (aura_devnav.cpp): open Wi-Fi networks and run a real scan,
 // so the bar can be checked on the bench without a finger.

@@ -113,6 +113,10 @@ typedef enum {
 // OTA and Wi-Fi code writes into, and loads ota_channel from NVS.
 void createAuraSettings(void);
 void auraOpenSettings(AuraSection s);
+// The Wi-Fi networks list, opened from the player's NoSpeakers layer while
+// Wi-Fi is not connected. Scans by itself only when no network is saved (a scan
+// drops a live connection).
+void auraOpenWifiSetup(void);
 void auraOpenUpdate(void);           // the update page (toast tap, boot OTA)
 
 
