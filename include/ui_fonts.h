@@ -16,13 +16,23 @@
 // Rather than regenerate the built-ins — which would mean rebuilding the
 // LV_SYMBOL_* glyphs the numeric keyboard depends on — each font below is a
 // copy of the built-in with `.fallback` pointing at a supplement font holding
-// only U+00A0-U+017F. LVGL resolves fallbacks recursively at glyph lookup, so
-// ASCII and symbols still come from the original and only accented characters
-// come from the supplement. Purely additive: nothing that rendered before can
+// only accented Latin (coverage below). LVGL resolves fallbacks recursively at
+// glyph lookup, so ASCII and symbols still come from the original and only
+// accented characters come from the supplement. Purely additive: nothing that rendered before can
 // stop rendering.
 //
-// Covers essentially all Western/Central European text. Cyrillic, Greek, CJK
-// and RTL scripts are still out of range (RTL would also need LV_USE_BIDI).
+// Supplement coverage (src/fonts/lv_font_latinext_*.c, made by
+// tools/gen_latinext_fonts.py):
+//     U+00A0-U+00FF  Latin-1, all but U+00AD (soft hyphen: not in Montserrat)
+//     U+0100-U+017F  Latin Extended-A, complete
+//     U+0218-U+021B  S/s and T/t with comma below (Romanian)
+// Up to and including v2.6.1 the files held Latin-1 plus only U+0102, U+0131,
+// U+0152 and U+0153, so Polish, Czech, Hungarian, Turkish and Romanian letters
+// (l-stroke, r-caron, o-double-acute, s-cedilla...) drew tofu boxes.
+//
+// Covers Western, Central and Northern European text and Turkish. Vietnamese
+// and the rest of Latin Extended-B, Cyrillic, Greek, CJK and RTL scripts are
+// still out of range (RTL would also need LV_USE_BIDI).
 //
 // ── The number in the name is a DESIGN SIZE, not a pixel size ──────────────
 // These follow the same convention as SX()/SY(): the layout is authored against
