@@ -296,7 +296,10 @@ it stayed, set **Show the clock** to **Always**. With **Now playing** on under
 
 ## The time is wrong
 
-The clock starts on UTC. Pick your time zone in
+The time zone is set to **Automatic**, which takes the zone from the weather
+lookup. It needs **Weather** on and Location on **Where I am**, and the clock
+shows UTC until a zone is known. With a preset city, typed coordinates or
+Weather off, pick your time zone in
 **Settings → Clock → Time zone**. Turn off **24-hour time** in the same
 section if you prefer a 12-hour clock. The panel sets its clock from the internet, so it
 needs to be online first.

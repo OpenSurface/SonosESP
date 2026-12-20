@@ -97,8 +97,12 @@ That's it. You have a working Sonos touchscreen.
 
 ## 5. Set your time zone
 
-The panel's clock starts on **UTC**, so set your own: **Settings → Clock →
-Time zone**. While you're there, turn off **24-hour time** if you prefer a
+The clock's time zone is set to **Automatic**. It shows **UTC** until the
+weather lookup tells it where you are, and then it follows your location. This
+needs **Weather** on and Location on **Where I am**. If you use a preset city or
+typed coordinates, or have turned Weather off, pick your zone yourself: **Settings → Clock →
+Time zone**. Any named zone you pick stays, and Automatic only applies when you
+choose it again. While you're there, turn off **24-hour time** if you prefer a
 12-hour clock.
 
 ## Optional settings

@@ -131,8 +131,10 @@ VLANs and "client isolation" on the router stop it finding them. See
 
 ### Why is the clock showing the wrong time?
 
-The time zone starts as UTC. Set yours in **Settings → Clock → Time zone**.
-The clock is 24-hour unless you turn off **24-hour time** in the same
+The time zone is set to **Automatic**, which uses the zone from the weather
+lookup. That only works with **Weather** on and Location on **Where I am**; until
+a zone is known the clock shows UTC. Otherwise pick your zone in
+**Settings → Clock → Time zone**. The clock is 24-hour unless you turn off **24-hour time** in the same
 section.
 
 ### How do I turn on the clock screensaver?
