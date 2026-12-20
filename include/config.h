@@ -344,6 +344,11 @@
 #define SONOS_ENQUEUE_SETTLE_MS      15000  // give up waiting for the queue to fill
 #define SONOS_ENQUEUE_SETTLE_POLL_MS  1000  // one Browse Q:0 per second while waiting
 #define SONOS_DEBOUNCE_MS       400     // Command debounce time
+// A swipe on the cover skips through next()/previous(), so the debounce above
+// applies to it as well. On top of that, at most one swipe skip per this long:
+// every skip starts a new cover download, and a swipe is easier to make by
+// accident than a button tap. The buttons are not affected.
+#define COVER_SWIPE_MIN_MS      1500
 
 // Polling tick modulos (base interval = 300ms, so N ticks = N * 300ms)
 #define POLL_VOLUME_MODULO      5       // Volume every 1.5s (5 * 300ms)

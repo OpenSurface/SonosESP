@@ -260,6 +260,13 @@ void playbackPositionInit(void);
 void ev_play(lv_event_t *e);
 void ev_prev(lv_event_t *e);
 void ev_next(lv_event_t *e);
+// Swipe left on the album cover = next, right = previous (ui_cover_swipe.cpp).
+// The swipe only skips while the theme's own skip button is shown and live, so
+// it follows the buttons for radio, TV and line-in. `buttons` holds the
+// addresses of the theme's VISIBLE prev / next buttons; nullptr means the
+// btn_prev / btn_next globals. Call once per player screen, from its builder.
+struct CoverSwipeButtons { lv_obj_t **prev; lv_obj_t **next; };
+void coverSwipeAttach(lv_obj_t *scr, CoverSwipeButtons *buttons);
 void ev_shuffle(lv_event_t *e);
 void ev_repeat(lv_event_t *e);
 void ev_progress(lv_event_t *e);

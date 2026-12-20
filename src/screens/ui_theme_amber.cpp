@@ -378,6 +378,7 @@ void buildAmberPlayer() {
     lv_obj_set_style_border_width(scr_main, 0, 0);
     lv_obj_set_scrollable(scr_main, false);
     lv_obj_add_event_cb(scr_main, ap_screen_deleted, LV_EVENT_DELETE, nullptr);
+    coverSwipeAttach(scr_main, nullptr);   // swipe on the cover to skip
 
     // Created for API compatibility — THEME_BG_FLAT keeps the blurred art off.
     img_blur_bg = lv_image_create(scr_main);
