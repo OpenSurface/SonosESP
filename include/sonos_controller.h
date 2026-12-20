@@ -308,6 +308,11 @@ public:
     int enqueuePlaylist(const char* playlistID, const char* title, bool as_next);
     int enqueueContainer(const char* containerURI, const char* metadata, bool as_next);
     int enqueueURI(const char* uri, const char* metadata, bool as_next);
+    // Is the queue what the speaker's transport plays? One GetMediaInfo to the
+    // transport target: true only when its CurrentURI is x-rincon-queue:. The
+    // polled TrackURI cannot tell (a single track set on the transport looks
+    // like a queue track). No answer counts as no. UI task, Play next only.
+    bool isQueueTransport();
     String listMusicServices();  // List available music services
 
     // Helper methods (public for UI)

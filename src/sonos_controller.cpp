@@ -1255,6 +1255,16 @@ int SonosController::enqueueURI(const char* uri, const char* metadata, bool as_n
     return enqueueOne(String(uri), String(metadata), as_next, "PLAY");
 }
 
+bool SonosController::isQueueTransport() {
+    SonosDevice* dev = getCurrentDevice();
+    if (!dev || !dev->connected) return false;
+    String resp = sendSOAP(transportTarget(), "AVTransport", "GetMediaInfo", "<InstanceID>0</InstanceID>");
+    if (resp.length() == 0 || resp.indexOf("Fault") >= 0) return false;
+    String cur = decodeHTMLEntities(extractXML(resp, "CurrentURI"));
+    Serial.printf("[PLAY] Transport: %s\n", cur.c_str());
+    return cur.startsWith("x-rincon-queue:");
+}
+
 String SonosController::listMusicServices() {
     SonosDevice* dev = getCurrentDevice();
     if (!dev) return "";

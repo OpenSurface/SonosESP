@@ -51,7 +51,8 @@
 #define LIB_ACT_W       44         // a Play next / Add to queue button (the Rooms add button's size)
 #define LIB_ACT_D       36         // its outlined disc
 #define LIB_ACT_PITCH   48         // each button takes this much off the text column
-#define LIB_ACT_RIGHT   60         // the first one's right edge, in from the row's: 12 + 40 disc + 8
+#define LIB_ACT_RIGHT   76         // the first one's right edge, in from the row's: 12 + 40 disc + 24 clear
+#define LIB_ACT_CLEAR   16         // that clearance beyond the first 8, also taken off the text column
 #define LIB_BAR_X       16
 #define LIB_BAR_Y       384
 #define LIB_BAR_W       768
@@ -600,6 +601,13 @@ static void actClick(lv_event_t* e) {
             hdrRight(why);
             return;
         }
+        // The cached state above cannot tell a single track set on the
+        // transport (a Library track tap does that) from the queue playing.
+        // One GetMediaInfo can; nothing is queued unless it says queue.
+        if (!sonos.isQueueTransport()) {
+            hdrRight("Play next needs the queue playing");
+            return;
+        }
     }
 
     // Copies: the row's data is PSRAM the row frees on delete.
@@ -685,7 +693,7 @@ static bool addRow(lv_obj_t* list, const String& xml, bool isContainer, const St
     const bool now     = !isContainer && uri.length() && now_uri.length() && uri == now_uri;
     data->queueKind    = opens ? LIB_Q_NONE : rowQueueKind(xml, id, isContainer);
     const int acts     = data->queueKind == LIB_Q_NONE ? 0 : (next_ok ? 2 : 1);
-    const int text_w   = LIB_TEXT_W - acts * LIB_ACT_PITCH;
+    const int text_w   = LIB_TEXT_W - (acts ? LIB_ACT_CLEAR + acts * LIB_ACT_PITCH : 0);
 
     lv_obj_t* row = auraTap(list, -1, -1, LIB_ROW_W, LIB_ROW_H, now ? AU_FILL_SURFACE : AU_FILL_NONE,
                             16, rowClick, NULL);
