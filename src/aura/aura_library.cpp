@@ -45,6 +45,10 @@
 #define LIB_ROW_H       56
 #define LIB_ROW_GAP     4
 #define LIB_TEXT_W      620        // row text column: 760 - 64 lead - 76 trailing
+#define LIB_TEXT_W_PIN  572        // a Favorites row: 48 less, for the pin star
+#define LIB_PIN_TILE_W  240        // pinned tiles over the home grid: a third of a row...
+#define LIB_PIN_TILE_H  56         // ...as tall as a list row
+#define LIB_PIN_PITCH_Y 72         // 16 px apart, like the source tiles
 #define LIB_BAR_X       16
 #define LIB_BAR_Y       384
 #define LIB_BAR_W       768
@@ -61,6 +65,12 @@
 #define LIB_STACK_MAX   8
 #define LIB_TILES_MAX   12
 #define LIB_TILE_LINEIN (-2)       // user_data marker for the synthetic tile
+// Pinned favourites: id and name only. What one plays (~2 KB of DIDL) is
+// looked up on the speaker at tap time; NVS is 20 KB in all.
+#define LIB_PINS_MAX     6
+#define LIB_PIN_ID_LEN   64        // "FV:2/12"
+#define LIB_PIN_NAME_LEN 96
+#define LIB_PIN_PAGES    4         // a lookup reads at most 4 pages of 50 favourites
 
 // Display metadata for the containers Sonos returns at the root, in the order
 // the tiles are laid out. The device's own titles are unusable (it calls the
@@ -341,6 +351,117 @@ static void playFinished(bool ok) {
 }
 
 // ============================================================================
+// Pinned favourites: storage
+// ============================================================================
+// Up to six favourites starred in the Favorites list, shown as text tiles on
+// the Library home and the idle Aura player. Only each one's id and name are
+// kept, in one NVS string written only when the list changes; what it plays
+// is looked up on the speaker at tap time (pinPlay()). Loaded on first use,
+// on the LVGL thread like every other NVS access here.
+typedef struct {
+    char id[LIB_PIN_ID_LEN];
+    char name[LIB_PIN_NAME_LEN];
+} LibPin;
+
+static LibPin   lib_pins[LIB_PINS_MAX];
+static int      lib_pin_n       = 0;
+static bool     lib_pins_loaded = false;
+static uint32_t lib_pins_gen    = 0;   // bumped when a pin is added or removed
+
+// A favourite's name as a pin keeps it: the row's own title decode, with tabs
+// and line breaks (the storage separators) made spaces, cut on a UTF-8
+// boundary. The same function makes both sides of every name comparison.
+static String pinNameOf(const String& xml) {
+    String n = sonos.decodeHTML(sonos.extractXML(xml, "dc:title"));
+    for (unsigned int i = 0; i < n.length(); i++) {
+        const char c = n[i];
+        if (c == '\t' || c == '\n' || c == '\r') n.setCharAt(i, ' ');
+    }
+    unsigned int cut = LIB_PIN_NAME_LEN - 1;
+    if (n.length() > cut) {
+        while (cut > 0 && ((uint8_t)n[cut] & 0xC0) == 0x80) cut--;
+        n.remove(cut);
+    }
+    return n;
+}
+
+// NVS_KEY_FAV_PINS holds "id<TAB>name" lines. Absent = nothing pinned.
+static void pinsLoad(void) {
+    if (lib_pins_loaded) return;
+    lib_pins_loaded = true;
+    lib_pin_n = 0;
+    if (!wifiPrefs.isKey(NVS_KEY_FAV_PINS)) return;
+    String s = wifiPrefs.getString(NVS_KEY_FAV_PINS, "");
+    const int len = (int)s.length();
+    int pos = 0;
+    while (pos < len && lib_pin_n < LIB_PINS_MAX) {
+        int nl = s.indexOf('\n', pos);
+        if (nl < 0) nl = len;
+        const int tab = s.indexOf('\t', pos);
+        if (tab > pos && tab + 1 < nl) {
+            LibPin& p = lib_pins[lib_pin_n++];
+            snprintf(p.id, sizeof(p.id), "%s", s.substring(pos, tab).c_str());
+            snprintf(p.name, sizeof(p.name), "%s", s.substring(tab + 1, nl).c_str());
+        }
+        pos = nl + 1;
+    }
+    Serial.printf("[PINS] %d pinned\n", lib_pin_n);
+}
+
+static void pinsSave(void) {
+    if (lib_pin_n == 0) {
+        wifiPrefs.remove(NVS_KEY_FAV_PINS);
+        return;
+    }
+    String s;
+    for (int i = 0; i < lib_pin_n; i++) {
+        if (i) s += '\n';
+        s += lib_pins[i].id;
+        s += '\t';
+        s += lib_pins[i].name;
+    }
+    wifiPrefs.putString(NVS_KEY_FAV_PINS, s);
+}
+
+// The pin for this favourite: id and name both, else the name alone (Sonos
+// renumbers favourites when the list is edited in its app). -1 = not pinned.
+static int pinFind(const char* id, const String& name) {
+    for (int i = 0; i < lib_pin_n; i++)
+        if (!strcmp(lib_pins[i].id, id) && name == lib_pins[i].name) return i;
+    for (int i = 0; i < lib_pin_n; i++)
+        if (name == lib_pins[i].name) return i;
+    return -1;
+}
+
+// The star on a Favorites row. Its parent is the row, which owns the LibItem.
+static void pinClick(lv_event_t* e) {
+    lv_obj_t* btn = (lv_obj_t*)lv_event_get_current_target(e);
+    LibItem* data = (LibItem*)lv_obj_get_user_data(lv_obj_get_parent(btn));
+    if (!data || wakeSwallow()) return;
+    pinsLoad();
+    const String name = pinNameOf(String(data->itemXML));
+    if (!name.length()) return;
+    const int at = pinFind(data->id, name);
+    if (at >= 0) {
+        for (int i = at; i < lib_pin_n - 1; i++) lib_pins[i] = lib_pins[i + 1];
+        lib_pin_n--;
+        Serial.printf("[PINS] Unpinned \"%s\"\n", name.c_str());
+    } else {
+        if (lib_pin_n >= LIB_PINS_MAX) {
+            hdrRight("Up to 6 pins. Unpin one first.");
+            return;
+        }
+        LibPin& p = lib_pins[lib_pin_n++];
+        snprintf(p.id, sizeof(p.id), "%s", data->id);
+        snprintf(p.name, sizeof(p.name), "%s", name.c_str());
+        Serial.printf("[PINS] Pinned \"%s\" (%s)\n", p.name, p.id);
+    }
+    lib_pins_gen++;
+    pinsSave();
+    auraSetInk(lv_obj_get_child(btn, 0), at >= 0 ? AU_TEXT3 : AU_ACCENT);
+}
+
+// ============================================================================
 // Browse list
 // ============================================================================
 static void rowDeleted(lv_event_t* e) {
@@ -536,6 +657,9 @@ static bool addRow(lv_obj_t* list, const String& xml, bool isContainer, const St
     const bool opens   = rowDescends(xml, id, isContainer);
     String uri         = decodeHTMLEntities(sonos.extractXML(xml, "res"));
     const bool now     = !isContainer && uri.length() && now_uri.length() && uri == now_uri;
+    // A star to pin it: Favorites' own rows that play (not those that open).
+    const bool pinnable = !opens && lib_depth == 0 && lib_root == LIB_SOURCES[0].browseID;
+    const int  text_w   = pinnable ? LIB_TEXT_W_PIN : LIB_TEXT_W;
 
     lv_obj_t* row = auraTap(list, -1, -1, LIB_ROW_W, LIB_ROW_H, now ? AU_FILL_SURFACE : AU_FILL_NONE,
                             16, rowClick, NULL);
@@ -548,11 +672,11 @@ static bool addRow(lv_obj_t* list, const String& xml, bool isContainer, const St
     lv_obj_align(sq, LV_ALIGN_LEFT_MID, SX(8), 0);
     lv_obj_center(auraIcon(sq, &font_aura_24, now ? AU_ACCENT : AU_TEXT2, glyph));
 
-    lv_obj_t* text = auraBox(row, -1, -1, LIB_TEXT_W, LV_SIZE_CONTENT, AU_FILL_NONE, 0);
+    lv_obj_t* text = auraBox(row, -1, -1, text_w, LV_SIZE_CONTENT, AU_FILL_NONE, 0);
     lv_obj_set_flex_flow(text, LV_FLEX_FLOW_COLUMN);
     lv_obj_align(text, LV_ALIGN_LEFT_MID, SX(64), 0);
-    auraLabel(text, &font_text_16, now ? AU_ACCENT : AU_TEXT, title.c_str(), LIB_TEXT_W);
-    if (sub.length()) auraLabel(text, &font_text_14, AU_TEXT3, sub.c_str(), LIB_TEXT_W);
+    auraLabel(text, &font_text_16, now ? AU_ACCENT : AU_TEXT, title.c_str(), text_w);
+    if (sub.length()) auraLabel(text, &font_text_14, AU_TEXT3, sub.c_str(), text_w);
 
     if (opens) {
         lv_obj_t* chev = auraIcon(row, &font_aura_24, AU_TEXT3, AU_IC_CHEV_R);
@@ -561,6 +685,15 @@ static bool addRow(lv_obj_t* list, const String& xml, bool isContainer, const St
         lv_obj_t* d = disc(row, -1, -1, 40, AU_FILL_RAISED);
         lv_obj_align(d, LV_ALIGN_RIGHT_MID, -SX(12), 0);
         lv_obj_center(auraIcon(d, &font_aura_24, AU_ACCENT, AU_IC_PLAY));
+    }
+    if (pinnable) {
+        // Child 3, after the disc: its own tap, so the row does not play.
+        // Accent when pinned, like the player's toggles when on.
+        pinsLoad();
+        const bool on = pinFind(data->id, pinNameOf(xml)) >= 0;
+        lv_obj_t* pin = auraIconBtn(row, -1, -1, 40, AU_FILL_NONE, &font_aura_24, on ? AU_ACCENT : AU_TEXT3,
+                                    AU_IC_STAR, pinClick, NULL);
+        lv_obj_align(pin, LV_ALIGN_RIGHT_MID, -SX(60), 0);
     }
     return true;
 }
