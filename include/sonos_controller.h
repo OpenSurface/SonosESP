@@ -122,7 +122,7 @@ struct SonosDevice {
     int groupMemberCount;         // Number of members in this device's group (1 if standalone)
 };
 
-namespace sonos_topology { class TopologyScanner; }   // include/sonos_topology.h
+namespace sonos_topology { class TopologyScanner; struct Member; }   // include/sonos_topology.h
 
 class SonosController {
 private:
@@ -134,6 +134,14 @@ private:
     // True while discoverDevices() rewrites devices[] (issue #165). The battery
     // poll on the polling task reads the list and has to stay out meanwhile.
     volatile bool discovering = false;
+
+    // One bit per devices[] slot: this room was learned from the household
+    // topology (refreshGroupTopology), so nobody has read its device description
+    // and its hasLineIn is the safe default, not an answer. cacheSelectedDevice()
+    // reads it so that default is never written to NVS as "no line-in".
+    // Written under deviceMutex; cleared whole when a search rebuilds the list,
+    // because a search does read every description.
+    uint32_t lineInUnknownMask = 0;
 
     // Sleep timer (issue #173). The speaker holds the countdown; these hold the
     // last reading of it. Written by the Sonos tasks, read by the UI - each a
@@ -184,6 +192,10 @@ private:
     // was skipped or failed; `topo` may then hold a partial read and must not
     // be trusted for hiding anything.
     bool fetchZoneTopology(IPAddress ip, sonos_topology::TopologyScanner& topo);
+    // Appends one topology member to devices[] as a room, if it is one and is
+    // not already there. No network. The CALLER HOLDS deviceMutex. Returns what
+    // it did, as one of the TOPO_* codes in sonos_controller.cpp.
+    uint8_t learnRoomFromTopology(const sonos_topology::Member& m);
     bool fetchDevicePlayingState(SonosDevice* dev);
     int timeToSeconds(const String& time);
     void notifyUI(UIUpdateType_e type);
@@ -311,6 +323,10 @@ public:
     // updateGroupInfo() costs one GetMediaInfo per device (N SOAPs, 50ms apart); this
     // costs one, and is authoritative rather than inferred from transport URIs.
     // Throttled internally — call it freely. Returns true if the topology was parsed.
+    //
+    // The same reply names every room in the household, so a room that is not in
+    // the device list yet is APPENDED to it here (never reordered, never removed):
+    // getDeviceCount() can grow across this call. No extra request is made for it.
     bool refreshGroupTopology(bool force = false);
 
     // Compare two RINCON UUIDs. ALWAYS use this instead of ==; RINCON case is not

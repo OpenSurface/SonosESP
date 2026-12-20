@@ -49,11 +49,17 @@ int SonosController::discoverDevices() {
     // Under the lock: the polling task holds pointers into devices[] and reads
     // them against deviceCount. Dropping it to 0 unlocked meant getCurrentDevice()
     // could hand back a slot this function was about to overwrite.
+    //
+    // lineInUnknownMask goes with it: the bits are per slot, and every slot this
+    // scan fills has its description read (getRoomName), which is the line-in
+    // answer a room learned from the topology was missing.
     if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(200))) {
         deviceCount = 0;
+        lineInUnknownMask = 0;
         xSemaphoreGive(deviceMutex);
     } else {
         deviceCount = 0;   // proceed anyway; a scan the user asked for must not stall
+        lineInUnknownMask = 0;
     }
 
     udp.stop();
@@ -791,7 +797,21 @@ void SonosController::cacheSelectedDevice() {
     // Line-in capability is discovered from device_description.xml and is NOT
     // re-derivable on the fast-boot path, so it has to be cached with the rest
     // or the Sources screen loses its Line-In row on every reboot.
-    prefs.putInt("cached_linein", dev->hasLineIn ? 1 : 0);
+    //
+    // Unless nobody ever asked. A room learned from the household topology
+    // (refreshGroupTopology) has had no description read, so its hasLineIn is a
+    // default, and writing it would cache "no line-in" for a Five or an Amp for
+    // good. Clear the key instead: tryLoadCachedDevice() treats a missing key as
+    // unknown and resolves it once, on the next boot, from the description.
+    const int cur_idx = currentDeviceIndex;
+    const bool linein_unknown = cur_idx >= 0 && cur_idx < MAX_SONOS_DEVICES &&
+                                (lineInUnknownMask & (1UL << cur_idx)) != 0;
+    if (linein_unknown) {
+        if (prefs.isKey("cached_linein")) prefs.remove("cached_linein");
+        Serial.println("[SONOS] Line-in not known for this room yet - will be read on the next boot");
+    } else {
+        prefs.putInt("cached_linein", dev->hasLineIn ? 1 : 0);
+    }
 
     Serial.printf("[SONOS] Cached device: %s (%s) [%s]\n",
                   dev->roomName.c_str(),
