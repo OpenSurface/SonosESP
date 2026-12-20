@@ -103,6 +103,14 @@
 #define AP_IDLE1_Y   214
 #define AP_IDLE2_Y   282
 #define AP_IDLE_H    56
+// Pinned favourites take the two idle pills' place when there are any: two to
+// a row ((AP_CW - 8) / 2), a lone last one across the row. Three rows end at
+// 348, clear of the volume row at 366.
+#define AP_PIN_Y     200
+#define AP_PIN_W     158
+#define AP_PIN_H     44
+#define AP_PIN_GAP   8
+#define AP_NOTICE_MS 4000         // a pin's result line, in place of "Pick something to start"
 #define AP_UTIL_Y    436
 #define AP_UTIL_W    48
 #define AP_UTIL_H    44
@@ -151,6 +159,10 @@ static lv_obj_t* s_banner = nullptr, *s_banner_ic = nullptr, *s_banner_txt = nul
 static lv_obj_t* s_live = nullptr, *s_live_rule = nullptr, *s_live_src = nullptr;
 static lv_obj_t* s_prev = nullptr, *s_play = nullptr, *s_next = nullptr;
 static lv_obj_t* s_idle_lib = nullptr, *s_idle_fav = nullptr;
+static lv_obj_t* s_pins = nullptr;            // pinned favourites' tiles (idle only)
+static uint32_t  s_pins_gen = 0xFFFFFFFFu;    // auraPinsGen() the tiles were built for
+static const char* s_notice = nullptr;        // a pin's result, shown until AP_NOTICE_MS
+static uint32_t  s_notice_ms = 0;
 static lv_obj_t* s_mute = nullptr, *s_vol_num = nullptr;
 
 enum { TG_SHUFFLE = 0, TG_REPEAT, TG_LYRICS, TG_TIMER, TG_COUNT };
@@ -314,6 +326,7 @@ static void onLyrics(lv_event_t*) {
 static void onTimer(lv_event_t*)    { auraShowSleep(); }
 static void onRooms(lv_event_t*)    { auraShowRooms(); }
 static void onLibrary(lv_event_t*)  { auraOpenLibrary(); }
+static void onFavorites(lv_event_t*) { auraOpenFavorites(); }
 static void onSettings(lv_event_t*) { auraOpenSettings(AURA_SET_APPEARANCE); }
 static void onWifiSettings(lv_event_t*) { auraOpenSettings(AURA_SET_NETWORK); }
 
@@ -439,6 +452,7 @@ static void onScreenDelete(lv_event_t* e) {
     s_banner = s_banner_ic = s_banner_txt = nullptr;
     s_live = s_live_rule = s_live_src = nullptr;
     s_prev = s_play = s_next = s_idle_lib = s_idle_fav = s_mute = s_vol_num = nullptr;
+    s_pins = nullptr;
     for (int i = 0; i < TG_COUNT; i++) { s_tg[i] = nullptr; s_tg_dot[i] = nullptr; }
     s_tg_min = nullptr;
     s_cap = s_cap_head = s_cap_title = s_cap_artist = nullptr;
@@ -695,7 +709,70 @@ static void buildTransport(void) {
     // Nothing playing: one clear way forward instead of a dead transport.
     s_idle_lib = idlePill(AP_IDLE1_Y, AU_FILL_ACCENT, AU_IC_LIBRARY, AU_ON_ACCENT, "Open library", AU_ON_ACCENT,
                           onLibrary);
-    s_idle_fav = idlePill(AP_IDLE2_Y, AU_FILL_SURFACE, AU_IC_STAR, AU_TEXT2, "Favorites", AU_TEXT, onLibrary);
+    s_idle_fav = idlePill(AP_IDLE2_Y, AU_FILL_SURFACE, AU_IC_STAR, AU_TEXT2, "Favorites", AU_TEXT, onFavorites);
+
+    // Pinned favourites: an empty holder here, tiles built by syncPins().
+    // Not clickable itself, so a tap between tiles reaches nothing.
+    s_pins = auraBox(panel_right, AP_CX, AP_PIN_Y, AP_CW, 3 * AP_PIN_H + 2 * AP_PIN_GAP, AU_FILL_NONE, 0);
+    lv_obj_set_hidden(s_pins, true);
+}
+
+// A pinned tile. The lookup and the play block this thread for a few seconds,
+// as a Library tap does, so the tile and the line above it say so first.
+static void onPin(lv_event_t* e) {
+    if (wakeTap()) return;
+    // A pin was removed since these tiles were built (auraPinPlay() unpins one
+    // that is gone): the indexes are stale until the next sync rebuilds them.
+    if (s_pins_gen != auraPinsGen()) return;
+    lv_obj_t* t = (lv_obj_t*)lv_event_get_current_target(e);
+    const int i = (int)(intptr_t)lv_event_get_user_data(e);
+    auraSetFill(t, AU_FILL_RAISED);
+    auraSetInk(lv_obj_get_child(t, 0), AU_ACCENT);
+    s_notice = "Starting playback";
+    s_notice_ms = millis();
+    setText(lbl_album, s_notice);
+    vis(lbl_album, true);
+    lv_refr_now(NULL);
+
+    const char* msg = auraPinPlay(i);
+
+    if (lv_obj_is_valid(t)) {
+        auraSetFill(t, AU_FILL_SURFACE);
+        auraSetInk(lv_obj_get_child(t, 0), AU_TEXT);
+    }
+    // Started: "Starting playback" stays until the track shows. The next
+    // sync writes the line; nothing is rebuilt under this handler.
+    if (msg) s_notice = msg;
+    s_notice_ms = millis();
+    setText(lbl_album, s_notice);
+}
+
+// Rebuilds the tiles when the pinned list changed. True when there are any.
+// Everything comes from memory: no request.
+static bool syncPins(void) {
+    const uint32_t gen = auraPinsGen();
+    if (gen != s_pins_gen) {
+        s_pins_gen = gen;
+        lv_obj_clean(s_pins);
+        const int n = auraPinCount();
+        for (int i = 0; i < n; i++) {
+            const int w = (i == n - 1 && (n % 2)) ? AP_CW : AP_PIN_W;
+            const int x = (i % 2) * (AP_PIN_W + AP_PIN_GAP);
+            const int y = (i / 2) * (AP_PIN_H + AP_PIN_GAP);
+            lv_obj_t* t = auraTap(s_pins, x, y, w, AP_PIN_H, AU_FILL_SURFACE, 999, onPin, (void*)(intptr_t)i);
+            lv_obj_t* l = auraLabel(t, &font_text_16, AU_TEXT, auraPinName(i), w - 28);
+            lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+            lv_obj_center(l);
+        }
+    }
+    return auraPinCount() > 0;
+}
+
+// The idle player's third line: a pin's result for a few seconds, else the prompt.
+static const char* idleLine(void) {
+    if (s_notice && millis() - s_notice_ms < AP_NOTICE_MS) return s_notice;
+    s_notice = nullptr;
+    return "Pick something to start";
 }
 
 static void buildVolume(void) {
@@ -1116,8 +1193,12 @@ void auraPlayerSync(void) {
     // Transport: live for music and radio (radio cannot skip), dimmed disc for
     // TV / line-in / offline, replaced by the two pills when nothing plays.
     const bool idle_pills = idle && !offline;
-    vis(s_idle_lib, idle_pills);
-    vis(s_idle_fav, idle_pills);
+    // Pinned favourites take the pills' place when there are any. Looked at
+    // only while idle; read from memory, no request.
+    const bool pins = idle_pills && syncPins();
+    vis(s_idle_lib, idle_pills && !pins);
+    vis(s_idle_fav, idle_pills && !pins);
+    vis(s_pins, pins);
     vis(s_prev, !idle_pills);
     vis(s_play, !idle_pills);
     vis(s_next, !idle_pills);
@@ -1148,7 +1229,7 @@ void auraPlayerSync(void) {
         case AP_IDLE:
             setText(lbl_title, offline ? "Not connected" : "Nothing playing");
             setText(lbl_artist, s.room.c_str());
-            setText(lbl_album, offline ? "" : "Pick something to start");
+            setText(lbl_album, offline ? "" : idleLine());
             break;
         case AP_TV:
             setText(lbl_title, "TV Audio");
@@ -1265,6 +1346,8 @@ void buildAuraPlayer(void) {
     s_bat_key = -2;
     s_tick = 0;
     s_empty_say = -1;
+    s_pins_gen = 0xFFFFFFFFu;
+    s_notice = nullptr;
 
     s_scr = auraScreen();
     scr_main = s_scr;

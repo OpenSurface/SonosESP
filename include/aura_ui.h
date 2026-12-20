@@ -103,6 +103,17 @@ void auraDrawersNotify(uint32_t what);
 // ── Library (aura_library.cpp) ──────────────────────────────────────────────
 void createAuraLibrary(void);        // once at boot
 void auraOpenLibrary(void);
+void auraOpenFavorites(void);        // the Library, opened on its Favorites list
+// Pinned favourites: starred in Library > Favorites (up to 6), kept as id +
+// name only, so reading them costs no network request. LVGL thread only.
+int         auraPinCount(void);
+const char* auraPinName(int i);
+uint32_t    auraPinsGen(void);       // changes whenever a pin is added or removed
+// Looks pin i up on the speaker (one Browse of Favorites; more only past 50)
+// and starts it through the Library's own play path. Blocks like a Library
+// tap, so paint a busy state first. nullptr = started, else a line to show.
+// A pin read to the end of Favorites and not found is unpinned (gen changes).
+const char* auraPinPlay(int i);
 
 // ── Settings (aura_settings*.cpp) ───────────────────────────────────────────
 typedef enum {

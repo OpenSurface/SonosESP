@@ -33,6 +33,7 @@
 #include "ui_fonts.h"
 #include "aura.h"
 #include "aura_ui.h"
+#include <esp_task_wdt.h>   // auraPinPlay(): a lookup and a play chain in one tap
 
 // ── Geometry, 800x480 design px ─────────────────────────────────────────────
 #define LIB_TILE_W      240
@@ -45,6 +46,10 @@
 #define LIB_ROW_H       56
 #define LIB_ROW_GAP     4
 #define LIB_TEXT_W      620        // row text column: 760 - 64 lead - 76 trailing
+#define LIB_TEXT_W_PIN  556        // a Favorites row: 64 less, for the pin star
+#define LIB_PIN_TILE_W  240        // pinned tiles over the home grid: a third of a row...
+#define LIB_PIN_TILE_H  56         // ...as tall as a list row
+#define LIB_PIN_PITCH_Y 72         // 16 px apart, like the source tiles
 #define LIB_BAR_X       16
 #define LIB_BAR_Y       384
 #define LIB_BAR_W       768
@@ -61,6 +66,12 @@
 #define LIB_STACK_MAX   8
 #define LIB_TILES_MAX   12
 #define LIB_TILE_LINEIN (-2)       // user_data marker for the synthetic tile
+// Pinned favourites: id and name only. What one plays (~2 KB of DIDL) is
+// looked up on the speaker at tap time; NVS is 20 KB in all.
+#define LIB_PINS_MAX     6
+#define LIB_PIN_ID_LEN   64        // "FV:2/12"
+#define LIB_PIN_NAME_LEN 96
+#define LIB_PIN_PAGES    4         // a lookup reads at most 4 pages of 50 favourites
 
 // Display metadata for the containers Sonos returns at the root, in the order
 // the tiles are laid out. The device's own titles are unusable (it calls the
@@ -136,6 +147,7 @@ static String lib_stk_id[LIB_STACK_MAX], lib_stk_title[LIB_STACK_MAX];
 static int    lib_depth  = 0;
 static int    lib_offset = 0;                // next StartingIndex for "Load more"
 static char   lib_room[64] = "";             // header text, snapshot on open
+static bool   lib_want_fav = false;          // the next arrival opens Favorites, not home
 
 // ── Now-playing bar ─────────────────────────────────────────────────────────
 static lv_obj_t*   bar_cover      = nullptr;
@@ -340,6 +352,122 @@ static void playFinished(bool ok) {
 }
 
 // ============================================================================
+// Pinned favourites: storage
+// ============================================================================
+// Up to six favourites starred in the Favorites list, shown as text tiles on
+// the Library home and the idle Aura player. Only each one's id and name are
+// kept, in one NVS string written only when the list changes; what it plays
+// is looked up on the speaker at tap time (auraPinPlay()). Loaded on first use,
+// on the LVGL thread like every other NVS access here.
+typedef struct {
+    char id[LIB_PIN_ID_LEN];
+    char name[LIB_PIN_NAME_LEN];
+} LibPin;
+
+static LibPin   lib_pins[LIB_PINS_MAX];
+static int      lib_pin_n       = 0;
+static bool     lib_pins_loaded = false;
+static uint32_t lib_pins_gen    = 0;   // bumped when a pin is added or removed
+
+// A favourite's name as a pin keeps it: the row's own title decode, with tabs
+// and line breaks (the storage separators) made spaces, cut on a UTF-8
+// boundary. The same function makes both sides of every name comparison.
+static String pinNameOf(const String& xml) {
+    String n = sonos.decodeHTML(sonos.extractXML(xml, "dc:title"));
+    for (unsigned int i = 0; i < n.length(); i++) {
+        const char c = n[i];
+        if (c == '\t' || c == '\n' || c == '\r') n.setCharAt(i, ' ');
+    }
+    unsigned int cut = LIB_PIN_NAME_LEN - 1;
+    if (n.length() > cut) {
+        while (cut > 0 && ((uint8_t)n[cut] & 0xC0) == 0x80) cut--;
+        n.remove(cut);
+    }
+    return n;
+}
+
+// NVS_KEY_FAV_PINS holds "id<TAB>name" lines. Absent = nothing pinned.
+static void pinsLoad(void) {
+    if (lib_pins_loaded) return;
+    lib_pins_loaded = true;
+    lib_pin_n = 0;
+    if (!wifiPrefs.isKey(NVS_KEY_FAV_PINS)) return;
+    String s = wifiPrefs.getString(NVS_KEY_FAV_PINS, "");
+    const int len = (int)s.length();
+    int pos = 0;
+    while (pos < len && lib_pin_n < LIB_PINS_MAX) {
+        int nl = s.indexOf('\n', pos);
+        if (nl < 0) nl = len;
+        const int tab = s.indexOf('\t', pos);
+        if (tab > pos && tab + 1 < nl) {
+            LibPin& p = lib_pins[lib_pin_n++];
+            snprintf(p.id, sizeof(p.id), "%s", s.substring(pos, tab).c_str());
+            snprintf(p.name, sizeof(p.name), "%s", s.substring(tab + 1, nl).c_str());
+        }
+        pos = nl + 1;
+    }
+    Serial.printf("[PINS] %d pinned\n", lib_pin_n);
+}
+
+static void pinsSave(void) {
+    if (lib_pin_n == 0) {
+        wifiPrefs.remove(NVS_KEY_FAV_PINS);
+        return;
+    }
+    String s;
+    for (int i = 0; i < lib_pin_n; i++) {
+        if (i) s += '\n';
+        s += lib_pins[i].id;
+        s += '\t';
+        s += lib_pins[i].name;
+    }
+    wifiPrefs.putString(NVS_KEY_FAV_PINS, s);
+}
+
+// The pin for this favourite: id and name both, else the name alone (Sonos
+// renumbers favourites when the list is edited in its app). -1 = not pinned.
+static int pinFind(const char* id, const String& name) {
+    for (int i = 0; i < lib_pin_n; i++)
+        if (!strcmp(lib_pins[i].id, id) && name == lib_pins[i].name) return i;
+    for (int i = 0; i < lib_pin_n; i++)
+        if (name == lib_pins[i].name) return i;
+    return -1;
+}
+
+// The star on a Favorites row. Its parent is the row, which owns the LibItem.
+static void pinClick(lv_event_t* e) {
+    lv_obj_t* btn = (lv_obj_t*)lv_event_get_current_target(e);
+    LibItem* data = (LibItem*)lv_obj_get_user_data(lv_obj_get_parent(btn));
+    if (!data || wakeSwallow()) return;
+    pinsLoad();
+    const String name = pinNameOf(String(data->itemXML));
+    if (!name.length()) return;
+    const int at = pinFind(data->id, name);
+    // Non-null user data: a row past what a tap's lookup reads, whose star
+    // is there only to unpin (addRow()).
+    const bool unpin_only = lv_event_get_user_data(e) != NULL;
+    if (at < 0 && unpin_only) return;
+    if (at >= 0) {
+        for (int i = at; i < lib_pin_n - 1; i++) lib_pins[i] = lib_pins[i + 1];
+        lib_pin_n--;
+        Serial.printf("[PINS] Unpinned \"%s\"\n", name.c_str());
+    } else {
+        if (lib_pin_n >= LIB_PINS_MAX) {
+            hdrRight("Up to 6 pins. Unpin one first.");
+            return;
+        }
+        LibPin& p = lib_pins[lib_pin_n++];
+        snprintf(p.id, sizeof(p.id), "%s", data->id);
+        snprintf(p.name, sizeof(p.name), "%s", name.c_str());
+        Serial.printf("[PINS] Pinned \"%s\" (%s)\n", p.name, p.id);
+    }
+    lib_pins_gen++;
+    pinsSave();
+    auraSetInk(lv_obj_get_child(btn, 0), at >= 0 ? AU_TEXT3 : AU_ACCENT);
+    if (unpin_only) lv_obj_set_hidden(btn, true);   // it cannot pin it again
+}
+
+// ============================================================================
 // Browse list
 // ============================================================================
 static void rowDeleted(lv_event_t* e) {
@@ -418,17 +546,13 @@ static void descend(const String& id, const String& title) {
     listOpen(id, title);
 }
 
+// What itemTap() did. Rows ignore it; a pinned favourite reports it.
+enum LibTap { LIB_TAP_OPENED = 0, LIB_TAP_STARTED, LIB_TAP_FAILED, LIB_TAP_NOTHING, LIB_TAP_SWALLOWED };
+
 // The tap. A faithful copy of the legacy browse handler (browsePopulate in
 // ui_settings_screens.cpp, deleted in 2.5.0): every branch is a speaker quirk.
-static void rowClick(lv_event_t* e) {
-    lv_obj_t* row = (lv_obj_t*)lv_event_get_current_target(e);
-    LibItem* data = (LibItem*)lv_obj_get_user_data(row);
-    if (!data) return;
-    // Copies: descending retires the body, and this row with it.
-    String itemXML = String(data->itemXML);
-    String id      = String(data->id);
-    const bool isContainer = data->isContainer;
-
+// `row` is the row to light up, or nullptr for a pinned favourite (no row).
+static LibTap itemTap(lv_obj_t* row, const String& itemXML, const String& id, bool isContainer) {
     // decodeHTMLEntities(), NOT sonos.decodeHTML(): a Sonos object id is
     // percent-encoded by design, and URL-decoding %3A -> ':' makes URI and
     // metadata name two different objects (HTTP 500 / UPnP 800 on every Apple
@@ -437,17 +561,19 @@ static void rowClick(lv_event_t* e) {
 
     if (isContainer) {
         if (id.startsWith("SQ:") && id.indexOf("/") < 0) {
-            if (wakeSwallow()) return;
+            if (wakeSwallow()) return LIB_TAP_SWALLOWED;
             // Decoded: the title goes into the DIDL playPlaylist() builds, so a
             // raw &amp; here would be re-escaped into &amp;amp;.
             String title = sonos.decodeHTML(sonos.extractXML(itemXML, "dc:title"));
             Serial.printf("[LIBRARY] Playing playlist: %s (ID: %s)\n", title.c_str(), id.c_str());
             playStarting(row);
-            playFinished(sonos.playPlaylist(id.c_str(), title.c_str()));
+            const bool ok = sonos.playPlaylist(id.c_str(), title.c_str());
+            playFinished(ok);
+            return ok ? LIB_TAP_STARTED : LIB_TAP_FAILED;
         } else {
             descend(id, sonos.decodeHTML(sonos.extractXML(itemXML, "dc:title")));
         }
-        return;
+        return LIB_TAP_OPENED;
     }
 
     if (uri.length() == 0) {
@@ -461,14 +587,14 @@ static void rowClick(lv_event_t* e) {
                 String containerID = resMD.substring(idStart, idEnd);
                 Serial.printf("[LIBRARY] Shortcut to container: %s\n", containerID.c_str());
                 descend(containerID, sonos.decodeHTML(sonos.extractXML(resMD, "dc:title")));
-                return;
+                return LIB_TAP_OPENED;
             }
             uri = sonos.extractXML(resMD, "res");
         }
     }
 
     if (uri.startsWith("x-rincon-cpcontainer:")) {
-        if (wakeSwallow()) return;
+        if (wakeSwallow()) return LIB_TAP_SWALLOWED;
         // Favorites and service albums/playlists are containers. The metadata
         // MUST be r:resMD: its cdudn token names the service account that
         // resolves the container, and the outer <item> plays nothing. Passed
@@ -477,9 +603,11 @@ static void rowClick(lv_event_t* e) {
         if (meta.length() == 0) meta = itemXML;   // non-favourite containers
         Serial.printf("[LIBRARY] Playing container: %s\n", uri.c_str());
         playStarting(row);
-        playFinished(sonos.playContainer(uri.c_str(), meta.c_str()));
+        const bool ok = sonos.playContainer(uri.c_str(), meta.c_str());
+        playFinished(ok);
+        return ok ? LIB_TAP_STARTED : LIB_TAP_FAILED;
     } else if (uri.length() > 0) {
-        if (wakeSwallow()) return;
+        if (wakeSwallow()) return LIB_TAP_SWALLOWED;
         // A favourited radio station needs r:resMD exactly as a playlist does
         // (#125). playURI() runs encodeXML(), so unlike playContainer() it
         // wants the DECODED form; the same string for both would double-escape.
@@ -488,11 +616,149 @@ static void rowClick(lv_event_t* e) {
         Serial.printf("[LIBRARY] Playing URI: %s%s\n", uri.c_str(),
                       resMD.length() ? "  (with favourite metadata)" : "");
         playStarting(row);
-        playFinished(sonos.playURI(uri.c_str(), meta.c_str()));
+        const bool ok = sonos.playURI(uri.c_str(), meta.c_str());
+        playFinished(ok);
+        return ok ? LIB_TAP_STARTED : LIB_TAP_FAILED;
     } else {
         Serial.println("[LIBRARY] No URI found");
         hdrRight("Nothing to play here");
+        return LIB_TAP_NOTHING;
     }
+}
+
+static void rowClick(lv_event_t* e) {
+    lv_obj_t* row = (lv_obj_t*)lv_event_get_current_target(e);
+    LibItem* data = (LibItem*)lv_obj_get_user_data(row);
+    if (!data) return;
+    // Copies: descending retires the body, and this row with it.
+    String itemXML = String(data->itemXML);
+    String id      = String(data->id);
+    const bool isContainer = data->isContainer;
+    itemTap(row, itemXML, id, isContainer);
+}
+
+// ============================================================================
+// Pinned favourites: playing
+// ============================================================================
+
+// Finds a pin among the speaker's favourites as they are now. Pages of 50, as
+// the list reads them, stopping at the first page that has it: by id and name,
+// else by name alone (Sonos renumbers favourites when the list is edited in
+// its app, so an id on its own can name a different favourite).
+// 1 = found (xml, id, isContainer set), 0 = gone (read to the end of the list),
+// -1 = the speaker did not answer, -2 = not in the LIB_PIN_PAGES pages it reads.
+static int pinLookup(const LibPin& pin, String& xml_out, String& id_out, bool& cont_out) {
+    int start = 0;
+    for (int page = 0; page < LIB_PIN_PAGES; page++) {
+        String didl = sonos.browseContent(LIB_SOURCES[0].browseID, start, LIB_PAGE);
+        // This tap runs on the UI task, which the 30 s task watchdog watches.
+        esp_task_wdt_reset();
+        Serial.printf("[PINS] FV:2 start=%d DIDL length=%d\n", start, didl.length());
+        // "" only when the speaker did not answer; an empty list is a document.
+        if (didl.length() == 0) return -1;
+
+        bool named = false;
+        int searchPos = 0, n = 0;
+        while (searchPos < (int)didl.length()) {
+            // The walk addRows() makes: containers and items in document order.
+            int containerPos = didl.indexOf("<container", searchPos);
+            int itemPos      = didl.indexOf("<item", searchPos);
+            if (containerPos < 0 && itemPos < 0) break;
+            const bool isContainer = containerPos >= 0 && (itemPos < 0 || containerPos < itemPos);
+            searchPos = isContainer ? containerPos : itemPos;
+            int endPos = didl.indexOf(isContainer ? "</container>" : "</item>", searchPos);
+            if (endPos < 0) break;
+            const int endLen = isContainer ? 12 : 7;
+            String itemXML = didl.substring(searchPos, endPos + endLen);
+            searchPos = endPos + endLen;
+            n++;
+
+            if (pinNameOf(itemXML) != pin.name) continue;
+            int idStart = itemXML.indexOf("id=\"") + 4;
+            int idEnd   = itemXML.indexOf("\"", idStart);
+            String id   = itemXML.substring(idStart, idEnd);
+            if (id == pin.id) {
+                xml_out = itemXML;
+                id_out = id;
+                cont_out = isContainer;
+                return 1;
+            }
+            if (!named) {   // first by name; an exact match later on this page wins
+                named = true;
+                xml_out = itemXML;
+                id_out = id;
+                cont_out = isContainer;
+            }
+        }
+        if (named) return 1;
+        if (n < LIB_PAGE) return 0;   // the last page, and it is not there
+        start += n;
+    }
+    return -2;   // stopped at the cap: further down, not known to be gone
+}
+
+const char* auraPinPlay(int i) {
+    pinsLoad();
+    if (i < 0 || i >= lib_pin_n) return "Try again";
+    if (!sonos.getCurrentDevice()) return "No speaker selected";
+    const LibPin pin = lib_pins[i];
+    Serial.printf("[PINS] Starting \"%s\" (%s)\n", pin.name, pin.id);
+
+    String xml, id;
+    bool cont = false;
+    const int found = pinLookup(pin, xml, id, cont);
+    if (found == -1) return "The speaker did not answer";
+    if (found == -2) {
+        Serial.printf("[PINS] \"%s\" is past the first %d favourites; nothing started\n", pin.name,
+                      LIB_PIN_PAGES * LIB_PAGE);
+        return "Too far down your favorites";
+    }
+    if (found == 0) {
+        // The whole list was read and it is not there: deleted or renamed in
+        // the Sonos app. Unpin it, or its tile would hold a slot for good.
+        Serial.printf("[PINS] \"%s\" is no longer a favourite; unpinned, nothing started\n", pin.name);
+        for (int k = i; k < lib_pin_n - 1; k++) lib_pins[k] = lib_pins[k + 1];
+        lib_pin_n--;
+        lib_pins_gen++;
+        pinsSave();
+        return "No longer in your favorites. Unpinned.";
+    }
+    // Renumbered: keep the pin pointing at the same favourite. Saved only
+    // when the id really changed.
+    char fresh[LIB_PIN_ID_LEN];
+    snprintf(fresh, sizeof(fresh), "%s", id.c_str());
+    if (strcmp(fresh, pin.id) != 0) {
+        Serial.printf("[PINS] \"%s\" moved: %s -> %s\n", pin.name, pin.id, fresh);
+        snprintf(lib_pins[i].id, sizeof(lib_pins[i].id), "%s", fresh);
+        pinsSave();
+    }
+    if (rowDescends(xml, id, cont)) return "Open this one from the Library";
+
+    // The same caps as a row's own copy (LibItem), so itemTap() is handed
+    // exactly what a tap on this favourite's row would hand it.
+    if (xml.length() >= sizeof(LibItem::itemXML)) xml.remove(sizeof(LibItem::itemXML) - 1);
+    if (id.length() >= sizeof(LibItem::id)) id.remove(sizeof(LibItem::id) - 1);
+    switch (itemTap(nullptr, xml, id, cont)) {
+        case LIB_TAP_STARTED: return nullptr;
+        case LIB_TAP_NOTHING: return "Nothing to play here";
+        case LIB_TAP_OPENED:  return "Open this one from the Library";
+        default:              return "Could not start playback";
+    }
+}
+
+int auraPinCount(void) {
+    pinsLoad();
+    return lib_pin_n;
+}
+
+const char* auraPinName(int i) {
+    pinsLoad();
+    return (i >= 0 && i < lib_pin_n) ? lib_pins[i].name : "";
+}
+
+uint32_t auraPinsGen(void) {
+    pinsLoad();
+    return lib_pins_gen;
 }
 
 // One 56 px row: type glyph in a raised square, title over a second line, and a
@@ -521,6 +787,19 @@ static bool addRow(lv_obj_t* list, const String& xml, bool isContainer, const St
     const bool opens   = rowDescends(xml, id, isContainer);
     String uri         = decodeHTMLEntities(sonos.extractXML(xml, "res"));
     const bool now     = !isContainer && uri.length() && now_uri.length() && uri == now_uri;
+    // A star to pin it: Favorites' own rows that play (not those that open),
+    // within the pages a tap's lookup reads (pinLookup()). lib_offset is the
+    // first index of the page being added. Further down, only a row already
+    // pinned gets one, and only to unpin it.
+    bool pinnable = !opens && lib_depth == 0 && lib_root == LIB_SOURCES[0].browseID;
+    bool pinned   = false;
+    if (pinnable) {
+        pinsLoad();
+        pinned = pinFind(data->id, pinNameOf(xml)) >= 0;
+    }
+    const bool past_cap = lib_offset >= LIB_PIN_PAGES * LIB_PAGE;
+    if (past_cap && !pinned) pinnable = false;
+    const int  text_w   = pinnable ? LIB_TEXT_W_PIN : LIB_TEXT_W;
 
     lv_obj_t* row = auraTap(list, -1, -1, LIB_ROW_W, LIB_ROW_H, now ? AU_FILL_SURFACE : AU_FILL_NONE,
                             16, rowClick, NULL);
@@ -533,11 +812,11 @@ static bool addRow(lv_obj_t* list, const String& xml, bool isContainer, const St
     lv_obj_align(sq, LV_ALIGN_LEFT_MID, SX(8), 0);
     lv_obj_center(auraIcon(sq, &font_aura_24, now ? AU_ACCENT : AU_TEXT2, glyph));
 
-    lv_obj_t* text = auraBox(row, -1, -1, LIB_TEXT_W, LV_SIZE_CONTENT, AU_FILL_NONE, 0);
+    lv_obj_t* text = auraBox(row, -1, -1, text_w, LV_SIZE_CONTENT, AU_FILL_NONE, 0);
     lv_obj_set_flex_flow(text, LV_FLEX_FLOW_COLUMN);
     lv_obj_align(text, LV_ALIGN_LEFT_MID, SX(64), 0);
-    auraLabel(text, &font_text_16, now ? AU_ACCENT : AU_TEXT, title.c_str(), LIB_TEXT_W);
-    if (sub.length()) auraLabel(text, &font_text_14, AU_TEXT3, sub.c_str(), LIB_TEXT_W);
+    auraLabel(text, &font_text_16, now ? AU_ACCENT : AU_TEXT, title.c_str(), text_w);
+    if (sub.length()) auraLabel(text, &font_text_14, AU_TEXT3, sub.c_str(), text_w);
 
     if (opens) {
         lv_obj_t* chev = auraIcon(row, &font_aura_24, AU_TEXT3, AU_IC_CHEV_R);
@@ -546,6 +825,14 @@ static bool addRow(lv_obj_t* list, const String& xml, bool isContainer, const St
         lv_obj_t* d = disc(row, -1, -1, 40, AU_FILL_RAISED);
         lv_obj_align(d, LV_ALIGN_RIGHT_MID, -SX(12), 0);
         lv_obj_center(auraIcon(d, &font_aura_24, AU_ACCENT, AU_IC_PLAY));
+    }
+    if (pinnable) {
+        // Child 3, after the disc: its own tap, so the row does not play.
+        // Accent when pinned, like the player's toggles when on. 24 px clear
+        // of the disc, so a tap that lands a little left of it still plays.
+        lv_obj_t* pin = auraIconBtn(row, -1, -1, 40, AU_FILL_NONE, &font_aura_24, pinned ? AU_ACCENT : AU_TEXT3,
+                                    AU_IC_STAR, pinClick, past_cap ? (void*)1 : NULL);
+        lv_obj_align(pin, LV_ALIGN_RIGHT_MID, -SX(76), 0);
     }
     return true;
 }
@@ -807,10 +1094,12 @@ static void tileClick(lv_event_t* e) {
     listOpen(String(lib_tiles[idx].browseID), String(lib_tiles[idx].label));
 }
 
+static int lib_grid_y = 0;   // where the source tiles start: under the pins, 0 without
+
 static void tileAdd(lv_obj_t* grid, int slot, const char* name, const char* glyph,
                     const char* blurb, int idx) {
     const int x = 16 + (slot % 3) * LIB_TILE_PITCH_X;
-    const int y = (slot / 3) * LIB_TILE_PITCH_Y;
+    const int y = lib_grid_y + (slot / 3) * LIB_TILE_PITCH_Y;
     lv_obj_t* t = auraTap(grid, x, y, LIB_TILE_W, LIB_TILE_H, AU_FILL_SURFACE, 20,
                           tileClick, (void*)(intptr_t)idx);
     lv_obj_t* d = disc(t, 16, 16, 48, AU_FILL_RAISED);
@@ -819,6 +1108,55 @@ static void tileAdd(lv_obj_t* grid, int slot, const char* name, const char* glyp
     lv_obj_set_pos(n, SX(16), SY(76));
     lv_obj_t* b = auraLabel(t, &font_text_14, AU_TEXT3, blurb, 208);
     lv_obj_set_pos(b, SX(16), SY(104));
+}
+
+// A pinned tile: the list row's look (glyph square, then the name), and the
+// row's "starting" look while its tap blocks.
+static void pinTileLook(lv_obj_t* t, bool busy) {
+    auraSetFill(t, busy ? AU_FILL_RAISED : AU_FILL_SURFACE);
+    auraSetInk(lv_obj_get_child(t, 1), busy ? AU_ACCENT : AU_TEXT);
+}
+
+static void tilesShow(bool fetched_ok);
+
+static void pinTileClick(lv_event_t* e) {
+    lv_obj_t* t = (lv_obj_t*)lv_event_get_current_target(e);
+    const int idx = (int)(intptr_t)lv_event_get_user_data(e);
+    if (wakeSwallow()) return;
+    // Show it is working before the blocking lookup and play.
+    pinTileLook(t, true);
+    hdrRight("Starting playback");
+    paintNow();
+    const uint32_t gen = lib_pins_gen;
+    const char* msg = auraPinPlay(idx);
+    // A started play has left for the player; the body it retired is deleted
+    // asynchronously, so the tile is still there to put back.
+    if (lv_obj_is_valid(t)) pinTileLook(t, false);
+    // Unpinned (gone from the speaker): redraw the home, so every tile's index
+    // matches its pin again. The old body, this tile's, is deleted async.
+    if (lib_pins_gen != gen && lib_home && lib_body) tilesShow(true);
+    if (msg) hdrRight(msg);
+}
+
+// Pinned favourites over the source tiles, three to a row. Text only: no
+// cover is fetched, so showing them costs nothing on the network. Returns the
+// height they take, 0 when nothing is pinned.
+static int pinTilesAdd(lv_obj_t* grid) {
+    pinsLoad();
+    for (int i = 0; i < lib_pin_n; i++) {
+        const int x = 16 + (i % 3) * LIB_TILE_PITCH_X;
+        const int y = (i / 3) * LIB_PIN_PITCH_Y;
+        lv_obj_t* t = auraTap(grid, x, y, LIB_PIN_TILE_W, LIB_PIN_TILE_H, AU_FILL_SURFACE, 16,
+                              pinTileClick, (void*)(intptr_t)i);
+        // Child 0 the glyph square, child 1 the name (pinTileLook() reads it).
+        lv_obj_t* sq = auraBox(t, 8, -1, -1, -1, AU_FILL_RAISED, 12);
+        lv_obj_set_size(sq, SMIN(40), SMIN(40));
+        lv_obj_align(sq, LV_ALIGN_LEFT_MID, SX(8), 0);
+        lv_obj_center(auraIcon(sq, &font_aura_24, AU_ACCENT, AU_IC_STAR));
+        lv_obj_t* n = auraLabel(t, &font_text_16, AU_TEXT, lib_pins[i].name, LIB_PIN_TILE_W - 64 - 12);
+        lv_obj_align(n, LV_ALIGN_LEFT_MID, SX(64), 0);
+    }
+    return lib_pin_n ? ((lib_pin_n + 2) / 3) * LIB_PIN_PITCH_Y : 0;
 }
 
 static void tilesShow(bool fetched_ok) {
@@ -836,6 +1174,7 @@ static void tilesShow(bool fetched_ok) {
     lv_obj_set_style_pad_top(grid, SY(4), LV_PART_MAIN);
     styleScroller(grid);
 
+    lib_grid_y = pinTilesAdd(grid);
     int slot = 0;
     for (int i = 0; i < lib_tile_n; i++) {
         if (lib_tiles[i].src < 0) continue;
@@ -877,6 +1216,21 @@ static void libEnterHome(bool may_fetch) {
     lib_tiles_ok = ok && lib_tile_n > 0;
     lib_tiles_ip = ip;
     tilesShow(ok);
+}
+
+// Straight into Favorites (the idle player's Favorites pill), with the same
+// trail as tapping its tile: the crumb reads "Library" and Back goes home.
+// One Browse of FV:2, the call the tile makes; Browse("0") is not needed to
+// open it, so it waits for the first Back like any other first open.
+static void libEnterFavorites(void) {
+    if (!sonos.getCurrentDevice()) {
+        libEnterHome(true);   // says "No speaker selected"
+        return;
+    }
+    snapshotRoom();           // the bar's "nothing playing" line reads it
+    lib_depth = 0;
+    lib_root  = LIB_SOURCES[0].browseID;   // row 0 is Favorites
+    listOpen(String(LIB_SOURCES[0].browseID), String(LIB_SOURCES[0].label));
 }
 
 // ============================================================================
@@ -1014,7 +1368,8 @@ static void barBuild(void) {
 // Screen lifecycle
 // ============================================================================
 
-// Every arrival starts at the home grid (auraOpenLibrary). The screen is
+// Every arrival starts at the home grid (auraOpenLibrary), or in Favorites
+// when auraOpenFavorites() asked for it. The screen is
 // already active here, so the whole of it is invalidated before the first paint - otherwise
 // lv_refr_now() would redraw only what changed, over the player's pixels.
 static void libLoaded(lv_event_t* e) {
@@ -1023,7 +1378,12 @@ static void libLoaded(lv_event_t* e) {
     bar_art_key = "";
     bar_fill_px = -1;
     lv_obj_invalidate(lib_scr);
-    libEnterHome(true);
+    if (lib_want_fav) {
+        lib_want_fav = false;
+        libEnterFavorites();
+    } else {
+        libEnterHome(true);
+    }
     barWrite();
     if (!bar_timer) bar_timer = lv_timer_create(barTick, 500, NULL);
 }
@@ -1090,4 +1450,16 @@ void auraOpenLibrary(void) {
         return;
     }
     lv_screen_load(lib_scr);
+}
+
+void auraOpenFavorites(void) {
+    if (!lib_scr) return;
+    if (lv_screen_active() == lib_scr) {
+        libEnterFavorites();
+        return;
+    }
+    lib_want_fav = true;
+    lv_screen_load(lib_scr);
+    // A load that did not happen must not leave the flag for the next one.
+    lib_want_fav = false;
 }
