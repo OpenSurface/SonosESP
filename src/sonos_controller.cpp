@@ -1997,18 +1997,15 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
             const int idx = cmd->value2;
             SonosDevice* target = getDevice(idx);
             if (!target || idx >= MAX_SONOS_DEVICES) break;
-            uint32_t ip = 0;
+            const uint32_t ip = (uint32_t)target->ip;
             char name[40] = "";
             if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50))) {
-                ip = (uint32_t)target->ip;
                 strlcpy(name, target->roomName.c_str(), sizeof(name));
                 xSemaphoreGive(deviceMutex);
-            } else {
-                ip = (uint32_t)target->ip;
             }
             snprintf(args, sizeof(args),
                 "<InstanceID>0</InstanceID><Channel>Master</Channel><DesiredVolume>%d</DesiredVolume>",
-                cmd->value);
+                (int)cmd->value);
             int code = 0;
             sendSOAP(target, "RenderingControl", "SetVolume", args, &code);
             const bool ok = (code == 200);
@@ -2028,10 +2025,10 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
             }
             if (ok) {
                 Serial.printf("[GVOL] Set %s (%s) to %d on its own\n",
-                              name, IPAddress(ip).toString().c_str(), cmd->value);
+                              name, IPAddress(ip).toString().c_str(), (int)cmd->value);
             } else {
                 Serial.printf("[GVOL] Set %s (%s) to %d failed (HTTP %d) - reading it back\n",
-                              name, IPAddress(ip).toString().c_str(), cmd->value, code);
+                              name, IPAddress(ip).toString().c_str(), (int)cmd->value, code);
                 queueRoomVolumeRead();
             }
             break;
