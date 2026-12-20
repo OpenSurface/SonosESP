@@ -245,16 +245,19 @@ static bool clockNetAcquire(const char* tag, uint32_t flags, uint32_t mutex_wait
 // only Where I am counts. Nothing extra is requested: this reads a reply that
 // was downloaded anyway.
 //
-// A name in CLOCK_ZONES[] gets that zone, daylight-saving rules included. Any
-// other name gets its offset as a fixed zone; the weather comes every 15 min,
-// so a daylight-saving change is picked up by the next reply.
+// A name in CLOCK_ZONES[] gets that zone, daylight-saving rules included, as
+// long as the table's rule gives the reply's offset right now. Some rows carry
+// rules the country has since dropped (Sao Paulo, Mexico City, Caracas...), so
+// a rule that disagrees with the reply loses: that zone, and any name not in
+// the table, gets the reply's offset as a fixed zone. The weather comes every
+// 15 min, so a daylight-saving change is picked up by the next reply.
 //
 // clockBgTask runs on a PSRAM stack and must not touch NVS or the TZ variable
 // (see the custom-location branch below), so it only hands the pair over in a
 // one-slot mailbox; checkClockTrigger() on the main task applies and saves it.
 // ============================================================================
 #define CLOCK_TZ_NONE  (-1)   // s_auto_idx: nothing resolved yet (UTC)
-#define CLOCK_TZ_FIXED (-2)   // s_auto_idx: not in the table, fixed s_auto_off
+#define CLOCK_TZ_FIXED (-2)   // s_auto_idx: fixed s_auto_off (not in the table, or its rule is out of date)
 #define CLOCK_TZ_NAME_LEN 48
 
 // The zone Automatic uses. Main task writes; clockTzApply() may read the two
@@ -347,19 +350,53 @@ void clockTzLoad(void) {
     }
     s_auto_off = wifiPrefs.getInt(NVS_KEY_CLOCK_TZ_AOFF, 0);
     s_auto_idx = s_auto_name[0] ? clockZoneFind(s_auto_name) : CLOCK_TZ_NONE;
+    // A table zone whose rule disagreed with the last reply stays on that
+    // reply's offset, so the boot before the first forecast is right too.
+    if (s_auto_idx >= 0 && wifiPrefs.isKey(NVS_KEY_CLOCK_TZ_AFIX) &&
+        wifiPrefs.getBool(NVS_KEY_CLOCK_TZ_AFIX, false))
+        s_auto_idx = CLOCK_TZ_FIXED;
+}
+
+// Main task. The offset (seconds east of UTC) that table zone idx's rule gives
+// right now, or false while the clock is not set (same test as auraNow()).
+// Switches TZ to the rule for one localtime_r, then puts the zone in effect
+// back; once per weather reply.
+static bool clockZoneOffsetNow(int idx, int* out) {
+    const time_t now = time(nullptr);
+    struct tm g = {}, l = {};
+    gmtime_r(&now, &g);
+    if (g.tm_year <= (2016 - 1900)) return false;
+    setenv("TZ", CLOCK_ZONES[idx].posix, 1);
+    tzset();
+    localtime_r(&now, &l);
+    clockTzApply();
+    int days = l.tm_yday - g.tm_yday;
+    if (l.tm_year != g.tm_year) days = (l.tm_year > g.tm_year) ? 1 : -1;
+    *out = days * 86400 + (l.tm_hour - g.tm_hour) * 3600 + (l.tm_min - g.tm_min) * 60 + (l.tm_sec - g.tm_sec);
+    return true;
 }
 
 // Main task. Takes the zone a reply named; saves and applies it only when it
 // is a different zone (a table zone's offset moving at daylight saving is not:
-// its rules already cover that).
+// its rules already cover that), or when a table rule turns out to be out of
+// date (then the reply's offset is used, and kept up to date, as a fixed zone).
 static void clockTzAdopt(const char* name, int off) {
-    const int idx = clockZoneFind(name);
+    int idx = clockZoneFind(name);
+    if (idx >= 0) {
+        int rule_off = 0;
+        if (clockZoneOffsetNow(idx, &rule_off)) {
+            if (rule_off != off) idx = CLOCK_TZ_FIXED;
+        } else if (strcmp(name, s_auto_name) == 0) {
+            idx = s_auto_idx;   // clock not set yet: keep what the last check decided
+        }
+    }
     if (strcmp(name, s_auto_name) == 0 && s_auto_idx == idx && (idx >= 0 || s_auto_off == off)) return;
     strlcpy(s_auto_name, name, sizeof(s_auto_name));
     s_auto_off = off;
     s_auto_idx = idx;
     wifiPrefs.putString(NVS_KEY_CLOCK_TZ_ANAME, s_auto_name);
     wifiPrefs.putInt(NVS_KEY_CLOCK_TZ_AOFF, off);
+    wifiPrefs.putBool(NVS_KEY_CLOCK_TZ_AFIX, idx == CLOCK_TZ_FIXED);
     clockTzApply();
     Serial.printf("[CLOCK] Automatic time zone: %s (%s, UTC%+d s)\n", s_auto_name,
                   idx >= 0 ? "table" : "fixed offset", off);
