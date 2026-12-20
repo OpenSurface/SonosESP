@@ -624,9 +624,16 @@ void setup() {
     // ESP32-C6 WiFi initialization delay - fixes ESP-Hosted SDIO timing issues
     vTaskDelay(pdMS_TO_TICKS(WIFI_INIT_DELAY_MS));
     WiFi.begin(ssid.c_str(), pass.c_str());
-    Serial.printf("[WIFI] Connecting to '%s'", ssid.c_str());
+    // No network saved (a new panel): the core refuses an empty name at once,
+    // so there is nothing to wait for, and the 20 s below was a dark screen
+    // before the first-run layer could say so. The radio is started exactly as
+    // before (the delay and the begin() above still run); only the wait is
+    // skipped. With a saved network this is the same loop as ever.
+    const bool wifi_saved = ssid.length() > 0;
+    if (wifi_saved) Serial.printf("[WIFI] Connecting to '%s'", ssid.c_str());
+    else            Serial.print("[WIFI] No network saved - not waiting for a connection");
     int tries = 0;
-    while (WiFi.status() != WL_CONNECTED && tries++ < WIFI_CONNECT_RETRIES) {
+    while (wifi_saved && WiFi.status() != WL_CONNECTED && tries++ < WIFI_CONNECT_RETRIES) {
         vTaskDelay(pdMS_TO_TICKS(WIFI_CONNECT_TIMEOUT_MS));
         Serial.print(".");
     }
