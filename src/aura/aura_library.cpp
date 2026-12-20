@@ -33,6 +33,7 @@
 #include "ui_fonts.h"
 #include "aura.h"
 #include "aura_ui.h"
+#include <esp_task_wdt.h>   // auraPinPlay(): a lookup and a play chain in one tap
 
 // ── Geometry, 800x480 design px ─────────────────────────────────────────────
 #define LIB_TILE_W      240
@@ -356,7 +357,7 @@ static void playFinished(bool ok) {
 // Up to six favourites starred in the Favorites list, shown as text tiles on
 // the Library home and the idle Aura player. Only each one's id and name are
 // kept, in one NVS string written only when the list changes; what it plays
-// is looked up on the speaker at tap time (pinPlay()). Loaded on first use,
+// is looked up on the speaker at tap time (auraPinPlay()). Loaded on first use,
 // on the LVGL thread like every other NVS access here.
 typedef struct {
     char id[LIB_PIN_ID_LEN];
@@ -644,6 +645,8 @@ static int pinLookup(const LibPin& pin, String& xml_out, String& id_out, bool& c
     int start = 0;
     for (int page = 0; page < LIB_PIN_PAGES; page++) {
         String didl = sonos.browseContent(LIB_SOURCES[0].browseID, start, LIB_PAGE);
+        // This tap runs on the UI task, which the 30 s task watchdog watches.
+        esp_task_wdt_reset();
         Serial.printf("[PINS] FV:2 start=%d DIDL length=%d\n", start, didl.length());
         // "" only when the speaker did not answer; an empty list is a document.
         if (didl.length() == 0) return -1;
