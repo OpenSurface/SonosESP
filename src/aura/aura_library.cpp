@@ -631,6 +631,116 @@ static void rowClick(lv_event_t* e) {
     itemTap(row, itemXML, id, isContainer);
 }
 
+// ============================================================================
+// Pinned favourites: playing
+// ============================================================================
+
+// Finds a pin among the speaker's favourites as they are now. Pages of 50, as
+// the list reads them, stopping at the first page that has it: by id and name,
+// else by name alone (Sonos renumbers favourites when the list is edited in
+// its app, so an id on its own can name a different favourite).
+// 1 = found (xml, id, isContainer set), 0 = gone, -1 = the speaker did not answer.
+static int pinLookup(const LibPin& pin, String& xml_out, String& id_out, bool& cont_out) {
+    int start = 0;
+    for (int page = 0; page < LIB_PIN_PAGES; page++) {
+        String didl = sonos.browseContent(LIB_SOURCES[0].browseID, start, LIB_PAGE);
+        Serial.printf("[PINS] FV:2 start=%d DIDL length=%d\n", start, didl.length());
+        // "" only when the speaker did not answer; an empty list is a document.
+        if (didl.length() == 0) return -1;
+
+        bool named = false;
+        int searchPos = 0, n = 0;
+        while (searchPos < (int)didl.length()) {
+            // The walk addRows() makes: containers and items in document order.
+            int containerPos = didl.indexOf("<container", searchPos);
+            int itemPos      = didl.indexOf("<item", searchPos);
+            if (containerPos < 0 && itemPos < 0) break;
+            const bool isContainer = containerPos >= 0 && (itemPos < 0 || containerPos < itemPos);
+            searchPos = isContainer ? containerPos : itemPos;
+            int endPos = didl.indexOf(isContainer ? "</container>" : "</item>", searchPos);
+            if (endPos < 0) break;
+            const int endLen = isContainer ? 12 : 7;
+            String itemXML = didl.substring(searchPos, endPos + endLen);
+            searchPos = endPos + endLen;
+            n++;
+
+            if (pinNameOf(itemXML) != pin.name) continue;
+            int idStart = itemXML.indexOf("id=\"") + 4;
+            int idEnd   = itemXML.indexOf("\"", idStart);
+            String id   = itemXML.substring(idStart, idEnd);
+            if (id == pin.id) {
+                xml_out = itemXML;
+                id_out = id;
+                cont_out = isContainer;
+                return 1;
+            }
+            if (!named) {   // first by name; an exact match later on this page wins
+                named = true;
+                xml_out = itemXML;
+                id_out = id;
+                cont_out = isContainer;
+            }
+        }
+        if (named) return 1;
+        if (n < LIB_PAGE) return 0;   // the last page, and it is not there
+        start += n;
+    }
+    return 0;
+}
+
+const char* auraPinPlay(int i) {
+    pinsLoad();
+    if (i < 0 || i >= lib_pin_n) return "Try again";
+    if (!sonos.getCurrentDevice()) return "No speaker selected";
+    const LibPin pin = lib_pins[i];
+    Serial.printf("[PINS] Starting \"%s\" (%s)\n", pin.name, pin.id);
+
+    String xml, id;
+    bool cont = false;
+    const int found = pinLookup(pin, xml, id, cont);
+    if (found < 0) return "The speaker did not answer";
+    if (found == 0) {
+        Serial.printf("[PINS] \"%s\" is no longer a favourite; nothing started\n", pin.name);
+        return "No longer in your favorites";
+    }
+    // Renumbered: keep the pin pointing at the same favourite. Saved only
+    // when the id really changed.
+    char fresh[LIB_PIN_ID_LEN];
+    snprintf(fresh, sizeof(fresh), "%s", id.c_str());
+    if (strcmp(fresh, pin.id) != 0) {
+        Serial.printf("[PINS] \"%s\" moved: %s -> %s\n", pin.name, pin.id, fresh);
+        snprintf(lib_pins[i].id, sizeof(lib_pins[i].id), "%s", fresh);
+        pinsSave();
+    }
+    if (rowDescends(xml, id, cont)) return "Open this one from the Library";
+
+    // The same caps as a row's own copy (LibItem), so itemTap() is handed
+    // exactly what a tap on this favourite's row would hand it.
+    if (xml.length() >= sizeof(LibItem::itemXML)) xml.remove(sizeof(LibItem::itemXML) - 1);
+    if (id.length() >= sizeof(LibItem::id)) id.remove(sizeof(LibItem::id) - 1);
+    switch (itemTap(nullptr, xml, id, cont)) {
+        case LIB_TAP_STARTED: return nullptr;
+        case LIB_TAP_NOTHING: return "Nothing to play here";
+        case LIB_TAP_OPENED:  return "Open this one from the Library";
+        default:              return "Could not start playback";
+    }
+}
+
+int auraPinCount(void) {
+    pinsLoad();
+    return lib_pin_n;
+}
+
+const char* auraPinName(int i) {
+    pinsLoad();
+    return (i >= 0 && i < lib_pin_n) ? lib_pins[i].name : "";
+}
+
+uint32_t auraPinsGen(void) {
+    pinsLoad();
+    return lib_pins_gen;
+}
+
 // One 56 px row: type glyph in a raised square, title over a second line, and a
 // play disc (a tap plays) or a chevron (a tap opens). `now` = what is playing.
 static bool addRow(lv_obj_t* list, const String& xml, bool isContainer, const String& now_uri) {
@@ -955,10 +1065,12 @@ static void tileClick(lv_event_t* e) {
     listOpen(String(lib_tiles[idx].browseID), String(lib_tiles[idx].label));
 }
 
+static int lib_grid_y = 0;   // where the source tiles start: under the pins, 0 without
+
 static void tileAdd(lv_obj_t* grid, int slot, const char* name, const char* glyph,
                     const char* blurb, int idx) {
     const int x = 16 + (slot % 3) * LIB_TILE_PITCH_X;
-    const int y = (slot / 3) * LIB_TILE_PITCH_Y;
+    const int y = lib_grid_y + (slot / 3) * LIB_TILE_PITCH_Y;
     lv_obj_t* t = auraTap(grid, x, y, LIB_TILE_W, LIB_TILE_H, AU_FILL_SURFACE, 20,
                           tileClick, (void*)(intptr_t)idx);
     lv_obj_t* d = disc(t, 16, 16, 48, AU_FILL_RAISED);
@@ -967,6 +1079,49 @@ static void tileAdd(lv_obj_t* grid, int slot, const char* name, const char* glyp
     lv_obj_set_pos(n, SX(16), SY(76));
     lv_obj_t* b = auraLabel(t, &font_text_14, AU_TEXT3, blurb, 208);
     lv_obj_set_pos(b, SX(16), SY(104));
+}
+
+// A pinned tile: the list row's look (glyph square, then the name), and the
+// row's "starting" look while its tap blocks.
+static void pinTileLook(lv_obj_t* t, bool busy) {
+    auraSetFill(t, busy ? AU_FILL_RAISED : AU_FILL_SURFACE);
+    auraSetInk(lv_obj_get_child(t, 1), busy ? AU_ACCENT : AU_TEXT);
+}
+
+static void pinTileClick(lv_event_t* e) {
+    lv_obj_t* t = (lv_obj_t*)lv_event_get_current_target(e);
+    const int idx = (int)(intptr_t)lv_event_get_user_data(e);
+    if (wakeSwallow()) return;
+    // Show it is working before the blocking lookup and play.
+    pinTileLook(t, true);
+    hdrRight("Starting playback");
+    paintNow();
+    const char* msg = auraPinPlay(idx);
+    // A started play has left for the player; the body it retired is deleted
+    // asynchronously, so the tile is still there to put back.
+    if (lv_obj_is_valid(t)) pinTileLook(t, false);
+    if (msg) hdrRight(msg);
+}
+
+// Pinned favourites over the source tiles, three to a row. Text only: no
+// cover is fetched, so showing them costs nothing on the network. Returns the
+// height they take, 0 when nothing is pinned.
+static int pinTilesAdd(lv_obj_t* grid) {
+    pinsLoad();
+    for (int i = 0; i < lib_pin_n; i++) {
+        const int x = 16 + (i % 3) * LIB_TILE_PITCH_X;
+        const int y = (i / 3) * LIB_PIN_PITCH_Y;
+        lv_obj_t* t = auraTap(grid, x, y, LIB_PIN_TILE_W, LIB_PIN_TILE_H, AU_FILL_SURFACE, 16,
+                              pinTileClick, (void*)(intptr_t)i);
+        // Child 0 the glyph square, child 1 the name (pinTileLook() reads it).
+        lv_obj_t* sq = auraBox(t, 8, -1, -1, -1, AU_FILL_RAISED, 12);
+        lv_obj_set_size(sq, SMIN(40), SMIN(40));
+        lv_obj_align(sq, LV_ALIGN_LEFT_MID, SX(8), 0);
+        lv_obj_center(auraIcon(sq, &font_aura_24, AU_ACCENT, AU_IC_STAR));
+        lv_obj_t* n = auraLabel(t, &font_text_16, AU_TEXT, lib_pins[i].name, LIB_PIN_TILE_W - 64 - 12);
+        lv_obj_align(n, LV_ALIGN_LEFT_MID, SX(64), 0);
+    }
+    return lib_pin_n ? ((lib_pin_n + 2) / 3) * LIB_PIN_PITCH_Y : 0;
 }
 
 static void tilesShow(bool fetched_ok) {
@@ -984,6 +1139,7 @@ static void tilesShow(bool fetched_ok) {
     lv_obj_set_style_pad_top(grid, SY(4), LV_PART_MAIN);
     styleScroller(grid);
 
+    lib_grid_y = pinTilesAdd(grid);
     int slot = 0;
     for (int i = 0; i < lib_tile_n; i++) {
         if (lib_tiles[i].src < 0) continue;
