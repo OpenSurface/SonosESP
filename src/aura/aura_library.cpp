@@ -419,17 +419,13 @@ static void descend(const String& id, const String& title) {
     listOpen(id, title);
 }
 
+// What itemTap() did. Rows ignore it; a pinned favourite reports it.
+enum LibTap { LIB_TAP_OPENED = 0, LIB_TAP_STARTED, LIB_TAP_FAILED, LIB_TAP_NOTHING, LIB_TAP_SWALLOWED };
+
 // The tap. A faithful copy of the legacy browse handler (browsePopulate in
 // ui_settings_screens.cpp, deleted in 2.5.0): every branch is a speaker quirk.
-static void rowClick(lv_event_t* e) {
-    lv_obj_t* row = (lv_obj_t*)lv_event_get_current_target(e);
-    LibItem* data = (LibItem*)lv_obj_get_user_data(row);
-    if (!data) return;
-    // Copies: descending retires the body, and this row with it.
-    String itemXML = String(data->itemXML);
-    String id      = String(data->id);
-    const bool isContainer = data->isContainer;
-
+// `row` is the row to light up, or nullptr for a pinned favourite (no row).
+static LibTap itemTap(lv_obj_t* row, const String& itemXML, const String& id, bool isContainer) {
     // decodeHTMLEntities(), NOT sonos.decodeHTML(): a Sonos object id is
     // percent-encoded by design, and URL-decoding %3A -> ':' makes URI and
     // metadata name two different objects (HTTP 500 / UPnP 800 on every Apple
@@ -438,17 +434,19 @@ static void rowClick(lv_event_t* e) {
 
     if (isContainer) {
         if (id.startsWith("SQ:") && id.indexOf("/") < 0) {
-            if (wakeSwallow()) return;
+            if (wakeSwallow()) return LIB_TAP_SWALLOWED;
             // Decoded: the title goes into the DIDL playPlaylist() builds, so a
             // raw &amp; here would be re-escaped into &amp;amp;.
             String title = sonos.decodeHTML(sonos.extractXML(itemXML, "dc:title"));
             Serial.printf("[LIBRARY] Playing playlist: %s (ID: %s)\n", title.c_str(), id.c_str());
             playStarting(row);
-            playFinished(sonos.playPlaylist(id.c_str(), title.c_str()));
+            const bool ok = sonos.playPlaylist(id.c_str(), title.c_str());
+            playFinished(ok);
+            return ok ? LIB_TAP_STARTED : LIB_TAP_FAILED;
         } else {
             descend(id, sonos.decodeHTML(sonos.extractXML(itemXML, "dc:title")));
         }
-        return;
+        return LIB_TAP_OPENED;
     }
 
     if (uri.length() == 0) {
@@ -462,14 +460,14 @@ static void rowClick(lv_event_t* e) {
                 String containerID = resMD.substring(idStart, idEnd);
                 Serial.printf("[LIBRARY] Shortcut to container: %s\n", containerID.c_str());
                 descend(containerID, sonos.decodeHTML(sonos.extractXML(resMD, "dc:title")));
-                return;
+                return LIB_TAP_OPENED;
             }
             uri = sonos.extractXML(resMD, "res");
         }
     }
 
     if (uri.startsWith("x-rincon-cpcontainer:")) {
-        if (wakeSwallow()) return;
+        if (wakeSwallow()) return LIB_TAP_SWALLOWED;
         // Favorites and service albums/playlists are containers. The metadata
         // MUST be r:resMD: its cdudn token names the service account that
         // resolves the container, and the outer <item> plays nothing. Passed
@@ -478,9 +476,11 @@ static void rowClick(lv_event_t* e) {
         if (meta.length() == 0) meta = itemXML;   // non-favourite containers
         Serial.printf("[LIBRARY] Playing container: %s\n", uri.c_str());
         playStarting(row);
-        playFinished(sonos.playContainer(uri.c_str(), meta.c_str()));
+        const bool ok = sonos.playContainer(uri.c_str(), meta.c_str());
+        playFinished(ok);
+        return ok ? LIB_TAP_STARTED : LIB_TAP_FAILED;
     } else if (uri.length() > 0) {
-        if (wakeSwallow()) return;
+        if (wakeSwallow()) return LIB_TAP_SWALLOWED;
         // A favourited radio station needs r:resMD exactly as a playlist does
         // (#125). playURI() runs encodeXML(), so unlike playContainer() it
         // wants the DECODED form; the same string for both would double-escape.
@@ -489,11 +489,25 @@ static void rowClick(lv_event_t* e) {
         Serial.printf("[LIBRARY] Playing URI: %s%s\n", uri.c_str(),
                       resMD.length() ? "  (with favourite metadata)" : "");
         playStarting(row);
-        playFinished(sonos.playURI(uri.c_str(), meta.c_str()));
+        const bool ok = sonos.playURI(uri.c_str(), meta.c_str());
+        playFinished(ok);
+        return ok ? LIB_TAP_STARTED : LIB_TAP_FAILED;
     } else {
         Serial.println("[LIBRARY] No URI found");
         hdrRight("Nothing to play here");
+        return LIB_TAP_NOTHING;
     }
+}
+
+static void rowClick(lv_event_t* e) {
+    lv_obj_t* row = (lv_obj_t*)lv_event_get_current_target(e);
+    LibItem* data = (LibItem*)lv_obj_get_user_data(row);
+    if (!data) return;
+    // Copies: descending retires the body, and this row with it.
+    String itemXML = String(data->itemXML);
+    String id      = String(data->id);
+    const bool isContainer = data->isContainer;
+    itemTap(row, itemXML, id, isContainer);
 }
 
 // One 56 px row: type glyph in a raised square, title over a second line, and a
