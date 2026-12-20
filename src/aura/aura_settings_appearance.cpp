@@ -163,6 +163,14 @@ static void lyricsChanged(lv_event_t* e) {
     }
 }
 
+// "Tidy song titles". The polling task applies it to the next reading of the
+// title (include/title_tidy.h), so every theme and clock face follows.
+static void tidyChanged(lv_event_t* e) {
+    const bool on = lv_obj_has_state((lv_obj_t*)lv_event_get_current_target(e), LV_STATE_CHECKED);
+    sonos.setTidyTitles(on);
+    wifiPrefs.putBool(NVS_KEY_TIDY_TITLES, on);
+}
+
 static void clockChanged(lv_event_t* e) {
     if (s_interlocking) return;
     const bool on = lv_obj_has_state((lv_obj_t*)lv_event_get_current_target(e), LV_STATE_CHECKED);
@@ -239,6 +247,8 @@ void asBuildAppearance(void) {
                           aura_player_clock, clockChanged, &s_clock_desc);
     s_clock_card_row = lv_obj_get_parent(s_sw_clock);
     clockRowRefresh();
+    asToggle(card, "Tidy song titles", "Hides tags like Remastered 2011 after the name",
+             sonos.tidyTitlesOn(), tidyChanged, nullptr);
 
     lv_obj_add_event_cb(scr, appearanceLoadStart, LV_EVENT_SCREEN_LOAD_START, nullptr);
     asRegisterSection(AURA_SET_APPEARANCE, scr);

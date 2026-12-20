@@ -959,7 +959,7 @@ void auraPlayerSync(void) {
     // Strings only under deviceMutex, copied out, LVGL afterwards (rule 6).
     Snap s;
     if (!xSemaphoreTake(sonos.getDeviceMutex(), pdMS_TO_TICKS(30))) return;   // retried next call
-    s.track   = d->currentTrack;
+    s.track   = d->displayTrack;   // shown only; empty exactly when currentTrack is
     s.artist  = d->currentArtist;
     s.album   = d->currentAlbum;
     s.room    = d->roomName;

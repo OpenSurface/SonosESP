@@ -7,6 +7,7 @@
 #include "battery.h"
 #include "sleep_timer.h"      // format/parse under host test (test/test_sleep_timer)
 #include "sonos_topology.h"   // parser under host test (test/test_topology)
+#include "title_tidy.h"       // displayTrack rules under host test (test/test_title_tidy)
 #include "config.h"
 #include "ui_network_guard.h"
 #include <HTTPClient.h>
@@ -1333,6 +1334,18 @@ bool SonosController::updateTrackInfo() {
 
         // Update values
         dev->currentTrack = newTrack;
+        // The title as every screen shows it, worked out here once so the three
+        // players and the clock faces agree. Not part of `changed` above: track
+        // changes are still judged on the raw title alone. Text work only, no
+        // request; with the switch off it is a plain copy of currentTrack.
+        {
+            const size_t keep = tidyTitles ? title_tidy::tidyLength(newTrack.c_str(), newTrack.length())
+                                           : (size_t)newTrack.length();
+            // Copy, then shorten in place: reuses displayTrack's buffer, so no
+            // new heap block per poll.
+            dev->displayTrack = newTrack;
+            if (keep < newTrack.length()) dev->displayTrack.remove(keep);
+        }
         dev->currentArtist = newArtist;
         dev->currentAlbum = newAlbum;
         dev->albumArtURL = newArtURL;
@@ -2817,6 +2830,7 @@ uint8_t SonosController::learnRoomFromTopology(const sonos_topology::Member& m) 
     d.shuffleMode = false;
     d.repeatMode = "NONE";
     d.currentTrack = "";
+    d.displayTrack = "";
     d.currentArtist = "";
     d.currentAlbum = "";
     d.albumArtURL = "";
