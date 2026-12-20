@@ -406,6 +406,16 @@
 // back under the finger that just tapped it. Same length as SLEEP_SET_SETTLE_MS.
 #define MUTE_SET_SETTLE_MS      3000UL
 
+// Each room's own volume inside a group (the Rooms drawer). Not polled: read
+// once per room when the drawer opens, the group changes or the group slider
+// is let go. A read waits while art, a clock photo or a 500 storm has the
+// link, as the polling task's optional reads do; past this long since it was
+// asked for, the rest are dropped and those rooms keep their slider off.
+#define ROOM_VOL_READ_GIVEUP_MS  15000UL
+// A queued read that has not started within this long is taken as lost (the
+// network task was deleted for an update) and the next request queues another.
+#define ROOM_VOL_QUEUED_STALE_MS 20000UL
+
 // Progress bar and lyric timing (include/position_estimate.h).
 //
 // The bar's value range. At 0-100 it could only move once every hundredth of

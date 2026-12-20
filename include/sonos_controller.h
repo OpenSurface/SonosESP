@@ -28,6 +28,8 @@ typedef enum {
     CMD_SEEK,
     CMD_PLAY_QUEUE_ITEM,
     CMD_SET_DEVICE_VOLUME,   // value = level, value2 = device index
+    CMD_SET_ROOM_VOLUME,     // value = level, value2 = device index; that room only, even in a group
+    CMD_READ_ROOM_VOLUMES,   // reads ONE room of roomVolPending, then queues itself again
     CMD_CLEAR_QUEUE,
     CMD_SET_SLEEP_TIMER      // value = seconds; 0 turns the timer off (issue #173)
 } SonosCommand_e;
@@ -173,6 +175,25 @@ private:
     // One 32-bit word, no lock, like the sleep timer fields above. 0 = never.
     volatile uint32_t muteSetMs       = 0;
 
+    // Each room's own volume inside the selected group, for the Rooms drawer.
+    // Only ever read on request (readRoomVolumes()), never by the polling task.
+    // A level is kept with the address it was read from, so a search that
+    // re-indexes devices[] makes it unknown rather than someone else's.
+    // roomVolPending and both arrays are written under deviceMutex.
+    // roomVolQueuedMs: millis() when a CMD_READ_ROOM_VOLUMES was put in the
+    // command queue, 0 when none is there, so at most one is queued at a time.
+    uint32_t          roomVolPending  = 0;    // device-index bits still to read
+    uint32_t          roomVolBatchMs  = 0;    // when the current reads were asked for
+    volatile uint32_t roomVolQueuedMs = 0;
+    uint32_t          roomVolIp[MAX_SONOS_DEVICES] = {};   // 0 = not known
+    uint8_t           roomVolVal[MAX_SONOS_DEVICES] = {};
+    // The address whose last read got no answer (connect failed or timed out).
+    // An unreachable room costs HTTPClient's 5s connect timeout with
+    // network_mutex held, so only a drawer opening (forget) asks it again.
+    uint32_t          roomVolFailIp[MAX_SONOS_DEVICES] = {};
+    void readNextRoomVolume();       // CMD_READ_ROOM_VOLUMES: one GetVolume
+    void queueRoomVolumeRead();      // put CMD_READ_ROOM_VOLUMES in the queue unless it is there
+
     // Settings > Appearance > "Tidy song titles". Set by the UI, read by
     // updateTrackInfo() when it writes displayTrack. One byte, no lock, like
     // the fields above. On unless the user has turned it off.
@@ -304,6 +325,32 @@ public:
     // a member of a multi-speaker group is moved through its coordinator's
     // GroupRenderingControl, not its own RenderingControl.
     void setDeviceVolume(int deviceIndex, int volume);
+
+    // Each room's own volume inside a group - the Rooms drawer's per-room
+    // sliders. setDeviceVolume() above stays group-aware (Amber's Rooms row
+    // relies on that); this is the other half.
+    //
+    // setRoomVolume(): RenderingControl::SetVolume to that room alone, even
+    // when it is grouped. Queued like every command. The group's own level
+    // then moves on the speaker, and the volume poll reads it as it always does.
+    void setRoomVolume(int deviceIndex, int volume);
+    // readRoomVolumes(): one RenderingControl::GetVolume per bit of `mask`
+    // (device indexes), one room at a time on the network task, each through
+    // sendSOAP() and its spacing. A new call replaces what is still waiting.
+    // `forget` drops the levels already held for those rooms first, so nothing
+    // older than this request is shown, and asks again a room that gave no
+    // answer last time; without it, such a room is skipped (its slider stays
+    // off). UI thread; takes deviceMutex briefly.
+    void readRoomVolumes(uint32_t mask, bool forget);
+    // That room's own level, 0-100, as last read or set; -1 when not known
+    // (never read, the read failed, or the list was re-indexed since).
+    // Read it under deviceMutex.
+    int roomVolume(int index) const {
+        if (index < 0 || index >= deviceCount || index >= MAX_SONOS_DEVICES) return -1;
+        const uint32_t ip = roomVolIp[index];
+        if (ip == 0 || ip != (uint32_t)devices[index].ip) return -1;
+        return roomVolVal[index];
+    }
 
     // Empties the current queue (AVTransport::RemoveAllTracksFromQueue).
     void clearQueue();
