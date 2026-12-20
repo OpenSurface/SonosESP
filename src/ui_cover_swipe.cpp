@@ -50,6 +50,11 @@ static void onPress(lv_event_t* e) {
     lv_obj_t* scr = (lv_obj_t*)lv_event_get_current_target(e);
     s_on_cover = false;
     if ((lv_obj_t*)lv_event_get_target(e) != scr) return;
+    // Screens are not press-locked in LVGL, so a slider the finger slides onto
+    // would take the press over (and set volume / seek on release). Lock the
+    // screen for a press that starts on the cover only; every other press on
+    // the bare screen gets today's behaviour back here.
+    lv_obj_remove_flag(scr, LV_OBJ_FLAG_PRESS_LOCK);
     if (!img_album || lv_obj_get_screen(img_album) != scr) return;
     lv_indev_t* in = lv_indev_active();
     if (!in) return;
@@ -58,6 +63,7 @@ static void onPress(lv_event_t* e) {
     lv_area_t a;
     lv_obj_get_coords(img_album, &a);
     s_on_cover = (p.x >= a.x1 && p.x <= a.x2 && p.y >= a.y1 && p.y <= a.y2);
+    if (s_on_cover) lv_obj_add_flag(scr, LV_OBJ_FLAG_PRESS_LOCK);
 }
 
 static void onGesture(lv_event_t* e) {
