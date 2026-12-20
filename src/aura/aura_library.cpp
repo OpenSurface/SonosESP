@@ -28,6 +28,9 @@
  *     mode; the queue has its own drawer on the player now.
  *   - A failed play stays here and says so, instead of landing on a player that
  *     shows nothing new.
+ *   - A row that plays something queueable carries Add to queue (and Play next
+ *     while the queue is playing, shuffle off) as small buttons of its own. The
+ *     row's tap is untouched: it still replaces the queue and plays.
  */
 #include "ui_common.h"
 #include "ui_fonts.h"
@@ -45,6 +48,10 @@
 #define LIB_ROW_H       56
 #define LIB_ROW_GAP     4
 #define LIB_TEXT_W      620        // row text column: 760 - 64 lead - 76 trailing
+#define LIB_ACT_W       44         // a Play next / Add to queue button (the Rooms add button's size)
+#define LIB_ACT_D       36         // its outlined disc
+#define LIB_ACT_PITCH   48         // each button takes this much off the text column
+#define LIB_ACT_RIGHT   60         // the first one's right edge, in from the row's: 12 + 40 disc + 8
 #define LIB_BAR_X       16
 #define LIB_BAR_Y       384
 #define LIB_BAR_W       768
@@ -61,6 +68,9 @@
 #define LIB_STACK_MAX   8
 #define LIB_TILES_MAX   12
 #define LIB_TILE_LINEIN (-2)       // user_data marker for the synthetic tile
+// AddURIToQueue is not idempotent: a second tap on the same row's button this
+// soon after the first one finished is taken as a bounce, not a request.
+#define LIB_ACT_REPEAT_MS 1500
 
 // Display metadata for the containers Sonos returns at the root, in the order
 // the tiles are laid out. The device's own titles are unusable (it calls the
@@ -117,7 +127,13 @@ typedef struct {
     char id[128];
     char itemXML[2048];
     bool isContainer;
+    uint8_t queueKind;     // LIB_Q_*: what its Play next / Add to queue buttons queue
 } LibItem;
+
+// What a row's Play next / Add to queue would send, by the play call its tap
+// makes. NONE: no buttons (it opens, or it is a live stream).
+enum { LIB_Q_NONE = 0, LIB_Q_PLAYLIST, LIB_Q_CONTAINER, LIB_Q_TRACK };
+enum { LIB_ACT_END = 0, LIB_ACT_NEXT = 1 };   // a button's user_data
 
 // ── Screen state ────────────────────────────────────────────────────────────
 static lv_obj_t* lib_scr        = nullptr;
@@ -409,6 +425,66 @@ static bool rowDescends(const String& xml, const String& id, bool container) {
     return decodeHTMLEntities(md).indexOf("<upnp:class>object.container</upnp:class>") >= 0;
 }
 
+// The row's URI as rowClick() finds it: its own <res>, else the one inside a
+// favourite's r:resMD. Empty when there is none.
+static String rowURI(const String& xml) {
+    String uri = decodeHTMLEntities(sonos.extractXML(xml, "res"));
+    if (uri.length() == 0) {
+        String md = sonos.extractXML(xml, "r:resMD");
+        if (md.length()) uri = sonos.extractXML(decodeHTMLEntities(md), "res");
+    }
+    return uri;
+}
+
+// Whether the row gets Play next / Add to queue, and through which call. The
+// branches are rowClick()'s, so each button queues exactly what a tap would
+// play: a Sonos playlist, a container (favourite albums and playlists - the
+// tap already loads those through AddURIToQueue), or a single track. Rows that
+// open get none, and so does anything live: a station cannot be queued.
+static uint8_t rowQueueKind(const String& xml, const String& id, bool container) {
+    if (container) return (id.startsWith("SQ:") && id.indexOf("/") < 0) ? LIB_Q_PLAYLIST : LIB_Q_NONE;
+    if (rowDescends(xml, id, container)) return LIB_Q_NONE;
+    const String uri = rowURI(xml);
+    if (uri.startsWith("x-rincon-cpcontainer:")) return LIB_Q_CONTAINER;
+    if (uri.length() == 0) return LIB_Q_NONE;
+
+    // A single item: only a track. A favourite's own class is "sonos-favorite";
+    // what it points at is in its r:resMD (as describe() reads it).
+    String cls = sonos.extractXML(xml, "upnp:class");
+    if (cls.indexOf("sonos-favorite") >= 0) {
+        String md = sonos.extractXML(xml, "r:resMD");
+        cls = md.length() ? sonos.extractXML(decodeHTMLEntities(md), "upnp:class") : String();
+    }
+    if (cls.indexOf("musicTrack") < 0) return LIB_Q_NONE;
+    // And never a live source, whatever the class claims: the radio schemes
+    // isRadioURI() knows, line-in, TV, another speaker, Connect/AirPlay, and
+    // aac:// (a live AAC stream as often as not).
+    static const char* const LIVE[] = {
+        "x-sonosapi-stream:", "x-rincon-mp3radio:", "x-sonosapi-radio:", "x-sonosapi-hls:",
+        "hls-radio:", "x-rincon-stream:", "x-sonos-htastream:", "x-rincon:", "x-sonos-vli:", "aac:",
+    };
+    for (const char* p : LIVE)
+        if (uri.startsWith(p)) return LIB_Q_NONE;
+    return LIB_Q_TRACK;
+}
+
+// Why "Play next" cannot do what it says right now, or NULL when it can. It
+// inserts after the current track of the QUEUE, so the queue has to be what
+// is playing - not radio, TV, line-in or a Connect/AirPlay stream - and not be
+// empty. In shuffle the next track played is not the next one in the queue.
+// `uri` is the speaker's currentURI, read by the caller under deviceMutex; the
+// scalars are read lock-free, as the player reads them.
+static const char* playNextBlocked(const String& uri) {
+    SonosDevice* d = sonos.getCurrentDevice();
+    if (!d) return "No speaker selected";
+    if (d->shuffleMode) return "Play next is off in shuffle";
+    if (d->isRadioStation || d->isLineIn || d->isTvAudio ||
+        d->currentTrackNumber <= 0 || d->totalTracks <= 0 || uri.length() == 0 ||
+        uri.startsWith("x-sonos-vli:") || uri.startsWith("x-rincon:"))
+        return "Play next needs the queue playing";
+    return NULL;
+}
+
 static void descend(const String& id, const String& title) {
     if (lib_depth < LIB_STACK_MAX) {
         lib_stk_id[lib_depth]    = lib_cur_id;
@@ -495,9 +571,95 @@ static void rowClick(lv_event_t* e) {
     }
 }
 
+// Play next / Add to queue. The same arguments rowClick() hands the play call,
+// to the enqueue call beside it. Stays in the Library: someone lining up songs
+// usually has more to add. Blocking, like a play, but one request.
+static void actClick(lv_event_t* e) {
+    lv_obj_t* btn = (lv_obj_t*)lv_event_get_current_target(e);
+    lv_obj_t* row = lv_obj_get_parent(btn);
+    LibItem* data = row ? (LibItem*)lv_obj_get_user_data(row) : nullptr;
+    if (!data || data->queueKind == LIB_Q_NONE) return;
+    const bool as_next = (int)(intptr_t)lv_event_get_user_data(e) == LIB_ACT_NEXT;
+
+    static const LibItem* last_item = nullptr;
+    static uint32_t       last_ms   = 0;
+    if (data == last_item && millis() - last_ms < LIB_ACT_REPEAT_MS) return;
+    if (!sonos.getCurrentDevice() || wakeSwallow()) return;
+
+    // The button was drawn for the state when the page loaded; ask again.
+    if (as_next) {
+        String now_uri;
+        SonosDevice* d = sonos.getCurrentDevice();
+        if (sonos.getDeviceMutex() &&
+            xSemaphoreTake(sonos.getDeviceMutex(), pdMS_TO_TICKS(150)) == pdTRUE) {
+            now_uri = d->currentURI;
+            xSemaphoreGive(sonos.getDeviceMutex());
+        }
+        const char* why = playNextBlocked(now_uri);
+        if (why) {
+            hdrRight(why);
+            return;
+        }
+    }
+
+    // Copies: the row's data is PSRAM the row frees on delete.
+    String itemXML = String(data->itemXML);
+    String id      = String(data->id);
+    const uint8_t kind = data->queueKind;
+
+    hdrRight("Adding to queue");
+    paintNow();
+
+    int r = SonosController::ENQUEUE_FAILED;
+    if (kind == LIB_Q_PLAYLIST) {
+        // Decoded, as rowClick() passes it to playPlaylist().
+        String title = sonos.decodeHTML(sonos.extractXML(itemXML, "dc:title"));
+        Serial.printf("[LIBRARY] %s playlist: %s (ID: %s)\n", as_next ? "Play next" : "Add to queue",
+                      title.c_str(), id.c_str());
+        r = sonos.enqueuePlaylist(id.c_str(), title.c_str(), as_next);
+    } else if (kind == LIB_Q_CONTAINER) {
+        // r:resMD still escaped, else the item itself: playContainer()'s input.
+        String uri  = rowURI(itemXML);
+        String meta = sonos.extractXML(itemXML, "r:resMD");
+        if (meta.length() == 0) meta = itemXML;
+        Serial.printf("[LIBRARY] %s container: %s\n", as_next ? "Play next" : "Add to queue", uri.c_str());
+        r = sonos.enqueueContainer(uri.c_str(), meta.c_str(), as_next);
+    } else if (kind == LIB_Q_TRACK) {
+        // r:resMD decoded, else the item itself: playURI()'s input.
+        String uri   = rowURI(itemXML);
+        String resMD = sonos.extractXML(itemXML, "r:resMD");
+        String meta  = resMD.length() ? decodeHTMLEntities(resMD) : itemXML;
+        Serial.printf("[LIBRARY] %s track: %s\n", as_next ? "Play next" : "Add to queue", uri.c_str());
+        r = sonos.enqueueURI(uri.c_str(), meta.c_str(), as_next);
+    }
+    last_item = data;
+    last_ms   = millis();
+
+    if (r == SonosController::ENQUEUE_DONE)        hdrRight(as_next ? "Added to play next" : "Added to queue");
+    else if (r == SonosController::ENQUEUE_UNSURE) hdrRight("Still adding, check the queue");
+    else                                           hdrRight("Could not add to queue");
+}
+
+// A Play next / Add to queue button: the Rooms screen's outlined add disc, in a
+// column left of the play disc. A child of the row with its own CLICKED (LVGL
+// does not bubble it), so a tap on the button never also plays the row, and a
+// tap anywhere else on the row plays it exactly as before.
+static void actAdd(lv_obj_t* row, int right, const char* glyph, int act) {
+    lv_obj_t* t = auraTap(row, -1, -1, LIB_ACT_W, LIB_ACT_W, AU_FILL_NONE, 999, actClick, (void*)(intptr_t)act);
+    lv_obj_align(t, LV_ALIGN_RIGHT_MID, -SX(right), 0);
+    lv_obj_t* d = disc(t, -1, -1, LIB_ACT_D, AU_FILL_NONE);
+    lv_obj_center(d);
+    lv_obj_add_style(d, &aura_st_border, LV_PART_MAIN);
+    lv_obj_set_style_border_width(d, 2, LV_PART_MAIN);
+    lv_obj_center(auraIcon(d, &font_aura_16, AU_ACCENT, glyph));
+}
+
 // One 56 px row: type glyph in a raised square, title over a second line, and a
 // play disc (a tap plays) or a chevron (a tap opens). `now` = what is playing.
-static bool addRow(lv_obj_t* list, const String& xml, bool isContainer, const String& now_uri) {
+// A row that can be queued also gets Add to queue, and Play next when
+// `next_ok` (playNextBlocked() said yes for this page), left of the play disc.
+static bool addRow(lv_obj_t* list, const String& xml, bool isContainer, const String& now_uri,
+                   bool next_ok) {
     String title = sonos.decodeHTML(sonos.extractXML(xml, "dc:title"));
     int idStart = xml.indexOf("id=\"") + 4;
     int idEnd   = xml.indexOf("\"", idStart);
@@ -521,6 +683,9 @@ static bool addRow(lv_obj_t* list, const String& xml, bool isContainer, const St
     const bool opens   = rowDescends(xml, id, isContainer);
     String uri         = decodeHTMLEntities(sonos.extractXML(xml, "res"));
     const bool now     = !isContainer && uri.length() && now_uri.length() && uri == now_uri;
+    data->queueKind    = opens ? LIB_Q_NONE : rowQueueKind(xml, id, isContainer);
+    const int acts     = data->queueKind == LIB_Q_NONE ? 0 : (next_ok ? 2 : 1);
+    const int text_w   = LIB_TEXT_W - acts * LIB_ACT_PITCH;
 
     lv_obj_t* row = auraTap(list, -1, -1, LIB_ROW_W, LIB_ROW_H, now ? AU_FILL_SURFACE : AU_FILL_NONE,
                             16, rowClick, NULL);
@@ -533,11 +698,11 @@ static bool addRow(lv_obj_t* list, const String& xml, bool isContainer, const St
     lv_obj_align(sq, LV_ALIGN_LEFT_MID, SX(8), 0);
     lv_obj_center(auraIcon(sq, &font_aura_24, now ? AU_ACCENT : AU_TEXT2, glyph));
 
-    lv_obj_t* text = auraBox(row, -1, -1, LIB_TEXT_W, LV_SIZE_CONTENT, AU_FILL_NONE, 0);
+    lv_obj_t* text = auraBox(row, -1, -1, text_w, LV_SIZE_CONTENT, AU_FILL_NONE, 0);
     lv_obj_set_flex_flow(text, LV_FLEX_FLOW_COLUMN);
     lv_obj_align(text, LV_ALIGN_LEFT_MID, SX(64), 0);
-    auraLabel(text, &font_text_16, now ? AU_ACCENT : AU_TEXT, title.c_str(), LIB_TEXT_W);
-    if (sub.length()) auraLabel(text, &font_text_14, AU_TEXT3, sub.c_str(), LIB_TEXT_W);
+    auraLabel(text, &font_text_16, now ? AU_ACCENT : AU_TEXT, title.c_str(), text_w);
+    if (sub.length()) auraLabel(text, &font_text_14, AU_TEXT3, sub.c_str(), text_w);
 
     if (opens) {
         lv_obj_t* chev = auraIcon(row, &font_aura_24, AU_TEXT3, AU_IC_CHEV_R);
@@ -547,6 +712,9 @@ static bool addRow(lv_obj_t* list, const String& xml, bool isContainer, const St
         lv_obj_align(d, LV_ALIGN_RIGHT_MID, -SX(12), 0);
         lv_obj_center(auraIcon(d, &font_aura_24, AU_ACCENT, AU_IC_PLAY));
     }
+    // After the text column: playStarting() finds that as child 1.
+    if (acts >= 1) actAdd(row, LIB_ACT_RIGHT, AU_IC_PLUS, LIB_ACT_END);
+    if (acts >= 2) actAdd(row, LIB_ACT_RIGHT + LIB_ACT_PITCH, AU_IC_NEXT, LIB_ACT_NEXT);
     return true;
 }
 
@@ -561,6 +729,8 @@ static int addRows(lv_obj_t* list, const String& didl) {
         now_uri = d->currentURI;
         xSemaphoreGive(sonos.getDeviceMutex());
     }
+    // Play next is offered per page, from the same snapshot. Its tap asks again.
+    const bool next_ok = d && playNextBlocked(now_uri) == NULL;
 
     int searchPos = 0, count = 0;
     while (searchPos < (int)didl.length()) {
@@ -576,7 +746,7 @@ static int addRows(lv_obj_t* list, const String& didl) {
 
         String itemXML = didl.substring(searchPos, endPos + endLen);
         searchPos = endPos + endLen;
-        if (!addRow(list, itemXML, isContainer, now_uri)) break;
+        if (!addRow(list, itemXML, isContainer, now_uri, next_ok)) break;
         count++;
     }
     return count;
