@@ -659,6 +659,9 @@ static void buildTransport(void) {
 // as a Library tap does, so the tile and the line above it say so first.
 static void onPin(lv_event_t* e) {
     if (wakeTap()) return;
+    // A pin was removed since these tiles were built (auraPinPlay() unpins one
+    // that is gone): the indexes are stale until the next sync rebuilds them.
+    if (s_pins_gen != auraPinsGen()) return;
     lv_obj_t* t = (lv_obj_t*)lv_event_get_current_target(e);
     const int i = (int)(intptr_t)lv_event_get_user_data(e);
     auraSetFill(t, AU_FILL_RAISED);

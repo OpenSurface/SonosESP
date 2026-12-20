@@ -106,6 +106,7 @@ uint32_t    auraPinsGen(void);       // changes whenever a pin is added or remov
 // Looks pin i up on the speaker (one Browse of Favorites; more only past 50)
 // and starts it through the Library's own play path. Blocks like a Library
 // tap, so paint a busy state first. nullptr = started, else a line to show.
+// A pin read to the end of Favorites and not found is unpinned (gen changes).
 const char* auraPinPlay(int i);
 
 // ── Settings (aura_settings*.cpp) ───────────────────────────────────────────
