@@ -102,7 +102,13 @@ static void bootWaitHandOver(lv_timer_t* t) {
     lv_timer_delete(t);
     // Auto-dim and the clock count from the player appearing, not from
     // power-on; the wait could otherwise dim the player as it arrives.
-    resetScreenTimeout();
+    // The two halves of resetScreenTimeout(), written out: that call also ends
+    // the quiet restart of an automatic install (otaQuietBootApply), and the
+    // speaker turning up is not someone at the panel. On every other boot this
+    // is the same call. A tap has already woken the screen by the time it
+    // lands here (touch_take_wake_request() in mainAppTask).
+    clock_activity_ms = millis();
+    screenWake();
     bootScreenFinish(scr_main);
 }
 
