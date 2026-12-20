@@ -141,6 +141,12 @@ private:
     // reads it so that default is never written to NVS as "no line-in".
     // Written under deviceMutex; cleared whole when a search rebuilds the list,
     // because a search does read every description.
+    //
+    // Bit 0 is also set by tryLoadCachedDevice() when the boot-time read of the
+    // remembered speaker's description fails: the same state, nobody has the
+    // answer. That write takes no lock - no Sonos task exists yet on that path.
+    //
+    // The battery poll reads it too, through isRoomUnprobed().
     uint32_t lineInUnknownMask = 0;
 
     // Sleep timer (issue #173). The speaker holds the countdown; these hold the
@@ -233,6 +239,16 @@ public:
     void cacheSelectedDevice();        // Save selected device to NVS
     int getDeviceCount() { return deviceCount; }
     bool isDiscovering() const { return discovering; }
+    // True while nobody has read this room's device description: it was learned
+    // from the household topology (refreshGroupTopology), not found by a search
+    // (or, for slot 0 only, the boot-time read of the remembered speaker failed).
+    // Such a room costs no request of its own until it is selected or a search
+    // is run - batteryPollStep() asks this so that learning the household does
+    // not turn into a battery GET per room. Read it under deviceMutex.
+    bool isRoomUnprobed(int index) const {
+        return index >= 0 && index < deviceCount && index < MAX_SONOS_DEVICES &&
+               (lineInUnknownMask & (1UL << index)) != 0;
+    }
     SonosDevice* getDevice(int index);
     SonosDevice* getCurrentDevice();
     SemaphoreHandle_t getDeviceMutex() { return deviceMutex; }  // CR-1: let UI snapshot device fields under the lock

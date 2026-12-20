@@ -904,10 +904,18 @@ bool SonosController::tryLoadCachedDevice() {
         // cache one timed-out request as "no line-in" permanently — and the
         // sentinel below means it would never be retried. Leaving the key unset
         // costs one GET on the next boot instead.
-        if (getRoomName(&devices[0]))
+        if (getRoomName(&devices[0])) {
             prefs.putInt("cached_linein", devices[0].hasLineIn ? 1 : 0);
-        else
+        } else {
+            // Not writing the key here is only half of it: the caller goes
+            // straight on to selectDevice(0), and cacheSelectedDevice() would
+            // write hasLineIn - false, from the failed fetch - as the answer.
+            // Mark slot 0 unknown so it leaves the key unset instead, and the
+            // next boot really does retry. No lock: no Sonos task exists yet
+            // (this runs before startTasks(), on setup() or the deferred task).
+            lineInUnknownMask |= 1UL;
             Serial.println("[SONOS]   Line-in fetch failed - not caching, will retry");
+        }
     } else {
         devices[0].hasLineIn = (cachedLineIn == 1);
     }

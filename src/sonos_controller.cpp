@@ -2598,6 +2598,11 @@ String SonosController::canonicalUuid(const String& uuid) {
 // A learned room has no line-in answer. That comes from its device description,
 // which is deliberately not fetched here: hasLineIn stays at its safe default
 // (false) and lineInUnknownMask records that nobody asked.
+//
+// Nor a battery reading, for the same reason. batteryPollStep() walks devices[],
+// so without a gate every learned room would get its own GET from then on; it
+// skips a learned room (isRoomUnprobed) until that room is selected or a search
+// is run. Until then a learned Roam or Move shows no battery badge in Rooms.
 // ============================================================================
 namespace {
 
