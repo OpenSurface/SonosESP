@@ -593,6 +593,46 @@ void SonosController::setDeviceVolume(int deviceIndex, int vol) {
     xQueueSend(commandQueue, &cmd, 0);
 }
 
+void SonosController::setRoomVolume(int deviceIndex, int vol) {
+    vol = constrain(vol, 0, 100);
+    CommandRequest_t cmd = { CMD_SET_ROOM_VOLUME, vol, deviceIndex };
+    if (xQueueSend(commandQueue, &cmd, 0) != pdTRUE)
+        Serial.println("[GVOL] Command queue full - room volume not sent");
+}
+
+void SonosController::readRoomVolumes(uint32_t mask, bool forget) {
+    if (!deviceMutex || xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(100)) != pdTRUE) {
+        Serial.println("[GVOL] Room volumes not read: device lock busy");
+        return;
+    }
+    if (forget) {
+        for (int i = 0; i < MAX_SONOS_DEVICES; i++)
+            if (mask & (1UL << i)) roomVolIp[i] = 0;
+    }
+    roomVolPending = mask;
+    roomVolBatchMs = millis();
+    xSemaphoreGive(deviceMutex);
+    if (!mask) return;
+    Serial.printf("[GVOL] Reading %d room volume(s), one at a time (rooms 0x%08lx)\n",
+                  __builtin_popcount(mask), (unsigned long)mask);
+    queueRoomVolumeRead();
+}
+
+// At most one CMD_READ_ROOM_VOLUMES waits in the queue, so a 5-room group takes
+// one slot of the 10, not five, and a Play tapped meanwhile waits behind one
+// GetVolume at most. processCommand() clears the stamp as it takes the command.
+void SonosController::queueRoomVolumeRead() {
+    const uint32_t q = roomVolQueuedMs;
+    if (q != 0 && millis() - q < ROOM_VOL_QUEUED_STALE_MS) return;
+    CommandRequest_t cmd = { CMD_READ_ROOM_VOLUMES, 0, 0 };
+    if (xQueueSend(commandQueue, &cmd, 0) == pdTRUE) {
+        const uint32_t now = millis();
+        roomVolQueuedMs = now ? now : 1;
+    } else {
+        Serial.println("[GVOL] Command queue full - room volumes not read this time");
+    }
+}
+
 void SonosController::clearQueue() {
     CommandRequest_t cmd = { CMD_CLEAR_QUEUE, 0, 0 };
     xQueueSend(commandQueue, &cmd, 0);
@@ -1475,6 +1515,101 @@ bool SonosController::updateVolume() {
     return false;
 }
 
+// CMD_READ_ROOM_VOLUMES: one room's own volume, then the command queues itself
+// again while rooms are left, so user commands queued meanwhile go in between.
+// RenderingControl::GetVolume is per speaker whether or not it is grouped -
+// the same call updateVolume() makes for a room on its own.
+void SonosController::readNextRoomVolume() {
+    if (roomVolPending == 0) return;     // replaced or emptied since this was queued
+    // A search rewrites devices[] and re-indexes it; the drawer asks again after.
+    if (discovering) {
+        if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+            roomVolPending = 0;
+            xSemaphoreGive(deviceMutex);
+        }
+        Serial.println("[GVOL] Room volume reads dropped: a search is running");
+        return;
+    }
+    // Stand off as the polling task's optional reads do: not while art or a
+    // clock photo has the link, nor inside a 500 storm. Wait a poll interval
+    // and go round again, up to ROOM_VOL_READ_GIVEUP_MS.
+    const unsigned long last500 = last_transient_500_ms;
+    const bool in_500 = last500 > 0 && millis() - last500 < SDIO_STORM_COOLDOWN_MS;
+    if (art_download_in_progress || clock_photo_in_progress || in_500) {
+        if (millis() - roomVolBatchMs > ROOM_VOL_READ_GIVEUP_MS) {
+            if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+                roomVolPending = 0;
+                xSemaphoreGive(deviceMutex);
+            }
+            Serial.printf("[GVOL] Gave up reading room volumes: link busy (art_dl=%d photo=%d 500=%d)"
+                          " - rooms not read show no slider\n",
+                          (int)art_download_in_progress, (int)clock_photo_in_progress, (int)in_500);
+            return;
+        }
+        vTaskDelay(pdMS_TO_TICKS(POLL_BASE_INTERVAL_MS));
+        queueRoomVolumeRead();
+        return;
+    }
+
+    int idx = -1;
+    uint32_t ip = 0;
+    char name[40] = "";
+    bool more = false;
+    if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50)) != pdTRUE) {
+        queueRoomVolumeRead();           // busy for a moment; try again
+        return;
+    }
+    for (int i = 0; i < deviceCount && i < MAX_SONOS_DEVICES; i++) {
+        if (roomVolPending & (1UL << i)) { idx = i; break; }
+    }
+    if (idx >= 0) {
+        roomVolPending &= ~(1UL << idx);
+        ip = (uint32_t)devices[idx].ip;
+        strlcpy(name, devices[idx].roomName.c_str(), sizeof(name));
+        more = roomVolPending != 0;
+    } else {
+        roomVolPending = 0;              // only bits past the end of the list were left
+    }
+    xSemaphoreGive(deviceMutex);
+    if (idx < 0) return;
+
+    int code = 0;
+    String resp = sendSOAP(&devices[idx], "RenderingControl", "GetVolume",
+                           "<InstanceID>0</InstanceID><Channel>Master</Channel>", &code);
+    // Only a plain 0-100. toInt() reads a missing or garbled value as 0, and a
+    // made-up 0 would put a slider at silence that the room is not at.
+    int vol = -1;
+    if (resp.length() > 0) {
+        String v = extractXML(resp, "CurrentVolume");
+        v.trim();
+        bool digits = v.length() > 0 && v.length() <= 3;
+        for (unsigned i = 0; digits && i < v.length(); i++) digits = isDigit(v[i]);
+        if (digits && v.toInt() <= 100) vol = v.toInt();
+    }
+
+    bool stored = false;
+    if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+        // Still the same speaker in that slot: a search may have run meanwhile.
+        if (idx < deviceCount && (uint32_t)devices[idx].ip == ip) {
+            if (vol >= 0) {
+                roomVolVal[idx] = (uint8_t)vol;
+                roomVolIp[idx]  = ip;
+                stored = true;
+            } else {
+                roomVolIp[idx] = 0;
+            }
+        }
+        xSemaphoreGive(deviceMutex);
+    }
+    if (stored)
+        Serial.printf("[GVOL] %s (%s): own volume %d\n", name, IPAddress(ip).toString().c_str(), vol);
+    else
+        Serial.printf("[GVOL] %s (%s): no reading (HTTP %d) - no slider for it\n",
+                      name, IPAddress(ip).toString().c_str(), code);
+
+    if (more) queueRoomVolumeRead();
+}
+
 // True for MUTE_SET_SETTLE_MS after the panel's own mute command. The stamp is
 // read BEFORE millis(): the UI and network tasks write it, and read the other
 // way round a stamp landing in between makes the subtraction wrap to "long ago".
@@ -1748,6 +1883,9 @@ static const char* composePlayMode(bool shuffle, const String& repeat) {
 }
 
 void SonosController::processCommand(CommandRequest_t* cmd) {
+    // Taken off the queue: before the early return below, so a read dropped
+    // there does not leave queueRoomVolumeRead() thinking one still waits.
+    if (cmd->type == CMD_READ_ROOM_VOLUMES) roomVolQueuedMs = 0;
     SonosDevice* dev = getCurrentDevice();
     if (!dev) return;
 
@@ -1848,6 +1986,60 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
             }
             break;
         }
+
+        case CMD_SET_ROOM_VOLUME: {
+            // One room on its own, grouped or not: its own RenderingControl,
+            // with <Channel> - the call CMD_SET_DEVICE_VOLUME above makes for a
+            // room that stands alone. No refreshGroupTopology(): nothing here
+            // depends on the group. target->volume is left alone: for the
+            // selected room it holds the GROUP level while grouped, and the
+            // volume poll reads the group's new level within POLL_VOLUME_MODULO.
+            const int idx = cmd->value2;
+            SonosDevice* target = getDevice(idx);
+            if (!target || idx >= MAX_SONOS_DEVICES) break;
+            uint32_t ip = 0;
+            char name[40] = "";
+            if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50))) {
+                ip = (uint32_t)target->ip;
+                strlcpy(name, target->roomName.c_str(), sizeof(name));
+                xSemaphoreGive(deviceMutex);
+            } else {
+                ip = (uint32_t)target->ip;
+            }
+            snprintf(args, sizeof(args),
+                "<InstanceID>0</InstanceID><Channel>Master</Channel><DesiredVolume>%d</DesiredVolume>",
+                cmd->value);
+            int code = 0;
+            sendSOAP(target, "RenderingControl", "SetVolume", args, &code);
+            const bool ok = (code == 200);
+            if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50))) {
+                if (idx < deviceCount && (uint32_t)devices[idx].ip == ip) {
+                    if (ok) {
+                        roomVolVal[idx] = (uint8_t)cmd->value;
+                        roomVolIp[idx]  = ip;
+                    } else {
+                        // Not known what it holds now: read it back, so its
+                        // slider shows the truth or goes.
+                        roomVolPending |= (1UL << idx);
+                        roomVolBatchMs = millis();
+                    }
+                }
+                xSemaphoreGive(deviceMutex);
+            }
+            if (ok) {
+                Serial.printf("[GVOL] Set %s (%s) to %d on its own\n",
+                              name, IPAddress(ip).toString().c_str(), cmd->value);
+            } else {
+                Serial.printf("[GVOL] Set %s (%s) to %d failed (HTTP %d) - reading it back\n",
+                              name, IPAddress(ip).toString().c_str(), cmd->value, code);
+                queueRoomVolumeRead();
+            }
+            break;
+        }
+
+        case CMD_READ_ROOM_VOLUMES:
+            readNextRoomVolume();
+            break;
 
         case CMD_CLEAR_QUEUE:
             sendSOAP(transportTarget(), "AVTransport", "RemoveAllTracksFromQueue", "<InstanceID>0</InstanceID>");
