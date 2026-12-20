@@ -310,11 +310,16 @@ needs to be online first.
 
 ## Wi-Fi won't connect
 
-**First: nothing asks you for Wi-Fi.** On a fresh install, the start-up screen
-shows **Wi-Fi: Not configured** and then **No speakers found**. That's
-expected. To connect, tap **Wi-Fi settings** (or the **gear**, then
-**Network**), tap **Change**, then **Scan**, pick your network, type the
-password and tap **Connect**.
+**First: start from the first screen.** On a fresh install, the start-up screen
+shows **Wi-Fi: Not configured**, and then the Aura player shows **Wi-Fi is not
+set up**. Tap **Set up Wi-Fi**. The network list opens already scanning. Pick
+your network, type the password and tap **Connect**. If the panel has a Wi-Fi
+saved but cannot join it, the screen says **Wi-Fi is not connected** and the
+button reads **Choose Wi-Fi**. It keeps trying to reconnect by itself, so if
+your network changed, choose it again. On Immersive and Amber, or any time
+later, use the **gear**, then **Network**, tap **Change**, then **Scan**.
+After a successful join from the first screen, the panel looks for your
+speakers by itself, which takes about 20 seconds.
 
 **What the messages mean**
 
@@ -368,10 +373,11 @@ all. For a real connection problem, a serial log is far more useful.
 
 **Quick checks**
 
-1. **Search for them.** The panel doesn't search by itself on a fresh install.
-   Tap **Search again**, on the **No speakers found** screen or in
-   **Settings → Network**. Wait about 20 seconds while the button fills, then
-   **tap a room** in Rooms to choose it.
+1. **Search for them.** After you join Wi-Fi from the **Set up Wi-Fi** screen
+   on Aura, the panel searches once by itself. If that found nothing, or you
+   joined some other way, tap **Search again**, on the **No speakers found**
+   screen or in **Settings → Network**. Wait about 20 seconds while the button
+   fills, then **tap a room** in Rooms to choose it.
 2. **Check the panel is on Wi-Fi.** The start-up screen's Wi-Fi line, or
    **Settings → Network**, shows it.
 3. **Same network.** The panel and your speakers must be on the same network.
@@ -421,6 +427,10 @@ be controlled on its own. Choose the room they belong to.
 
 - Some sources simply don't provide artwork; radio stations often have none.
 - A placeholder music note means "no artwork available", not a fault.
+- Covers that carry embedded photo data (EXIF or a colour profile) used to
+  fall back to the placeholder. They now display.
+- If Wi-Fi dropped just as a track changed, the cover is fetched a few seconds
+  after Wi-Fi comes back. It no longer waits for the next track.
 - Very large images are skipped on purpose, to protect memory.
 - Occasional misses after a long time running are usually memory pressure. A
   restart (**Settings → System → Restart**) brings it back.
@@ -442,7 +452,9 @@ be controlled on its own. Choose the room they belong to.
 **Why some songs never get lyrics**
 
 - Matching uses the artist and title that Sonos reports. Live versions,
-  remasters and titles with extra text often don't match.
+  remasters and titles with extra text often don't match. With **Tidy song
+  titles** on, the panel shows a shorter title but still looks up lyrics with
+  the full one from Sonos, so that switch does not change what is found.
 - Radio, line-in and TV audio have no lyrics.
 
 ---
@@ -461,6 +473,10 @@ The progress bar stops, or the update needs several tries.
   The download is long, and a weak signal is the usual culprit.
 - **Try again** from **Settings → System**. If it gave up, the panel restarts
   on the version you already had, so nothing is lost.
+- **Automatic updates try each version once.** If you turned on **Install
+  updates automatically** and an install failed or rolled back, the panel will
+  not try that version again by itself. It shows the usual **Version X is
+  ready** popup instead. Install it by hand from **Settings → System**.
 
 **What the messages mean**
 
@@ -525,6 +541,7 @@ reporting:**
 | **Low memory (self-restart)** · **Low memory after reconnect** | The memory Wi-Fi needs ran low, and the panel restarted to recover |
 | **Wi-Fi did not reconnect** | Wi-Fi stayed down, and the panel restarted to try again |
 | **Update failed, recovered** | An update didn't complete, and the panel restarted on the version it had |
+| **Update rolled back** | A new version could not start its display or touch, so the panel restarted by itself and went back to the previous version. Please [open an issue](https://github.com/OpenSurface/SonosESP/issues) with the version you installed |
 
 Everything else is expected: **You restarted it**, **Firmware update**,
 **Screen setup** (the 7-inch screen check), **Powered on**, **Reset button**,
@@ -561,8 +578,9 @@ To wipe everything (Wi-Fi, speaker choice, theme, clock and display settings):
 2. Pick your panel, then your chip revision (4-inch) or board version
    (7-inch).
 3. When it asks, choose to **erase the device**.
-4. After installing, set up Wi-Fi again (**Wi-Fi settings → Change → Scan**),
-   then tap **Search again** and pick your room in Rooms. On a 7-inch, the
+4. After installing, set up Wi-Fi again (tap **Set up Wi-Fi**; the panel then
+   looks for your speakers by itself), and pick your room in Rooms. If it finds
+   none, tap **Search again**. On a 7-inch, the
    screen check runs again first.
 
 There's no reset button in the panel's own settings, so this is also the way

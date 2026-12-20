@@ -75,6 +75,36 @@ default. For the clock, turn on **Clock on the player** in
 **Settings → Appearance**. On Amber the two switches take turns: turning one
 on turns the other off. With both off, the shelf shows Next up.
 
+## Swipe the cover to skip
+
+On all three players you can swipe left on the album cover to skip to the next
+track, or right to go back. It does the same as the next and previous buttons.
+Up and down swipes do nothing, and neither do swipes on the clock faces.
+
+It only works when the skip buttons are usable. It does nothing for radio, TV
+or line-in, or when nothing is playing. If the same touch woke a dimmed screen
+at night, that swipe only wakes it. The panel takes one swipe skip every 1.5
+seconds. Drags that start on a slider, a button or a drawer are not swipes.
+
+## Tidy song titles
+
+**Settings → Appearance → Tidy song titles** is on by default. It hides the
+release tags that streaming services add to the end of a title, so
+"Here Comes the Sun - Remastered 2019" shows as "Here Comes the Sun", and
+"Wish You Were Here (2011 Remaster)" as "Wish You Were Here". Tags such as
+" - Single Version", " - Radio Edit", " [Deluxe Edition]" and " (Mono)" go too.
+It applies to the title on all three players, the clock faces, the
+**Playing** line in Rooms and the radio view.
+
+Anything that names a different recording or performer is always kept:
+"Live at ...", "feat. ...", "Acoustic", "Remix", "Demo", "Instrumental". Only
+tags at the very end are removed. A title made only of such a tag is left
+whole. The **Next up** line and the queue list still show the full title, so a
+song can show a tag there and lose it once it plays. The lyrics lookup and the
+speaker still use the full original title. Turn the switch off to get the
+titles exactly as Sonos sends them. On Immersive the switch follows **Synced
+lyrics**, because that player has no **Clock on the player** row.
+
 ## Rooms, Queue and Sleep
 
 These open **over** the player instead of replacing it, so the controls stay
@@ -87,7 +117,18 @@ in reach. Tap outside one, or its **×**, to close it.
   to split your group. **Find my other speakers** (or **Search again**, once
   several rooms are known) looks for speakers the panel hasn't seen yet.
   **Settings → Speakers** shows the same list.
-- **Queue**: tap the queue icon under the cover. Tap a track to play it. The
+
+  When the room you control is in a group, a small volume slider for each
+  room of the group appears under the group volume, so you can turn one room
+  down without moving the others. It is in this Rooms drawer only, not in
+  **Settings → Speakers** and not in Amber's own Rooms. The levels are read
+  when Rooms opens, when the group changes and after you let go of the group
+  slider, so a change made in the Sonos app shows the next time you open Rooms.
+  A room that cannot be reached has a greyed-out slider showing **--**. Moving
+  a room's slider changes only that room.
+- **Queue**: tap the queue icon under the cover. Tap a track to play it. You
+  can add to it from the Library with **Add to queue** and **Play next** (see
+  [Music sources](/guide/sources#add-to-queue-and-play-next)). The
   footer has **Shuffle** and **Clear**. Clear turns into **Sure?** and needs a
   second tap, because it empties the queue for everyone using that speaker.
 - **Sleep timer**: tap the timer button, the last in the bottom row. Pick 15,

@@ -16,8 +16,10 @@ was the Sources screen in Settings.)
 
 - Tap the **Library** button on the player, between the room name and the
   gear.
-- When nothing is playing, the player offers **Open library** and
-  **Favorites**.
+- When nothing is playing, the Aura player offers **Open library** and
+  **Favorites**. **Favorites** opens the Library straight on your Favorites
+  list. If you have pinned favourites (see below), they take the place of
+  these two buttons, and the Library button at the top is still there.
 - While a radio station plays, tap the line under the cover.
 
 Tap a tile to open it, and keep tapping to go deeper. When you tap something
@@ -47,13 +49,72 @@ Anything Sonos adds in future still appears, under the name Sonos gives it.
 | **Line-In** | Play what is plugged in. Only shown when the selected speaker has an audio input |
 
 The queue is not in the Library. It has its own drawer on the player: tap
-the queue icon under the cover.
+the queue icon under the cover. The Library can add to it, though. See
+[Add to queue and Play next](#add-to-queue-and-play-next).
 
 When a speaker plays from its line-in, or a soundbar plays from the TV, the
 player shows **Line In** or **TV Audio**, with a **LINE-IN** or **TV** mark
 where the cover would be and "Playing from the Line-In input" or "Playing
 from the TV input" under the title. There's no track or artwork to show in
 either case.
+
+## Pinned favourites
+
+You can pin up to six of your favourites, so the ones you play most are one tap
+away.
+
+1. Open **Library**, then **Favorites**.
+2. Each favourite that plays has a star just left of its play button. Tap the
+   star to pin it. It turns the accent colour. Tap it again to unpin. Favourites
+   that open a folder have no star.
+3. A seventh pin is refused with **Up to 6 pins. Unpin one first.**
+
+Pins show in two places:
+
+- At the top of the Library home, as tiles above the source tiles, on all
+  three player themes.
+- On the player itself, as buttons in place of **Open library** and
+  **Favorites**, on the **Aura** theme only, and only when nothing is loaded.
+  They do not show while music is playing, on Immersive or Amber, or on the
+  clock faces.
+
+Tap a pin and the panel reads your Favorites list from the speaker, finds that
+favourite and starts it. It shows **Starting playback** meanwhile.
+
+A pin keeps only the favourite's name, and it finds the favourite again by
+name each time. If you rename or delete it in the Sonos app, the panel says
+**No longer in your favorites. Unpinned.** and plays nothing. If the favourite
+has dropped too far down a very long list, you get **Too far down your
+favorites** and the pin stays. If the speaker does not answer, the pin stays
+too. Pins are kept through restarts and updates.
+
+## Add to queue and Play next
+
+Rows that play a Sonos playlist, a favourite album or playlist, or a single
+track have up to two small extra buttons, to the left of the play button:
+
+- **+** (**Add to queue**) puts it at the end of the queue. It never interrupts
+  what is playing, and works even while radio or TV is on.
+- The **next** button (**Play next**) puts it straight after the song that is
+  playing now. It only shows while the speaker is playing from its queue and
+  shuffle is off. If that changes before you tap it, the top right says
+  **Play next is off in shuffle** or **Play next needs the queue playing**, and
+  nothing is sent.
+
+Tapping the row itself still replaces the queue and starts playing at once.
+Radio stations, other live streams (TV, line-in, AirPlay) and rows that open
+a folder have no buttons. That includes Music Library artists and albums, but
+the tracks inside them do.
+
+The result shows at the top right: **Adding to queue**, then **Added to queue**
+or **Added to play next**. **Still adding, check the queue** means the speaker
+was slow to answer, and **Could not add to queue** means it refused. You stay in
+the Library, so you can add more.
+
+The queue drawer shows the new order the next time you open it. The **Next up**
+line on the player can show the old next track for up to a minute, until the
+queue is read again or the track changes. You cannot remove or reorder tracks
+from the Library. Use the queue drawer to clear it or shuffle.
 
 ## Streaming services
 
