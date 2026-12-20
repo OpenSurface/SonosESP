@@ -369,6 +369,7 @@ void buildImmersivePlayer() {
     lv_obj_set_style_bg_color(scr_main, COL_BG, 0);   // until the first art colour lands
     lv_obj_set_scrollable(scr_main, false);
     lv_obj_add_event_cb(scr_main, im_screen_deleted, LV_EVENT_DELETE, NULL);
+    coverSwipeAttach(scr_main, nullptr);   // swipe on the cover to skip
 
     // Created for API compatibility only — this theme paints a solid backdrop, so
     // themeUsesBlurBg() keeps the blurred-art upload off and this stays hidden.

@@ -1158,6 +1158,10 @@ void buildAuraPlayer(void) {
     scr_main = s_scr;
     lv_obj_add_event_cb(s_scr, onScreenDelete, LV_EVENT_DELETE, nullptr);
     lv_obj_add_event_cb(s_scr, onScreenLoad, LV_EVENT_SCREEN_LOAD_START, nullptr);
+    // Swipe on the cover to skip. Gated on this file's own transport, not the
+    // parked btn_prev / btn_next sinks, which the mode handlers unhide.
+    static CoverSwipeButtons swipe = { &s_prev, &s_next };
+    coverSwipeAttach(s_scr, &swipe);
 
     // Created for the contract (shared code hides/unhides it); never given a
     // source: nothing generates a blurred backdrop any more.
