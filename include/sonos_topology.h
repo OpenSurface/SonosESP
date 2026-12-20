@@ -65,10 +65,157 @@ struct Group {
     uint16_t memberCount;
 };
 
+// One <ZoneGroupMember>, with enough to turn a member the panel has never met
+// into a room: the household reply names every room and says where it lives,
+// so the Rooms list does not have to wait for a broadcast search to fill.
+//
+// zoneName and host are only as good as the buffer they point into. Parse a
+// buffer decoded WITHOUT lowercasing (decodeInPlace(buf, len, false)) and the
+// name keeps the spelling the user gave the room; parse a lowercased one and it
+// comes back lowercased. The name is still entity-encoded once ("Kitchen &amp;
+// Lounge"): the payload is a document inside a document, and decodeInPlace only
+// peels the outer layer.
+struct Member {
+    Slice   uuid;        // UUID="..."
+    Slice   zoneName;    // ZoneName="..."; len 0 when absent
+    Slice   host;        // the host in Location="http://HOST:1400/..."; len 0 when absent
+    bool    invisible;   // Invisible="1": a stereo pair's second speaker, a bonded sub, a Boost
+    uint8_t satellites;  // nested <Satellite> children (sub, surrounds) - never members
+};
+
+// ---------------------------------------------------------------------------
+// Small pure helpers
+// ---------------------------------------------------------------------------
+inline char asciiLower(char c) {
+    return (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c;
+}
+
+inline bool asciiSpace(char c) {
+    return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\v' || c == '\f';
+}
+
+// First index >= from at which the LOWERCASE `needle` occurs in buf, ignoring
+// ASCII case in buf. (size_t)-1 when there is none.
+inline size_t findFold(const char* buf, size_t len, size_t from,
+                       const char* needle, size_t nlen) {
+    if (!buf || nlen == 0 || from >= len || len - from < nlen) return (size_t)-1;
+    for (size_t i = from; i + nlen <= len; i++) {
+        size_t j = 0;
+        while (j < nlen && asciiLower(buf[i + j]) == needle[j]) j++;
+        if (j == nlen) return i;
+    }
+    return (size_t)-1;
+}
+
+// Room names compared the way discovery's dedup compares them: surrounding
+// whitespace dropped, ASCII case ignored. Allocation-free, so it can run under
+// a lock over every known room.
+inline bool roomNameEquals(const char* a, size_t na, const char* b, size_t nb) {
+    if (!a || !b) return false;
+    while (na > 0 && asciiSpace(a[0]))      { a++; na--; }
+    while (na > 0 && asciiSpace(a[na - 1])) { na--; }
+    while (nb > 0 && asciiSpace(b[0]))      { b++; nb--; }
+    while (nb > 0 && asciiSpace(b[nb - 1])) { nb--; }
+    return uuidEquals(a, na, b, nb);   // length + ASCII-folded bytes; nothing id-specific
+}
+
+// Strict dotted quad: four decimal parts of 1-3 digits, each 0-255, nothing
+// before, between or after. A host name, an IPv6 literal or a truncated
+// address is refused rather than guessed at.
+inline bool parseIPv4(const char* s, size_t n, uint8_t out[4]) {
+    if (!s || !out) return false;
+    size_t i = 0;
+    for (int part = 0; part < 4; part++) {
+        if (part > 0) {
+            if (i >= n || s[i] != '.') return false;
+            i++;
+        }
+        int v = 0, digits = 0;
+        while (i < n && s[i] >= '0' && s[i] <= '9') {
+            if (++digits > 3) return false;
+            v = v * 10 + (s[i] - '0');
+            i++;
+        }
+        if (digits == 0 || v > 255) return false;
+        out[part] = (uint8_t)v;
+    }
+    return i == n;
+}
+
+// The host of a URL: what sits between "://" and the next ':' or '/'. With no
+// scheme the host is taken from the start. Points into `url`.
+inline Slice locationHost(const char* url, size_t n) {
+    Slice out;
+    out.ptr = url;
+    out.len = 0;
+    if (!url) return out;
+    size_t s = 0;
+    for (size_t i = 0; i + 2 < n; i++) {
+        if (url[i] == ':' && url[i + 1] == '/' && url[i + 2] == '/') { s = i + 3; break; }
+    }
+    size_t e = s;
+    while (e < n && url[e] != ':' && url[e] != '/') e++;
+    out.ptr = url + s;
+    out.len = (e - s) <= 0xFFFF ? (uint16_t)(e - s) : 0;
+    return out;
+}
+
+// Reads the attributes of ONE <ZoneGroupMember> open tag into `m`: ZoneName,
+// Location (kept as its host) and Invisible. `from` is the first character
+// after the element name; nothing at or past `limit` is read.
+//
+// Walks name="value" pairs and honours the quotes, so a value is never searched
+// for another attribute's name and a '>' inside a value does not end the tag.
+// Returns the index of the '>' that closes the tag, or `limit` when the tag
+// never closed (a response cut short) - whatever was read by then stays.
+inline size_t readMemberAttrs(const char* buf, size_t from, size_t limit, Member& m) {
+    auto nameIs = [&](size_t s, size_t e, const char* lit) -> bool {
+        size_t n = cstrLen(lit);
+        if (e - s != n) return false;
+        for (size_t k = 0; k < n; k++) if (asciiLower(buf[s + k]) != lit[k]) return false;
+        return true;
+    };
+
+    size_t i = from;
+    while (i < limit) {
+        char c = buf[i];
+        if (c == '>') return i;
+        if (asciiSpace(c) || c == '/') { i++; continue; }
+
+        size_t ns = i;
+        while (i < limit && buf[i] != '=' && buf[i] != '>' && !asciiSpace(buf[i])) i++;
+        size_t ne = i;
+        while (i < limit && asciiSpace(buf[i])) i++;
+        if (i >= limit || buf[i] != '=') continue;   // a bare name: look again from here
+        i++;
+        while (i < limit && asciiSpace(buf[i])) i++;
+        if (i >= limit) break;
+        char q = buf[i];
+        if (q != '"' && q != '\'') continue;         // unquoted values never occur here
+        size_t vs = ++i;
+        while (i < limit && buf[i] != q) i++;
+        if (i >= limit) break;                       // the value never closed
+        size_t ve = i++;
+
+        if (nameIs(ns, ne, "zonename")) {
+            m.zoneName.ptr = buf + vs;
+            m.zoneName.len = (ve - vs) <= 0xFFFF ? (uint16_t)(ve - vs) : 0;
+        } else if (nameIs(ns, ne, "location")) {
+            m.host = locationHost(buf + vs, ve - vs);
+        } else if (nameIs(ns, ne, "invisible")) {
+            m.invisible = (ve - vs == 1 && buf[vs] == '1');
+        }
+    }
+    return limit;
+}
+
 // ---------------------------------------------------------------------------
 // parseZoneGroups
 // ---------------------------------------------------------------------------
-// `buf` must already be entity-decoded and ASCII-lowercased (see decodeInPlace).
+// `buf` must already be entity-decoded (see decodeInPlace). Element and
+// attribute names are matched ignoring ASCII case, so the result is the same
+// whether or not the caller also lowercased the buffer - which it must NOT do
+// when it wants room names back in the spelling the user gave them.
 //
 // Members are the <ZoneGroupMember> elements only. A home-theatre member carries
 // nested <Satellite UUID="..."/> children for its sub and surrounds; scanning for
@@ -76,26 +223,26 @@ struct Group {
 // report as a four-speaker group. Each element's attributes are read up to its
 // first '>', so satellites are never mistaken for members.
 //
+// Two ways to ask, one implementation: `ids` receives each member's UUID alone,
+// `details` the UUID plus its name, address and flags (see Member). Either may
+// be null, not both.
+//
 // Returns the number of groups written (never more than maxGroups).
-inline int parseZoneGroups(const char* buf, size_t len,
-                           Group* groups, int maxGroups,
-                           Slice* members, int maxMembers) {
-    if (!buf || !groups || !members || maxGroups <= 0 || maxMembers <= 0) return 0;
+inline int parseZoneGroupsImpl(const char* buf, size_t len,
+                               Group* groups, int maxGroups,
+                               Slice* ids, Member* details, int maxMembers) {
+    if (!buf || !groups || (!ids && !details) || maxGroups <= 0 || maxMembers <= 0) return 0;
 
-    const char kGroupOpen[]  = "<zonegroup ";
-    const char kGroupClose[] = "</zonegroup>";
-    const char kMemberOpen[] = "<zonegroupmember ";
-    const char kCoordAttr[]  = "coordinator=\"";
-    const char kUuidAttr[]   = "uuid=\"";
+    const char kGroupOpen[]   = "<zonegroup ";
+    const char kGroupClose[]  = "</zonegroup>";
+    const char kMemberOpen[]  = "<zonegroupmember ";
+    const char kMemberClose[] = "</zonegroupmember>";
+    const char kSatOpen[]     = "<satellite ";
+    const char kCoordAttr[]   = "coordinator=\"";
+    const char kUuidAttr[]    = "uuid=\"";
 
     auto find = [&](size_t from, const char* needle, size_t nlen) -> size_t {
-        if (nlen == 0 || from >= len || len - from < nlen) return (size_t)-1;
-        for (size_t i = from; i + nlen <= len; i++) {
-            size_t j = 0;
-            while (j < nlen && buf[i + j] == needle[j]) j++;
-            if (j == nlen) return i;
-        }
-        return (size_t)-1;
+        return findFold(buf, len, from, needle, nlen);
     };
 
     int groupCount = 0;
@@ -139,8 +286,41 @@ inline int parseZoneGroups(const char* buf, size_t len,
             while (ue < mend && buf[ue] != '"') ue++;
             if (ue <= us) continue;
 
-            members[memberTotal].ptr = buf + us;
-            members[memberTotal].len = (uint16_t)(ue - us);
+            if (ids) {
+                ids[memberTotal].ptr = buf + us;
+                ids[memberTotal].len = (uint16_t)(ue - us);
+            }
+            if (details) {
+                Member& d = details[memberTotal];
+                d.uuid.ptr     = buf + us;
+                d.uuid.len     = (uint16_t)(ue - us);
+                d.zoneName.ptr = buf + mstart;
+                d.zoneName.len = 0;
+                d.host.ptr     = buf + mstart;
+                d.host.len     = 0;
+                d.invisible    = false;
+                d.satellites   = 0;
+
+                // Its own walk of the open tag, bounded by the group and not by
+                // `mend`: `mend` is the first '>' of any kind, and a room named
+                // "A > B" would cut the name short there.
+                size_t tagEnd = readMemberAttrs(buf, mstart + sizeof(kMemberOpen) - 1, ge, d);
+
+                // Satellites, counted for the log only. A self-closed member
+                // ("... />") has none; otherwise they sit between the open tag
+                // and its </ZoneGroupMember>.
+                if (tagEnd < ge && tagEnd > mstart && buf[tagEnd - 1] != '/') {
+                    size_t close = find(tagEnd, kMemberClose, sizeof(kMemberClose) - 1);
+                    if (close == (size_t)-1 || close > ge) close = ge;
+                    size_t ss = tagEnd;
+                    while (true) {
+                        size_t hit = find(ss, kSatOpen, sizeof(kSatOpen) - 1);
+                        if (hit == (size_t)-1 || hit >= close) break;
+                        if (d.satellites < 255) d.satellites++;
+                        ss = hit + sizeof(kSatOpen) - 1;
+                    }
+                }
+            }
             memberTotal++;
             g.memberCount++;
         }
@@ -148,6 +328,20 @@ inline int parseZoneGroups(const char* buf, size_t len,
         groups[groupCount++] = g;
     }
     return groupCount;
+}
+
+// UUIDs only - what group membership needs.
+inline int parseZoneGroups(const char* buf, size_t len,
+                           Group* groups, int maxGroups,
+                           Slice* members, int maxMembers) {
+    return parseZoneGroupsImpl(buf, len, groups, maxGroups, members, nullptr, maxMembers);
+}
+
+// UUID, room name, address and flags per member - see Member.
+inline int parseZoneGroups(const char* buf, size_t len,
+                           Group* groups, int maxGroups,
+                           Member* members, int maxMembers) {
+    return parseZoneGroupsImpl(buf, len, groups, maxGroups, nullptr, members, maxMembers);
 }
 
 // ---------------------------------------------------------------------------
@@ -160,7 +354,12 @@ inline int parseZoneGroups(const char* buf, size_t len,
 // One pass, not four String::replace() calls: &amp; MUST resolve last or "&amp;lt;"
 // double-decodes into a tag that was never in the document. Scanning once removes
 // the ordering hazard entirely rather than relying on the calls staying in order.
-inline size_t decodeInPlace(char* buf, size_t len) {
+//
+// lowercase = false keeps every character's case: the entity decoding is the
+// same, but a room name read out of the result ("Living Room") is then the
+// user's spelling and a RINCON id is the speaker's. parseZoneGroups() matches
+// names ignoring case, so it reads either form.
+inline size_t decodeInPlace(char* buf, size_t len, bool lowercase = true) {
     if (!buf) return 0;
     size_t w = 0;
     for (size_t r = 0; r < len; ) {
@@ -182,7 +381,7 @@ inline size_t decodeInPlace(char* buf, size_t len) {
             }
         }
         char c = buf[r++];
-        if (c >= 'A' && c <= 'Z') c += 32;
+        if (lowercase && c >= 'A' && c <= 'Z') c += 32;
         buf[w++] = c;
     }
     return w;

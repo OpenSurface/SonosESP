@@ -669,9 +669,11 @@ static void roomsFill(void) {
         lv_obj_set_style_margin_top(l, SY(8), LV_PART_MAIN);
     }
 
-    // A fast boot knows one room; nothing finds the others until someone asks.
-    // With one room known (a fast boot loads only the cached speaker) it is the
-    // way to the rest, so it is the accent until it has found them.
+    // A fast boot knows one room. The others now arrive with the topology read
+    // roomsOpen() makes (refreshGroupTopology() learns every room the household
+    // reply names), so this search is the fallback: for a reply that could not
+    // be read, or a room it left out. Still one room after that read means it
+    // is the way to the rest, so it stays the accent until it has found them.
     lv_obj_t* scan_ic = nullptr;
     lv_obj_t* scan = pill(list, -1, -1, drawer ? W - 24 : W, 44, AU_IC_REFRESH, &font_text_14,
                           cnt <= 1 ? "Find my other speakers" : "Search again", onRoomScan, &scan_ic,
@@ -707,6 +709,12 @@ static void roomsTick(void) {
 
 // Draw into a host, then read the topology and draw again: group topology is
 // not polled, so a group made in the Sonos app only shows after a read.
+//
+// The same read is what fills the list after a fast boot. The reply names every
+// room in the household and refreshGroupTopology() appends the ones it has not
+// met to the device list, so the second roomsFill() below draws them - no
+// search, no extra request. Appended only: the rows drawn by the first fill
+// keep their indexes.
 static void roomsOpen(lv_obj_t* list, lv_obj_t* sub, int w, bool drawer) {
     rm_host = { list, sub, w, drawer };
     roomsFill();

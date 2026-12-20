@@ -183,9 +183,18 @@ bool batteryPollStep() {
     SemaphoreHandle_t dm = sonos.getDeviceMutex();
     if (!dm || xSemaphoreTake(dm, pdMS_TO_TICKS(50)) != pdTRUE) return false;
     const int cnt = sonos.getDeviceCount();
+    const SonosDevice* cur = sonos.getCurrentDevice();
     for (int i = 0; i < cnt && !pick; i++) {
         const SonosDevice* d = sonos.getDevice(i);
         if (!d) continue;
+        // A room learned from the household topology is not probed. Learning it
+        // cost no request, and this loop must not be where that turns into one
+        // GET per room for a user who only ever touched the volume: each is a
+        // fresh socket, and a portable that has gone to sleep holds
+        // network_mutex for the full timeout every BATTERY_RETRY_MS. The
+        // selected room is always read, and a search makes every room a probed
+        // one, exactly as before rooms could be learned.
+        if (d != cur && sonos.isRoomUnprobed(i)) continue;
         const IPAddress units[2] = { d->ip, d->pairIP };
         for (int u = 0; u < 2 && !pick; u++) {
             const uint32_t key = ipKey(units[u]);
@@ -341,14 +350,19 @@ bool batterySerialCommand(const char* cmd) {
             SonosDevice* d = sonos.getDevice(i);
             if (!d) continue;
             char name[40] = "?";
+            bool unprobed = false;   // see the same test in batteryPollStep()
             if (xSemaphoreTake(sonos.getDeviceMutex(), pdMS_TO_TICKS(50))) {
                 strlcpy(name, d->roomName.c_str(), sizeof(name));
+                unprobed = d != sonos.getCurrentDevice() && sonos.isRoomUnprobed(i);
                 xSemaphoreGive(sonos.getDeviceMutex());
             }
             printUnit(name, d->ip);
             char twin[48];
             snprintf(twin, sizeof(twin), "%s (pair)", name);
             printUnit(twin, d->pairIP);
+            if (unprobed) {
+                Serial.println("[BATT]     ^ learned room: read only while selected, or after a search");
+            }
         }
         Serial.printf("[BATT]   simulator %s\n", s_sim ? (s_sim_demo ? "demo" : "on") : "off");
         return true;

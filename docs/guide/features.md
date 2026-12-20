@@ -28,7 +28,9 @@ listed under [Limitations](#limitations).
   open **Rooms**. It lists every group with its rooms under it, so you can
   switch rooms and see which are playing. **+** adds a room to your group,
   **−** takes one out, and **Ungroup** splits it. Volume changes apply to the
-  whole group. **Settings → Speakers** has the same list.
+  whole group. **Settings → Speakers** has the same list. After a restart the
+  panel only knows the room you last used; opening Rooms reads the rooms your
+  speakers report, and the rest of your rooms appear in the list without a search.
 - **Speaker list.** A Sub, the surround speakers of
   a home-theatre setup and the hidden half of a stereo pair are left out of the
   list, so you only see real rooms.
