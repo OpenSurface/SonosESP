@@ -216,8 +216,9 @@ dimmed at night, your first touch on the clock only lights it up a little, so
 you can read the time. The next touch goes to the player.
 
 ::: tip Check your time zone
-The clock starts on UTC. Pick your zone in **Settings → Clock → Time zone**.
-For a 12-hour clock, turn off **24-hour time** in the same section.
+The time zone is set to **Automatic**, which needs Weather on and Location on
+**Where I am**. If the clock is wrong, pick your zone in
+**Settings → Clock → Time zone**. For a 12-hour clock, turn off **24-hour time** in the same section.
 :::
 
 ### Common setups

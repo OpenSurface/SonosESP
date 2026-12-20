@@ -553,6 +553,7 @@ void setup() {
     clockFaceLoadOpts();     // every face's option byte, NVS -> RAM (clockBgTask reads RAM only)
     // Clamp indices in case lists changed between firmware versions
     if (clock_tz_idx    < 0 || clock_tz_idx    >= CLOCK_ZONES_COUNT)   clock_tz_idx    = 0;
+    clockTzLoad();   // Time zone: Automatic + its last zone (needs clock_tz_idx, migration inside)
     // The photo list changed from 25 keywords to 13 regions when the source moved
     // from loremflickr to Bing, so an existing device very likely holds an index
     // past the end of the new list. This clamp is what catches that.
@@ -577,9 +578,9 @@ void setup() {
         Serial.printf("[CLOCK] face=%s player=%d weather=%d photo=%d low=%d\n", clockFaceCurrent()->id,
                       (int)fo.player, (int)fo.weather, (int)fo.photo, (int)fo.low_light);
     }
-    Serial.printf("[CLOCK] show=%d timeout=%dmin tz=%s refresh=%dmin region=%s 12h=%s weather=%s city=%s\n",
+    Serial.printf("[CLOCK] show=%d timeout=%dmin tz=%s%s refresh=%dmin region=%s 12h=%s weather=%s city=%s\n",
                   clock_show, clock_timeout_min,
-                  CLOCK_ZONES[clock_tz_idx].name,
+                  clock_tz_auto ? "auto:" : "", clockTzName(),
                   clock_refresh_min,
                   CLOCK_BG_REGIONS[clock_bg_kw_idx].label,
                   clock_12h ? "yes" : "no",
@@ -633,9 +634,8 @@ void setup() {
         // Start NTP sync (SNTP daemon — no HTTPS, tiny UDP packets)
         configTime(0, 0, "pool.ntp.org", "time.nist.gov");
         // Apply user-selected timezone via POSIX TZ string
-        setenv("TZ", CLOCK_ZONES[clock_tz_idx].posix, 1);
-        tzset();
-        Serial.printf("[NTP] Sync started, TZ=%s\n", CLOCK_ZONES[clock_tz_idx].name);
+        clockTzApply();
+        Serial.printf("[NTP] Sync started, TZ=%s\n", clockTzName());
     } else {
         Serial.println("\n[WIFI] Connection failed - will retry from settings");
     }
@@ -841,8 +841,7 @@ void setup() {
         if (WiFi.status() == WL_CONNECTED) {
             Serial.printf("[OTA] WiFi connected — IP: %s\n", WiFi.localIP().toString().c_str());
             configTime(0, 0, "pool.ntp.org", "time.nist.gov");
-            setenv("TZ", CLOCK_ZONES[clock_tz_idx].posix, 1);
-            tzset();
+            clockTzApply();
         } else {
             Serial.println("[OTA] WiFi still not connected after 60s — skipping boot OTA");
             wifiPrefs.putBool(NVS_KEY_OTA_PENDING, false);  // clear flag to avoid infinite reboot loop
@@ -998,8 +997,7 @@ void checkWiFiReconnect() {
 static void deferredDiscoveryTask(void* /*param*/) {
     // (Re)start NTP sync now that we have connectivity
     configTime(0, 0, "pool.ntp.org", "time.nist.gov");
-    setenv("TZ", CLOCK_ZONES[clock_tz_idx].posix, 1);
-    tzset();
+    clockTzApply();
     Serial.println("[SONOS] WiFi now connected - attempting deferred discovery from cache");
     bool loadedFromCache = sonos.tryLoadCachedDevice();
     if (loadedFromCache) {

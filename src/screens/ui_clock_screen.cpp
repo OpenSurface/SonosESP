@@ -235,13 +235,227 @@ static bool clockNetAcquire(const char* tag, uint32_t flags, uint32_t mutex_wait
     return false;
 }
 
+// ============================================================================
+// Time zone: Automatic
+// ----------------------------------------------------------------------------
+// The weather request already carries &timezone=auto, so Open-Meteo names the
+// zone of the coordinates it was given ("timezone") and its current offset
+// ("utc_offset_seconds"). With the weather location on Where I am that is the
+// panel's own zone; with a city or typed coordinates it is that place's, so
+// only Where I am counts. Nothing extra is requested: this reads a reply that
+// was downloaded anyway.
+//
+// A name in CLOCK_ZONES[] gets that zone, daylight-saving rules included, as
+// long as the table's rule gives the reply's offset right now. Some rows carry
+// rules the country has since dropped (Sao Paulo, Mexico City, Caracas...), so
+// a rule that disagrees with the reply loses: that zone, and any name not in
+// the table, gets the reply's offset as a fixed zone. The weather comes every
+// 15 min, so a daylight-saving change is picked up by the next reply.
+//
+// clockBgTask runs on a PSRAM stack and must not touch NVS or the TZ variable
+// (see the custom-location branch below), so it only hands the pair over in a
+// one-slot mailbox; checkClockTrigger() on the main task applies and saves it.
+// ============================================================================
+#define CLOCK_TZ_NONE  (-1)   // s_auto_idx: nothing resolved yet (UTC)
+#define CLOCK_TZ_FIXED (-2)   // s_auto_idx: fixed s_auto_off (not in the table, or its rule is out of date)
+#define CLOCK_TZ_NAME_LEN 48
+
+// The zone Automatic uses. Main task writes; clockTzApply() may read the two
+// ints from another task (single-word reads).
+static char         s_auto_name[CLOCK_TZ_NAME_LEN] = "";
+static volatile int s_auto_idx = CLOCK_TZ_NONE;
+static volatile int s_auto_off = 0;           // seconds east of UTC
+
+// The last zone a Where I am reply named, kept in RAM while Automatic is off,
+// so turning it on applies at once without waiting for the next forecast.
+static char s_seen_name[CLOCK_TZ_NAME_LEN] = "";
+static int  s_seen_off = 0;
+
+// Mailbox, clockBgTask -> main task. The writer fills it only while empty and
+// sets the flag last; the reader copies it out, then clears the flag.
+static char          s_tz_rx_name[CLOCK_TZ_NAME_LEN];
+static volatile int  s_tz_rx_off   = 0;
+static volatile bool s_tz_rx_ready = false;
+
+// Names tzdata has renamed, which a reply may use while the table keeps the
+// older one.
+static const struct { const char* from; const char* to; } CLOCK_TZ_ALIASES[] = {
+    {"Europe/Kyiv",   "Europe/Kiev"},
+    {"Asia/Calcutta", "Asia/Kolkata"},
+    {"Asia/Saigon",   "Asia/Ho_Chi_Minh"},
+    {"Etc/UTC",       "UTC"},
+};
+
+static int clockZoneFind(const char* name) {
+    if (!name || !name[0]) return CLOCK_TZ_NONE;
+    for (size_t a = 0; a < sizeof(CLOCK_TZ_ALIASES) / sizeof(CLOCK_TZ_ALIASES[0]); a++) {
+        if (strcmp(name, CLOCK_TZ_ALIASES[a].from) == 0) { name = CLOCK_TZ_ALIASES[a].to; break; }
+    }
+    for (int i = 0; i < CLOCK_ZONES_COUNT; i++) {
+        if (strcmp(name, CLOCK_ZONES[i].name) == 0) return i;
+    }
+    return CLOCK_TZ_FIXED;
+}
+
+// A fixed offset as a POSIX TZ string. POSIX counts west of Greenwich as
+// positive, so the sign is the reverse of the usual one: UTC+2 is "<+02>-2",
+// UTC-3 is "<-03>3", UTC+5:30 is "<+0530>-5:30".
+static void clockTzFixedPosix(int off, char* buf, size_t n) {
+    if (off == 0) { strlcpy(buf, "UTC0", n); return; }
+    const int a = off > 0 ? off : -off;
+    const int h = a / 3600, m = (a % 3600) / 60;
+    const char sign = off > 0 ? '+' : '-';
+    const char* west = off > 0 ? "-" : "";
+    if (m) snprintf(buf, n, "<%c%02d%02d>%s%d:%02d", sign, h, m, west, h, m);
+    else   snprintf(buf, n, "<%c%02d>%s%d", sign, h, west, h);
+}
+
+void clockTzApply(void) {
+    char tz[40];
+    if (!clock_tz_auto) {
+        const int z = (clock_tz_idx >= 0 && clock_tz_idx < CLOCK_ZONES_COUNT) ? clock_tz_idx : 0;
+        strlcpy(tz, CLOCK_ZONES[z].posix, sizeof(tz));
+    } else {
+        const int ai = s_auto_idx;
+        if (ai >= 0 && ai < CLOCK_ZONES_COUNT) strlcpy(tz, CLOCK_ZONES[ai].posix, sizeof(tz));
+        else if (ai == CLOCK_TZ_FIXED)         clockTzFixedPosix(s_auto_off, tz, sizeof(tz));
+        else                                   strlcpy(tz, "UTC0", sizeof(tz));
+    }
+    setenv("TZ", tz, 1);
+    tzset();
+}
+
+const char* clockTzAutoName(void) { return s_auto_name; }
+
+const char* clockTzName(void) {
+    if (clock_tz_auto) return s_auto_name[0] ? s_auto_name : "UTC";
+    const int z = (clock_tz_idx >= 0 && clock_tz_idx < CLOCK_ZONES_COUNT) ? clock_tz_idx : 0;
+    return CLOCK_ZONES[z].name;
+}
+
+void clockTzLoad(void) {
+    // Migration for panels from before Automatic existed: if the setting has
+    // never been saved AND the saved zone index is 0 (UTC, the factory
+    // default), the user never picked a zone, so the panel is Automatic. Any
+    // other saved index is a zone someone picked: manual, nothing changes.
+    // Not written back: the rule gives the same answer on every boot until
+    // the user picks in Settings, which saves the setting.
+    if (wifiPrefs.isKey(NVS_KEY_CLOCK_TZ_AUTO)) clock_tz_auto = wifiPrefs.getBool(NVS_KEY_CLOCK_TZ_AUTO, false);
+    else                                        clock_tz_auto = (clock_tz_idx == 0);
+
+    s_auto_name[0] = '\0';
+    if (wifiPrefs.isKey(NVS_KEY_CLOCK_TZ_ANAME)) {
+        String n = wifiPrefs.getString(NVS_KEY_CLOCK_TZ_ANAME, "");
+        strlcpy(s_auto_name, n.c_str(), sizeof(s_auto_name));
+    }
+    s_auto_off = wifiPrefs.getInt(NVS_KEY_CLOCK_TZ_AOFF, 0);
+    s_auto_idx = s_auto_name[0] ? clockZoneFind(s_auto_name) : CLOCK_TZ_NONE;
+    // A table zone whose rule disagreed with the last reply stays on that
+    // reply's offset, so the boot before the first forecast is right too.
+    if (s_auto_idx >= 0 && wifiPrefs.isKey(NVS_KEY_CLOCK_TZ_AFIX) &&
+        wifiPrefs.getBool(NVS_KEY_CLOCK_TZ_AFIX, false))
+        s_auto_idx = CLOCK_TZ_FIXED;
+}
+
+// Main task. The offset (seconds east of UTC) that table zone idx's rule gives
+// right now, or false while the clock is not set (same test as auraNow()).
+// Switches TZ to the rule for one localtime_r, then puts the zone in effect
+// back; once per weather reply.
+static bool clockZoneOffsetNow(int idx, int* out) {
+    const time_t now = time(nullptr);
+    struct tm g = {}, l = {};
+    gmtime_r(&now, &g);
+    if (g.tm_year <= (2016 - 1900)) return false;
+    setenv("TZ", CLOCK_ZONES[idx].posix, 1);
+    tzset();
+    localtime_r(&now, &l);
+    clockTzApply();
+    int days = l.tm_yday - g.tm_yday;
+    if (l.tm_year != g.tm_year) days = (l.tm_year > g.tm_year) ? 1 : -1;
+    *out = days * 86400 + (l.tm_hour - g.tm_hour) * 3600 + (l.tm_min - g.tm_min) * 60 + (l.tm_sec - g.tm_sec);
+    return true;
+}
+
+// Main task. Takes the zone a reply named; saves and applies it only when it
+// is a different zone (a table zone's offset moving at daylight saving is not:
+// its rules already cover that), or when a table rule turns out to be out of
+// date (then the reply's offset is used, and kept up to date, as a fixed zone).
+static void clockTzAdopt(const char* name, int off) {
+    int idx = clockZoneFind(name);
+    if (idx >= 0) {
+        int rule_off = 0;
+        if (clockZoneOffsetNow(idx, &rule_off)) {
+            if (rule_off != off) idx = CLOCK_TZ_FIXED;
+        } else if (strcmp(name, s_auto_name) == 0) {
+            idx = s_auto_idx;   // clock not set yet: keep what the last check decided
+        }
+    }
+    if (strcmp(name, s_auto_name) == 0 && s_auto_idx == idx && (idx >= 0 || s_auto_off == off)) return;
+    strlcpy(s_auto_name, name, sizeof(s_auto_name));
+    s_auto_off = off;
+    s_auto_idx = idx;
+    wifiPrefs.putString(NVS_KEY_CLOCK_TZ_ANAME, s_auto_name);
+    wifiPrefs.putInt(NVS_KEY_CLOCK_TZ_AOFF, off);
+    wifiPrefs.putBool(NVS_KEY_CLOCK_TZ_AFIX, idx == CLOCK_TZ_FIXED);
+    clockTzApply();
+    Serial.printf("[CLOCK] Automatic time zone: %s (%s, UTC%+d s)\n", s_auto_name,
+                  idx >= 0 ? "table" : "fixed offset", off);
+}
+
+void clockTzSetAuto(bool on) {
+    clock_tz_auto = on;
+    wifiPrefs.putBool(NVS_KEY_CLOCK_TZ_AUTO, on);
+    // A zone already seen this session for Where I am applies now.
+    if (on && s_seen_name[0] && clock_weather_enabled && clock_weather_city_idx == 0)
+        clockTzAdopt(s_seen_name, s_seen_off);
+    clockTzApply();
+    Serial.printf("[CLOCK] Timezone: %s%s\n", on ? "Automatic, " : "", clockTzName());
+}
+
+// clockBgTask side. Drops the hand-over while the last one is still unread
+// (one every 15 min, so that only happens if the main task is stalled).
+static void clockTzHandOver(const char* name, int off) {
+    if (s_tz_rx_ready || !name) return;
+    const size_t len = strlen(name);
+    if (len == 0 || len >= sizeof(s_tz_rx_name)) return;
+    for (size_t i = 0; i < len; i++) {
+        const char c = name[i];
+        const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+                        c == '/' || c == '_' || c == '-' || c == '+';
+        if (!ok) return;
+    }
+    if (off < -12 * 3600 || off > 14 * 3600) return;
+    memcpy(s_tz_rx_name, name, len + 1);
+    s_tz_rx_off = off;
+    __sync_synchronize();   // name and offset land before the flag
+    s_tz_rx_ready = true;
+}
+
+// Main task, every loop (from checkClockTrigger).
+static void clockTzTick(void) {
+    if (!s_tz_rx_ready) return;
+    __sync_synchronize();
+    char name[CLOCK_TZ_NAME_LEN];
+    strlcpy(name, s_tz_rx_name, sizeof(name));
+    const int off = s_tz_rx_off;
+    __sync_synchronize();
+    s_tz_rx_ready = false;   // the weather task may hand over the next one
+    // Re-checked here: the location may have changed while the request was out.
+    if (!clock_weather_enabled || clock_weather_city_idx != 0) return;
+    strlcpy(s_seen_name, name, sizeof(s_seen_name));
+    s_seen_off = off;
+    if (clock_tz_auto) clockTzAdopt(name, off);
+}
+
 static void fetchClockWeather() {
     if (!clock_weather_enabled) return;
 
     // Step 1 — resolve coordinates ─────────────────────────────────────────
     float lat = 0.0f, lon = 0.0f;
+    // Where I am: the reply's time zone is the panel's (Time zone: Automatic).
+    const bool from_here = (clock_weather_city_idx == 0);
 
-    if (clock_weather_city_idx == 0) {
+    if (from_here) {
         // Auto-detect: use cached result from earlier this session if available
         if (clock_auto_loc_valid) {
             lat = clock_auto_lat;
@@ -439,6 +653,13 @@ static void fetchClockWeather() {
                     memcpy(clock_wx_hourly, hourly, sizeof(hourly));
                     clock_wx_valid        = true;
                     clock_weather_updated = true;
+
+                    // The zone of these coordinates (&timezone=auto), for
+                    // Time zone: Automatic. Handed to the main task, which
+                    // applies and saves it; nothing is set from here.
+                    if (from_here && doc["utc_offset_seconds"].is<int>())
+                        clockTzHandOver(doc["timezone"].as<const char*>(),
+                                        doc["utc_offset_seconds"].as<int>());
 
                     Serial.printf("[CLKWX] %d°C feels=%d°C uv=%d rise=%s set=%s wmo=%d hum=%d%% wind=%dkm/h city=%s\n",
                                   cur_temp, apparent, uv_idx, sunrise_str, sunset_str,
@@ -1158,6 +1379,7 @@ static uint32_t clockWaitedMs(void) {
 // Drives the clock state machine without blocking the main thread.
 // ============================================================================
 void checkClockTrigger() {
+    clockTzTick();   // a time zone the weather handed over (Automatic)
     trackMusic();
     switch (clock_state) {
 
@@ -1230,8 +1452,7 @@ void checkClockTrigger() {
             if (!lyrics_done && !timed_out) return;
 
             // Apply timezone via POSIX TZ string
-            setenv("TZ", CLOCK_ZONES[clock_tz_idx].posix, 1);
-            tzset();
+            clockTzApply();
 
             // Build the face for this visit and start its session. No photo is
             // on screen yet: the face shows its own ground until one lands.

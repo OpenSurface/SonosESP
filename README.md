@@ -195,7 +195,7 @@ On a 7-inch you may see the colour-bar screen first (see [Hardware](#hardware)).
 
 Two things worth setting while you are in there:
 
-- **Your time zone.** The clock starts on UTC. Change it in **Settings → Clock → Time zone**.
+- **Your time zone.** It is set to *Automatic*, which uses the weather lookup (Weather on, Location on *Where I am*) and shows UTC until it has a zone. Otherwise pick yours in **Settings → Clock → Time zone**.
 - **The clock.** It is off until you set **Settings → Clock → Show the clock** to *When music stops* or *Always* (the default is *Never*). For a panel that rests on the clock, choose *Always*.
 
 Your Wi-Fi details and settings are saved on the panel and survive restarts and updates. Next time it starts, it reconnects to the speaker you picked by itself.
