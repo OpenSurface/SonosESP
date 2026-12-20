@@ -912,7 +912,7 @@ const ClockNow* ckNowRead(void) {
     }
     s_np.dev = true;
     if (xSemaphoreTake(m, pdMS_TO_TICKS(30)) == pdTRUE) {
-        String t = d->currentTrack, a = d->currentArtist, al = d->currentAlbum, r = d->roomName;
+        String t = d->displayTrack, a = d->currentArtist, al = d->currentAlbum, r = d->roomName;
         xSemaphoreGive(m);
         bool ch = copyText(s_np.title, sizeof(s_np.title), t);
         ch |= copyText(s_np.artist, sizeof(s_np.artist), a);

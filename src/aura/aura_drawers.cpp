@@ -583,7 +583,7 @@ static void roomsFill(void) {
         if (cur) {
             playing = cur->isPlaying;
             vol = cur->volume;
-            strlcpy(track, cur->currentTrack.c_str(), sizeof(track));
+            strlcpy(track, cur->displayTrack.c_str(), sizeof(track));
         }
         xSemaphoreGive(dm);
     } else {

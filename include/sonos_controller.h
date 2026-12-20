@@ -80,6 +80,13 @@ struct SonosDevice {
     
     // Track info
     String currentTrack;
+    // currentTrack as the screens show it: the same text, less a trailing
+    // " - Remastered 2011" style tag while "Tidy song titles" is on
+    // (include/title_tidy.h). Written together with currentTrack, under
+    // deviceMutex, and empty exactly when it is. Display only: the lyrics
+    // lookup, track-change detection and anything sent to the speaker keep
+    // using currentTrack.
+    String displayTrack;
     String currentArtist;
     String currentAlbum;
     String albumArtURL;
@@ -165,6 +172,11 @@ private:
     // task leaves isMuted alone for MUTE_SET_SETTLE_MS after it (updateMute()).
     // One 32-bit word, no lock, like the sleep timer fields above. 0 = never.
     volatile uint32_t muteSetMs       = 0;
+
+    // Settings > Appearance > "Tidy song titles". Set by the UI, read by
+    // updateTrackInfo() when it writes displayTrack. One byte, no lock, like
+    // the fields above. On unless the user has turned it off.
+    volatile bool     tidyTitles      = true;
     WiFiUDP udp;
     Preferences prefs;
 
@@ -309,6 +321,11 @@ public:
     void refreshSleepTimer() { sleepPollNow = true; }
 
     void setMute(bool mute);
+
+    // "Tidy song titles": whether displayTrack drops trailing remaster /
+    // version / edition tags. No network; takes effect at the next poll.
+    void setTidyTitles(bool on) { tidyTitles = on; }
+    bool tidyTitlesOn() const { return tidyTitles; }
     
     // State queries (thread-safe)
     bool updateTrackInfo();

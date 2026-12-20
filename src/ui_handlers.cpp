@@ -2473,9 +2473,10 @@ void updateUI() {
     // below. The polling task reassigns these Strings under the same mutex; reading them
     // lock-free risked a torn/dangling pointer → crash. Scalars (ints/bools) are atomic
     // single-word reads and stay direct. No LVGL call is made while holding the lock.
-    String s_track, s_artist, s_album, s_room, s_relTime, s_repeat;
+    String s_track, s_title, s_artist, s_album, s_room, s_relTime, s_repeat;
     if (xSemaphoreTake(sonos.getDeviceMutex(), pdMS_TO_TICKS(30))) {
         s_track   = d->currentTrack;
+        s_title   = d->displayTrack;   // what the label shows; s_track keys lyrics and change logic
         s_artist  = d->currentArtist;
         s_album   = d->currentAlbum;
         s_room    = d->roomName;
@@ -2487,9 +2488,9 @@ void updateUI() {
     }
 
     // Title
-    if (s_track != ui_title) {
-        lv_label_set_text(lbl_title, s_track.length() > 0 ? s_track.c_str() : "Not Playing");
-        ui_title = s_track;
+    if (s_title != ui_title) {
+        lv_label_set_text(lbl_title, s_title.length() > 0 ? s_title.c_str() : "Not Playing");
+        ui_title = s_title;
     }
 
     // Artist
