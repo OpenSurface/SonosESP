@@ -741,6 +741,9 @@ void setup() {
     // Set initial brightness
     setBrightness(brightness_level);
     Serial.printf("[DISPLAY] Initial brightness: %d%%\n", brightness_level);
+    // Only on the restarts of an automatic overnight install: back to the dimmed
+    // level the panel was resting at. One NVS key lookup on every other boot.
+    otaQuietBootApply();
 
     // Aura start-up screen (design board "Boot"): wordmark and the three
     // subsystem checks; see ui_boot_screen.h.

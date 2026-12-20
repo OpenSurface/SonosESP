@@ -59,14 +59,28 @@ static void brightness_anim_cb(void* var, int32_t v) {
 // album playing, Always never came. LVGL task only.
 uint32_t clock_activity_ms = 0;
 
+// True only on a boot that otaQuietBootApply() dimmed: the restarts of an
+// automatic overnight install, on a panel that was resting dimmed. False on
+// every other boot, where the two tests below read it and change nothing.
+// setup() writes it before the LVGL task exists; after that, LVGL task only.
+static bool s_ota_quiet_hold = false;
+
 void resetScreenTimeout() {
     clock_activity_ms = millis();
+    s_ota_quiet_hold = false;   // someone is at the panel: the quiet restart is over
     screenWake();
 }
 
 void screenWake() {
     last_touch_time = millis();
     if (!screen_dimmed) return;
+    // Quiet restart: the player asking for the cover of the track it finds at
+    // boot is not a new track, and must not light a dark room at 3 a.m. Held
+    // for OTA_QUIET_HOLD_MS of uptime only; a touch clears it at once (above).
+    if (s_ota_quiet_hold) {
+        if (millis() < OTA_QUIET_HOLD_MS) return;
+        s_ota_quiet_hold = false;
+    }
     screen_dimmed = false;
 
     // Stop the auto-dim fade first. It drives the same backlight through the same
@@ -1811,6 +1825,11 @@ void ev_install_update(lv_event_t* e) {
 // URL and digest to NVS, restart, download at the start of the next boot, the
 // 60 s trial, the bootloader's rollback. No network request is made to decide.
 
+// The quiet-restart note is still in NVS after this boot took its share (set by
+// otaQuietBootApply()). Reaching normal operation means the install's restarts
+// are over, so otaAutoInstallTick() removes it. False on every ordinary boot.
+static bool s_ota_quiet_note_left = false;
+
 // Why an automatic install is not happening right now, or nullptr when every
 // gate holds. Lasting reasons first, so the logged reason does not flap.
 // `tried` is the version an automatic install already attempted (NVS).
@@ -1892,6 +1911,11 @@ static const char* otaAutoBlockedBy(const String& tried) {
 }
 
 void otaAutoInstallTick() {
+    if (s_ota_quiet_note_left) {
+        s_ota_quiet_note_left = false;
+        wifiPrefs.remove(NVS_KEY_OTA_QUIET);
+    }
+
     if (!ota_auto_install) return;   // the setting is off: nothing else runs
 
     // The gates are a few compares and one localtime_r, but they do not need
@@ -1934,10 +1958,76 @@ void otaAutoInstallTick() {
     }
     tried = latest_version;
 
+    // A panel resting dimmed (or off, at night) stays at that level through
+    // the restarts that follow: see otaQuietBootApply(). The level is the one
+    // checkAutoDim() rests at now. A panel that is lit has nothing to keep.
+    const bool quiet = screen_dimmed;
+    if (quiet) {
+        const int rest = nightNow() ? constrain(night_level, 0, 100)
+                                    : constrain(brightness_dimmed, BRIGHTNESS_DIM_MIN, 100);
+        wifiPrefs.putInt(NVS_KEY_OTA_QUIET, OTA_QUIET_BOOTS * 1000 + rest);
+    }
+
     ev_install_update(nullptr);   // restarts; the event is not used
 
     // Only reached if it refused after all. The try stays used.
+    if (quiet) wifiPrefs.remove(NVS_KEY_OTA_QUIET);
     Serial.println("[OTA] Auto-install: the install did not start");
+}
+
+// Keeps the backlight where an automatic install found it. Without this the
+// panel, resting dimmed or dark in the night, comes up at full brightness for
+// the install boot, the download and the boot of the new image.
+//
+// The note is "boots left * 1000 + backlight %", written by
+// otaAutoInstallTick() just before it restarts. It is honoured only on a boot
+// that belongs to that install:
+//   - the restart that led here was the update's own (the reboot log's cause),
+//   - and this is the install boot (the URL is still pending), or the image
+//     that install was for (its version is the one recorded as tried), or the
+//     same build back after the download failed.
+// It is spent one boot at a time and removed by anything else: a crash, a
+// power cut, the Restart button, a later install by hand, or the panel
+// reaching normal operation. The version test is what stops a note left
+// behind under a build without this code (which never spends it) from dimming
+// the boot after some later, unrelated update.
+//
+// Not covered: the fraction of a second between the panel driver's init, which
+// starts the backlight at 100%, and this call. That is in every restart today.
+void otaQuietBootApply() {
+    if (!wifiPrefs.isKey(NVS_KEY_OTA_QUIET)) return;   // every ordinary boot ends here
+
+    const int note  = wifiPrefs.getInt(NVS_KEY_OTA_QUIET, 0);
+    const int boots = note / 1000;
+    const int level = note % 1000;
+
+    const reboot_log::Entry* last = reboot_log::at(rebootLogHistory(), 0);
+    const bool sw_restart  = last && last->reason == reboot_log::RST_SW;
+    const bool failed      = sw_restart && last->cause == reboot_log::CAUSE_OTA_FAILED;
+    const bool from_update = failed || (sw_restart && last->cause == reboot_log::CAUSE_OTA);
+    const bool this_install =
+        failed ||
+        wifiPrefs.getBool(NVS_KEY_OTA_PENDING, false) ||
+        (wifiPrefs.isKey(NVS_KEY_OTA_AUTO_VER) &&
+         wifiPrefs.getString(NVS_KEY_OTA_AUTO_VER, "") == FIRMWARE_VERSION);
+    const bool ok = from_update && this_install && note > 0 && boots >= 1 &&
+                    boots <= OTA_QUIET_BOOTS && level >= 0 && level <= 100;
+
+    if (ok && boots > 1) {
+        wifiPrefs.putInt(NVS_KEY_OTA_QUIET, (boots - 1) * 1000 + level);
+        s_ota_quiet_note_left = true;
+    } else {
+        wifiPrefs.remove(NVS_KEY_OTA_QUIET);
+    }
+    if (!ok) return;
+
+    // display_set_brightness(), not setBrightness(): the saved brightness is
+    // untouched. screen_dimmed makes this the ordinary dimmed state, so the
+    // first touch wakes it the usual way and auto-dim does not fire again.
+    display_set_brightness((uint8_t)level);
+    screen_dimmed    = true;
+    s_ota_quiet_hold = true;
+    Serial.printf("[OTA] Quiet restart after an automatic install: backlight held at %d%%\n", level);
 }
 
 // Called from setup() if NVS_KEY_OTA_PENDING was saved before the previous reboot.
