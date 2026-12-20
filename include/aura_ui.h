@@ -97,6 +97,7 @@ void auraDrawersNotify(uint32_t what);
 // ── Library (aura_library.cpp) ──────────────────────────────────────────────
 void createAuraLibrary(void);        // once at boot
 void auraOpenLibrary(void);
+void auraOpenFavorites(void);        // the Library, opened on its Favorites list
 
 // ── Settings (aura_settings*.cpp) ───────────────────────────────────────────
 typedef enum {

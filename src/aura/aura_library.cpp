@@ -136,6 +136,7 @@ static String lib_stk_id[LIB_STACK_MAX], lib_stk_title[LIB_STACK_MAX];
 static int    lib_depth  = 0;
 static int    lib_offset = 0;                // next StartingIndex for "Load more"
 static char   lib_room[64] = "";             // header text, snapshot on open
+static bool   lib_want_fav = false;          // the next arrival opens Favorites, not home
 
 // ── Now-playing bar ─────────────────────────────────────────────────────────
 static lv_obj_t*   bar_cover      = nullptr;
@@ -879,6 +880,21 @@ static void libEnterHome(bool may_fetch) {
     tilesShow(ok);
 }
 
+// Straight into Favorites (the idle player's Favorites pill), with the same
+// trail as tapping its tile: the crumb reads "Library" and Back goes home.
+// One Browse of FV:2, the call the tile makes; Browse("0") is not needed to
+// open it, so it waits for the first Back like any other first open.
+static void libEnterFavorites(void) {
+    if (!sonos.getCurrentDevice()) {
+        libEnterHome(true);   // says "No speaker selected"
+        return;
+    }
+    snapshotRoom();           // the bar's "nothing playing" line reads it
+    lib_depth = 0;
+    lib_root  = LIB_SOURCES[0].browseID;   // row 0 is Favorites
+    listOpen(String(LIB_SOURCES[0].browseID), String(LIB_SOURCES[0].label));
+}
+
 // ============================================================================
 // Now-playing bar
 // ============================================================================
@@ -1014,7 +1030,8 @@ static void barBuild(void) {
 // Screen lifecycle
 // ============================================================================
 
-// Every arrival starts at the home grid (auraOpenLibrary). The screen is
+// Every arrival starts at the home grid (auraOpenLibrary), or in Favorites
+// when auraOpenFavorites() asked for it. The screen is
 // already active here, so the whole of it is invalidated before the first paint - otherwise
 // lv_refr_now() would redraw only what changed, over the player's pixels.
 static void libLoaded(lv_event_t* e) {
@@ -1023,7 +1040,12 @@ static void libLoaded(lv_event_t* e) {
     bar_art_key = "";
     bar_fill_px = -1;
     lv_obj_invalidate(lib_scr);
-    libEnterHome(true);
+    if (lib_want_fav) {
+        lib_want_fav = false;
+        libEnterFavorites();
+    } else {
+        libEnterHome(true);
+    }
     barWrite();
     if (!bar_timer) bar_timer = lv_timer_create(barTick, 500, NULL);
 }
@@ -1090,4 +1112,16 @@ void auraOpenLibrary(void) {
         return;
     }
     lv_screen_load(lib_scr);
+}
+
+void auraOpenFavorites(void) {
+    if (!lib_scr) return;
+    if (lv_screen_active() == lib_scr) {
+        libEnterFavorites();
+        return;
+    }
+    lib_want_fav = true;
+    lv_screen_load(lib_scr);
+    // A load that did not happen must not leave the flag for the next one.
+    lib_want_fav = false;
 }

@@ -303,6 +303,7 @@ static void onLyrics(lv_event_t*) {
 static void onTimer(lv_event_t*)    { auraShowSleep(); }
 static void onRooms(lv_event_t*)    { auraShowRooms(); }
 static void onLibrary(lv_event_t*)  { auraOpenLibrary(); }
+static void onFavorites(lv_event_t*) { auraOpenFavorites(); }
 static void onSettings(lv_event_t*) { auraOpenSettings(AURA_SET_APPEARANCE); }
 static void onWifiSettings(lv_event_t*) { auraOpenSettings(AURA_SET_NETWORK); }
 
@@ -633,7 +634,7 @@ static void buildTransport(void) {
     // Nothing playing: one clear way forward instead of a dead transport.
     s_idle_lib = idlePill(AP_IDLE1_Y, AU_FILL_ACCENT, AU_IC_LIBRARY, AU_ON_ACCENT, "Open library", AU_ON_ACCENT,
                           onLibrary);
-    s_idle_fav = idlePill(AP_IDLE2_Y, AU_FILL_SURFACE, AU_IC_STAR, AU_TEXT2, "Favorites", AU_TEXT, onLibrary);
+    s_idle_fav = idlePill(AP_IDLE2_Y, AU_FILL_SURFACE, AU_IC_STAR, AU_TEXT2, "Favorites", AU_TEXT, onFavorites);
 }
 
 static void buildVolume(void) {
