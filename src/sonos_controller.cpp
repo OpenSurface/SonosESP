@@ -1341,8 +1341,10 @@ bool SonosController::updateTrackInfo() {
         {
             const size_t keep = tidyTitles ? title_tidy::tidyLength(newTrack.c_str(), newTrack.length())
                                            : (size_t)newTrack.length();
-            if (keep < newTrack.length()) dev->displayTrack = newTrack.substring(0, keep);
-            else                          dev->displayTrack = newTrack;
+            // Copy, then shorten in place: reuses displayTrack's buffer, so no
+            // new heap block per poll.
+            dev->displayTrack = newTrack;
+            if (keep < newTrack.length()) dev->displayTrack.remove(keep);
         }
         dev->currentArtist = newArtist;
         dev->currentAlbum = newAlbum;

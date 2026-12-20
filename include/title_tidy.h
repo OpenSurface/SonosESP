@@ -146,10 +146,17 @@ inline size_t bracketCut(const char* s, size_t e) {
 
 // s[0..e) ends in " - Tag" with a clutter tag: where to cut. e if not. Only the
 // LAST " - " is looked at, so "Song - Remastered - Live" keeps everything.
+// A tag that closes a bracket it never opened means the dash sits inside a
+// bracket - "Song (Live at Wembley - Remastered 2011)" - so it is kept whole.
 inline size_t dashCut(const char* s, size_t e) {
     if (e < 4) return e;
     for (size_t k = e - 3; k > 0; k--) {
         if (s[k] == ' ' && s[k + 1] == '-' && s[k + 2] == ' ') {
+            int depth = 0;
+            for (size_t j = k + 3; j < e; j++) {
+                if (s[j] == '(' || s[j] == '[') depth++;
+                else if (s[j] == ')' || s[j] == ']') { if (depth == 0) return e; depth--; }
+            }
             return isClutter(s + k + 3, e - (k + 3)) ? k : e;
         }
     }

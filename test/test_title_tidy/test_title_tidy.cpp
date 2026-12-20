@@ -77,6 +77,8 @@ void test_two_tags(void) {
 // The bracket goes first and leaves a dangling dash behind; that goes too.
 void test_dash_then_bracket(void) {
     TEST_ASSERT_EQUAL_STRING("Song", tidy("Song - (2011 Remaster)").c_str());
+    // A bracket the dash tag opens and closes itself is still part of the tag.
+    TEST_ASSERT_EQUAL_STRING("Song", tidy("Song - Remastered (2011)").c_str());
 }
 
 void test_trailing_space_after_tag(void) {
@@ -144,6 +146,10 @@ void test_not_a_tag_shape_is_kept(void) {
     assertKept("Song (Mix (Remastered))");  // nested brackets
     assertKept("Song (Remastered");         // unclosed
     assertKept("Song (Remastered]");        // mismatched
+    // The dash sits inside a bracket that is kept: never cut into the bracket.
+    assertKept("Song (Live at Wembley - Remastered 2011)");
+    assertKept("Song (feat. X - Radio Edit)");
+    assertKept("Song [Live - Remastered]");
 }
 
 // A title that is nothing but clutter is a real title.
