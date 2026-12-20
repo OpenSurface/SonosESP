@@ -207,6 +207,9 @@ private:
     // never filled. Only meaningful when the caller emptied the queue
     // immediately beforehand.
     int waitForQueueToFill(uint32_t timeout_ms);
+    // The one AddURIToQueue behind enqueuePlaylist/Container/URI. `meta` is
+    // DECODED DIDL. Returns one of the ENQUEUE_* codes below.
+    int enqueueOne(const String& uri, const String& meta, bool as_next, const char* tag);
     // Returns false when the device description could not be fetched or parsed,
     // in which case dev->hasLineIn is a DEFAULT (false) and not a result. Callers
     // that persist the flag must check this, or one timed-out 3s fetch is cached
@@ -286,6 +289,25 @@ public:
     bool playURI(const char* uri, const char* metadata = "");  // Play URI with optional metadata
     bool playPlaylist(const char* playlistID, const char* title = "Playlist");  // Play a Sonos playlist by ID (e.g., "SQ:25")
     bool playContainer(const char* containerURI, const char* metadata = "");  // Play a container URI with DIDL metadata
+
+    // Play next / Add to queue, from the Library. Each takes exactly what the
+    // play call above it takes, and sends ONE AddURIToQueue (up to three only
+    // when the speaker refuses it outright). Unlike the play calls they do not
+    // empty the queue, do not touch the transport and start nothing: whatever
+    // is playing - a queue, radio, TV - keeps playing.
+    //   as_next false: at the end of the queue (EnqueueAsNext 0).
+    //   as_next true:  straight after the current track (EnqueueAsNext 1, at
+    //                  currentTrackNumber + 1). Only meaningful while the queue
+    //                  is what plays and shuffle is off; the caller checks.
+    // Blocking, like the play calls: UI task only (it feeds that task's watchdog).
+    // ENQUEUE_UNSURE: the speaker did not answer in time. Not repeated, because
+    // AddURIToQueue is not idempotent (issue #169); it has usually landed.
+    static constexpr int ENQUEUE_FAILED = 0;
+    static constexpr int ENQUEUE_DONE   = 1;
+    static constexpr int ENQUEUE_UNSURE = 2;
+    int enqueuePlaylist(const char* playlistID, const char* title, bool as_next);
+    int enqueueContainer(const char* containerURI, const char* metadata, bool as_next);
+    int enqueueURI(const char* uri, const char* metadata, bool as_next);
     String listMusicServices();  // List available music services
 
     // Helper methods (public for UI)

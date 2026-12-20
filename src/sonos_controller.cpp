@@ -1126,6 +1126,135 @@ bool SonosController::playContainer(const char* containerURI, const char* metada
     return true;
 }
 
+// Play next / Add to queue. Nothing above is shared with these on purpose: the
+// play chains are tuned to the steps around them (pre-switch, clear, settle,
+// point the transport, Seek, Play), and none of those steps happens here.
+//
+// One request. No clear, so no settle delay and no transient 500 to expect;
+// no transport change, so what plays keeps playing. And no queue refresh: the
+// queue drawer fetches its window every time it opens, and a refresh now would
+// only pause the art downloads for a drawer that is closed.
+int SonosController::enqueueOne(const String& uri, const String& meta, bool as_next, const char* tag) {
+    SonosDevice* dev = getCurrentDevice();
+    if (!dev || !dev->connected) {
+        Serial.printf("[%s] Device not available\n", tag);
+        return ENQUEUE_FAILED;
+    }
+
+    // "Play next" goes in at the position after the current track. The number
+    // is the polling task's latest GetPositionInfo reading - an int, read
+    // lock-free like the other scalars. 0 means no track: nothing to follow.
+    int position = 0;   // 0 = the end of the queue
+    if (as_next) {
+        const int cur = dev->currentTrackNumber;
+        if (cur <= 0) {
+            Serial.printf("[%s] Play next: no current track in the queue\n", tag);
+            return ENQUEUE_FAILED;
+        }
+        position = cur + 1;
+    }
+
+    // A row from Browse carries a bare <item> or <container>, which the play
+    // path hands to SetAVTransportURI as it is. Here it goes inside the
+    // DIDL-Lite root that declares its dc:/upnp:/r: prefixes, the form every
+    // Sonos client queues with. Favourite metadata (r:resMD) and the playlist
+    // DIDL are whole documents already and go as they are.
+    String didl = meta;
+    didl.trim();
+    if (didl.length() && !didl.startsWith("<DIDL-Lite")) {
+        didl = String("<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\""
+                      " xmlns:dc=\"http://purl.org/dc/elements/1.1/\""
+                      " xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\""
+                      " xmlns:r=\"urn:schemas-rinconnetworks-com:metadata-1-0/\">")
+             + didl + "</DIDL-Lite>";
+    }
+
+    // Both escaped, as in playContainer(): a service URI carries a query string
+    // and a raw & breaks the envelope (UPnP 402).
+    String metaEncoded = didl;
+    encodeXML(metaEncoded);
+    String uriEncoded = uri;
+    encodeXML(uriEncoded);
+
+    String args = String("<InstanceID>0</InstanceID>")
+                + "<EnqueuedURI>" + uriEncoded + "</EnqueuedURI>"
+                + "<EnqueuedURIMetaData>" + metaEncoded + "</EnqueuedURIMetaData>"
+                + "<DesiredFirstTrackNumberEnqueued>" + String(position) + "</DesiredFirstTrackNumberEnqueued>"
+                + "<EnqueueAsNext>" + (as_next ? "1" : "0") + "</EnqueueAsNext>";
+    // sendSOAP() refuses an oversized body without setting a code, which the
+    // loop below would read as "may have landed". Say no here instead.
+    if (args.length() > SOAP_MAX_ARGS) {
+        Serial.printf("[%s] AddURIToQueue too large (%u bytes) - not sent\n", tag, (unsigned)args.length());
+        return ENQUEUE_FAILED;
+    }
+
+    Serial.printf("[%s] %s: %s\n", tag, as_next ? "Play next" : "Add to queue", uri.c_str());
+
+    // The #169 rule, as in playContainer(): repeat only what the speaker
+    // refused or never received, never a timeout - the call is not idempotent.
+    // Those callers can then ask the queue whether it landed, because they
+    // emptied it first; this one did not, so a timeout is reported as unsure.
+    for (int attempt = 0; attempt < 3; attempt++) {
+        // UI task: up to three calls plus the mutex waits can approach the 30s
+        // watchdog on a struggling speaker, as waitForQueueToFill() notes.
+        esp_task_wdt_reset();
+        // NOT_SENT until sendSOAP() says otherwise: its early returns (no
+        // device) set no code, and nothing sent is safe to send again.
+        int soap_code = SOAP_NOT_SENT;
+        String resp = sendSOAP(transportTarget(), "AVTransport", "AddURIToQueue", args.c_str(), &soap_code);
+        if (resp.length() > 0 && resp.indexOf("Fault") < 0) {
+            Serial.printf("[%s] Added (FirstTrackNumberEnqueued %s)\n", tag,
+                          extractXML(resp, "FirstTrackNumberEnqueued").c_str());
+            return ENQUEUE_DONE;
+        }
+        if (!enqueueShouldRetry(soap_code, resp)) {
+            Serial.printf("[%s] AddURIToQueue did not answer (%d) - not retrying\n", tag, soap_code);
+            return ENQUEUE_UNSURE;
+        }
+        Serial.printf("[%s] AddURIToQueue attempt %d failed (%d)%s\n", tag, attempt + 1, soap_code,
+                      attempt < 2 ? ", retrying" : "");
+        if (attempt < 2) vTaskDelay(pdMS_TO_TICKS(400));
+    }
+    return ENQUEUE_FAILED;
+}
+
+int SonosController::enqueuePlaylist(const char* playlistID, const char* title, bool as_next) {
+    // The URI and DIDL playPlaylist() builds, built the same way.
+    String playlistNum = String(playlistID);
+    playlistNum.replace("SQ:", "");
+
+    char playlistURI[128];
+    snprintf(playlistURI, sizeof(playlistURI),
+             "file:///jffs/settings/savedqueues.rsq#%s", playlistNum.c_str());
+
+    // Sonos requires DIDL-Lite metadata in EnqueuedURIMetaData for playlist URIs.
+    static char rawMeta[512];
+    snprintf(rawMeta, sizeof(rawMeta),
+        "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\""
+        " xmlns:dc=\"http://purl.org/dc/elements/1.1/\""
+        " xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\""
+        " xmlns:r=\"urn:schemas-rinconnetworks-com:metadata-1-0/\">"
+        "<container id=\"%s\" parentID=\"SQ:\" restricted=\"false\">"
+        "<dc:title>%s</dc:title>"
+        "<upnp:class>object.container.playlistContainer</upnp:class>"
+        "<res protocolInfo=\"x-rincon-playlist:*:*:*\">%s</res>"
+        "</container>"
+        "</DIDL-Lite>",
+        playlistID, title, playlistURI);
+
+    return enqueueOne(String(playlistURI), String(rawMeta), as_next, "PLAYLIST");
+}
+
+int SonosController::enqueueContainer(const char* containerURI, const char* metadata, bool as_next) {
+    // Takes the metadata still escaped, exactly as playContainer() does.
+    return enqueueOne(String(containerURI), decodeHTMLEntities(String(metadata)), as_next, "CONTAINER");
+}
+
+int SonosController::enqueueURI(const char* uri, const char* metadata, bool as_next) {
+    // Takes the metadata decoded, exactly as playURI() does.
+    return enqueueOne(String(uri), String(metadata), as_next, "PLAY");
+}
+
 String SonosController::listMusicServices() {
     SonosDevice* dev = getCurrentDevice();
     if (!dev) return "";
