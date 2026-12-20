@@ -36,6 +36,10 @@ static lv_obj_t*   s_wl_scan = nullptr;
 static lv_obj_t*   s_wl_status = nullptr;
 static int32_t     s_rssi[NET_MAX];
 static uint8_t     s_auth[NET_MAX];
+// The list was opened from the player's "no Wi-Fi" layer (auraOpenWifiSetup),
+// not from Change: a join made on this visit goes on to the speaker search.
+// Ends with that join, or as soon as the Network page is shown.
+static bool        s_first_run = false;
 
 // ── Network page ────────────────────────────────────────────────────────────
 static const char* signalWord(int32_t rssi) {
@@ -76,6 +80,7 @@ static void netTick(lv_timer_t*) {
 }
 
 static void netLoaded(lv_event_t*) {
+    s_first_run = false;   // on the Network page the owner is in Settings, not the first run
     netRefresh();
     speakersDesc();
     if (!s_timer) s_timer = lv_timer_create(netTick, NET_SIGNAL_MS, nullptr);
@@ -317,6 +322,12 @@ static void wifiConnect(const char* pwd_in, void*) {
             Serial.println("[WIFI] WARNING: NVS verification failed! Credentials may not persist.");
         asTextEntryClear();
         wlStatus("Connected.", AS_TONE_OK);
+        // First run: straight on to the speaker search, on the player's own
+        // NoSpeakers layer. False = not what this panel needs (a speaker is
+        // chosen or cached), and the join ends where it always has.
+        const bool first_run = s_first_run;
+        s_first_run = false;
+        if (first_run && auraPlayerFirstRunSearch()) return;
         asLoad(s_scr);
         return;
     }
@@ -388,6 +399,21 @@ void asBuildNetwork(void) {
     asRegisterSection(AURA_SET_NETWORK, s_scr);
 
     buildWifiList();
+}
+
+// The main pill of the player's NoSpeakers layer while Wi-Fi is not connected
+// (aura_ui.h): the list itself, without the detour through Network > Change.
+void auraOpenWifiSetup(void) {
+    asLoad(s_wl_scr);
+    s_first_run = true;
+    // A scan drops the connection, so it starts by itself only when there is
+    // none to drop: not connected, no network saved, and no join still being
+    // tried in the background (#85). Everyone else taps Scan, as before.
+    if (WiFi.status() == WL_CONNECTED || wifi_creds_need_save) return;
+    if (wifiPrefs.getString(NVS_KEY_SSID, "").length() > 0) return;
+    Serial.println("[WIFI] First run: no network saved - scanning");
+    lv_refr_now(NULL);
+    wifiScan(nullptr);
 }
 
 #if AURA_DEV_NAV

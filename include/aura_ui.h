@@ -55,6 +55,12 @@ void auraRestoreTrackLabels(void);   // themeRestoreTrackLabels() for Aura
 // change. Cheap when nothing changed. No-op unless the Aura player is built.
 void auraPlayerSync(void);
 bool auraPlayerBuilt(void);          // the current scr_main is an Aura player
+// First run: the Wi-Fi join that the NoSpeakers layer led to (auraOpenWifiSetup)
+// has succeeded. Loads the player and runs that layer's speaker search by
+// itself, once; the Rooms list opens when it finds any. Blocks the LVGL thread
+// like the Search again tap (~20 s). False, with nothing done, when a search is
+// not what is needed: a speaker is chosen or cached, or a load is running.
+bool auraPlayerFirstRunSearch(void);
 // Called whenever the art task publishes a cover colour (displayCompletedArt)
 // and when the player shows no artwork (rgb = AURA_HEX_NEUTRAL). Starts the
 // palette cross-fade for every theme that uses Aura screens.
@@ -113,6 +119,11 @@ typedef enum {
 // OTA and Wi-Fi code writes into, and loads ota_channel from NVS.
 void createAuraSettings(void);
 void auraOpenSettings(AuraSection s);
+// The Wi-Fi networks list, opened from the player's NoSpeakers layer while
+// Wi-Fi is not connected. Scans by itself only when no network is saved (a scan
+// drops a live connection). A join made on that visit goes on to
+// auraPlayerFirstRunSearch().
+void auraOpenWifiSetup(void);
 void auraOpenUpdate(void);           // the update page (toast tap, boot OTA)
 
 
