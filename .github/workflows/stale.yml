@@ -53,3 +53,11 @@ jobs:
           # 'question' and 'documentation' are answered, not resolved.
           exempt-issue-labels: 'bug,enhancement,help wanted,pinned,showcase,dependencies,question,documentation'
           exempt-all-assignees: true   # never stale if someone is assigned
+
+          # ── Opt-in only ────────────────────────────────────────────────────
+          # Only issues carrying this label are ever marked stale or closed. The
+          # owner adds it when asking the reporter a question, so the bot only
+          # runs while the ball is in the REPORTER's court. An issue nobody has
+          # answered has no label and is left alone (#204 was closed unanswered).
+          # Commenting removes 'stale', as before.
+          only-issue-labels: 'needs-info'
