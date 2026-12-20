@@ -260,6 +260,40 @@ static void confirmOtaIfDue() {
     }
 }
 
+// setup() could not start the display or the touch input. Does not return.
+//
+// It used to stop here for good - `while(1) delay(1000)`, before the watchdog
+// is configured - and on a confirmed image it still does, exactly as before.
+// None of the ways those two fail is one a restart clears (no frame buffer, no
+// memory for LVGL's display or input device, the touch task not starting), so
+// restarting a confirmed image would only loop.
+//
+// On an image still on trial, stopping defeated the rollback above. The
+// bootloader reverts at the next reset, nothing here ever resets, and loop() -
+// the only place the image is confirmed - is never reached. An update that
+// could not start its screen therefore sat dark until someone pulled the plug.
+// So restart: the bootloader finds the image unconfirmed and boots the previous
+// build.
+//
+// Decided on the partition state itself, not on s_ota_on_trial. That flag is
+// also armed when the state cannot be read - the right way round for
+// confirming, the wrong one for restarting. Only PENDING_VERIFY is a promise
+// that the next boot is a different image, which is what makes this one
+// restart per bad update and never a loop.
+static void bootInitFailed() {
+    const esp_partition_t* running = esp_ota_get_running_partition();
+    esp_ota_img_states_t st;
+    if (running && esp_ota_get_state_partition(running, &st) == ESP_OK &&
+        st == ESP_OTA_IMG_PENDING_VERIFY) {
+        Serial.println("[OTA] Start-up failed on a trial image - restarting so the previous build comes back.");
+        rebootNoteCause(reboot_log::CAUSE_OTA_ROLLBACK);
+        delay(1000);
+        display_prepare_for_restart();
+        ESP.restart();
+    }
+    while (1) delay(1000);
+}
+
 // ============================================================================
 // Stored crash reporting
 // ----------------------------------------------------------------------------
@@ -718,9 +752,9 @@ void setup() {
     // the default theme captures that pointer while initialising.
     uiFontsInit();
     lv_init();
-    if (!display_init()) { Serial.println("Display FAIL"); while(1) delay(1000); }
+    if (!display_init()) { Serial.println("Display FAIL"); bootInitFailed(); }
     scanoutLogBoot();   // did the panel's scan-out interrupts come up cache-safe?
-    if (!touch_init()) { Serial.println("Touch FAIL"); while(1) delay(1000); }
+    if (!touch_init()) { Serial.println("Touch FAIL"); bootInitFailed(); }
 
     // Initialize hardware watchdog timer - auto-reboot if system hangs
     esp_task_wdt_config_t wdt_config = {

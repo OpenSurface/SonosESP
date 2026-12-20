@@ -184,6 +184,7 @@ void test_what_counts_as_unexpected(void) {
     TEST_ASSERT_TRUE(unexpected(mk(RST_SW, CAUSE_DMA_RECONNECT, 0, 0)));
     TEST_ASSERT_TRUE(unexpected(mk(RST_SW, CAUSE_WIFI_TIMEOUT, 0, 0)));
     TEST_ASSERT_TRUE(unexpected(mk(RST_SW, CAUSE_OTA_FAILED, 0, 0)));
+    TEST_ASSERT_TRUE(unexpected(mk(RST_SW, CAUSE_OTA_ROLLBACK, 0, 0)));
     TEST_ASSERT_FALSE(unexpected(mk(RST_SW, CAUSE_USER, 0, 0)));
     TEST_ASSERT_FALSE(unexpected(mk(RST_SW, CAUSE_OTA, 0, 0)));
     TEST_ASSERT_FALSE(unexpected(mk(RST_POWERON, 0, 0, 0)));
@@ -192,6 +193,7 @@ void test_what_counts_as_unexpected(void) {
 
 void test_labels(void) {
     TEST_ASSERT_EQUAL_STRING("You restarted it", label(mk(RST_SW, CAUSE_USER, 0, 0)));
+    TEST_ASSERT_EQUAL_STRING("Update rolled back", label(mk(RST_SW, CAUSE_OTA_ROLLBACK, 0, 0)));
     TEST_ASSERT_EQUAL_STRING("Froze (watchdog)", label(mk(RST_INT_WDT, 0, 0, 0)));
     TEST_ASSERT_EQUAL_STRING("Power dipped", label(mk(RST_PWR_GLITCH, 0, 0, 0)));
     TEST_ASSERT_EQUAL_STRING("USB connected", label(mk(RST_USB, 0, 0, 0)));
