@@ -1153,6 +1153,10 @@ static void mainAppTask(void* param) {
         // and the check itself is gated on WiFi, DMA and the radio being idle.
         if (!booting) otaBackgroundCheckTick();
 
+        // Opt-in automatic install of what that check found (Settings > System,
+        // off by default). Two bool tests while it is off; never any network.
+        if (!booting) otaAutoInstallTick();
+
         // Skip LVGL timer during OTA to prevent PSRAM access during flash writes
         bool skip_updates = false;
         if (xSemaphoreTake(ota_progress_mutex, pdMS_TO_TICKS(10))) {

@@ -291,6 +291,47 @@ static String assetSha256(JsonObject asset) {
     return hex;
 }
 
+// ── What the last Stable check found, for the automatic install ─────────────
+// otaAutoInstallTick() may act only on a result that came from the Stable
+// channel, is still the one sitting in latest_version / download_url, and is
+// recent. Those globals cannot say so by themselves: a Nightly check, the
+// System page's reset on load and a check that returned half way all write
+// some of them. So the one place that publishes ota_update_available also
+// notes here exactly what it published, and the tick compares the two.
+// Written and read on the LVGL thread only (checkForUpdates runs there).
+static struct {
+    bool     valid = false;   // a Stable check found a newer release with a build for this panel
+    String   version;         // latest_version at that moment
+    String   url;             // download_url at that moment
+    uint32_t found_ms = 0;    // millis() of that check
+    time_t   published = 0;   // the release's published_at (UTC seconds), 0 = not readable
+} s_ota_auto_found;
+
+// "2026-12-17T09:41:07Z" (GitHub's published_at, always UTC) as seconds since
+// 1970, or 0 when the text is not that shape. Worked out by hand: mktime()
+// reads its input as local time, and the answer must not depend on the zone.
+static time_t otaParseUtc(const char* s) {
+    if (!s || strlen(s) < 19) return 0;
+    if (s[4] != '-' || s[7] != '-' || s[10] != 'T' || s[13] != ':' || s[16] != ':') return 0;
+    static const uint8_t digit_at[] = { 0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18 };
+    for (uint8_t i : digit_at) {
+        if (s[i] < '0' || s[i] > '9') return 0;
+    }
+    auto two = [s](int i) { return (s[i] - '0') * 10 + (s[i + 1] - '0'); };
+    const int Y = two(0) * 100 + two(2), M = two(5), D = two(8);
+    const int h = two(11), mi = two(14), sec = two(17);
+    if (Y < 2020 || Y > 2099 || M < 1 || M > 12 || D < 1 || D > 31 || h > 23 || mi > 59 || sec > 60) return 0;
+    // Days from 1970-01-01 to a Gregorian date, counting years from March so
+    // the leap day falls at the end (the usual days-from-civil arithmetic).
+    const int y   = Y - (M <= 2 ? 1 : 0);
+    const int era = y / 400;
+    const int yoe = y - era * 400;
+    const int doy = (153 * (M + (M > 2 ? -3 : 9)) + 2) / 5 + D - 1;
+    const int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    const long days = (long)era * 146097L + doe - 719468L;
+    return (time_t)days * 86400 + h * 3600 + mi * 60 + sec;
+}
+
 static void checkForUpdates() {
     if (WiFi.status() != WL_CONNECTED) {
         if (lbl_ota_status) {
@@ -634,6 +675,17 @@ static void checkForUpdates() {
             // is not worth interrupting them about, so the no-download-url case
             // below deliberately leaves this false.
             ota_update_available = update_available && download_url.length() > 0;
+
+            // The same result, noted for the opt-in automatic install (see
+            // s_ota_auto_found). published_at is in the reply already parsed
+            // above; nothing is requested for it. Stable only: a Nightly
+            // result is recorded as "nothing to install".
+            s_ota_auto_found.valid     = (ota_channel == 0) && ota_update_available;
+            s_ota_auto_found.version   = s_ota_auto_found.valid ? latest_version : String();
+            s_ota_auto_found.url       = s_ota_auto_found.valid ? download_url : String();
+            s_ota_auto_found.found_ms  = millis();
+            s_ota_auto_found.published = s_ota_auto_found.valid
+                ? otaParseUtc(releaseObj["published_at"].as<const char*>()) : 0;
 
             if (update_available && download_url.length() == 0) {
                 // Newer release exists but carries no asset this build can install —
@@ -1748,6 +1800,144 @@ void ev_install_update(lv_event_t* e) {
     rebootNoteCause(reboot_log::CAUSE_OTA);
     display_prepare_for_restart();
     ESP.restart();
+}
+
+// ============================================================================
+// Automatic install (opt-in: Settings > System > Install updates automatically)
+// ============================================================================
+// Nothing here downloads or flashes. When every gate holds it calls
+// ev_install_update(), the Install button's own handler, so an automatic
+// install is that button pressed at a quiet moment and takes the same road:
+// URL and digest to NVS, restart, download at the start of the next boot, the
+// 60 s trial, the bootloader's rollback. No network request is made to decide.
+
+// Why an automatic install is not happening right now, or nullptr when every
+// gate holds. Lasting reasons first, so the logged reason does not flap.
+// `tried` is the version an automatic install already attempted (NVS).
+static const char* otaAutoBlockedBy(const String& tried) {
+    // Stable only. A Nightly is a test build someone chose to look at.
+    if (ota_channel != 0) return "the channel is Nightly";
+
+    // What the last check found, and still the very thing Install would take.
+    if (!s_ota_auto_found.valid || !ota_update_available) return "no newer Stable version found yet";
+    if (latest_version.length() == 0 || download_url.length() == 0 ||
+        latest_version != s_ota_auto_found.version || download_url != s_ota_auto_found.url)
+        return "the check result was cleared - waiting for the next check";
+    if (latest_version.indexOf("-nightly") >= 0 || !isSemverNewer(latest_version, FIRMWARE_VERSION))
+        return "the version found is not a newer Stable release";
+    if (millis() - s_ota_auto_found.found_ms > OTA_AUTO_INFO_MAX_MS)
+        return "the check result is old - waiting for the next check";
+
+    // One try per version, across restarts. A failed download, an image that
+    // would not activate and a build that rolled back all end here: the "is
+    // ready" popup and the Install button are what is left for that version.
+    if (tried == latest_version) return "already tried once - install it from Settings";
+
+    // A real clock, in a known zone. Before NTP syncs time() is 1970 plus
+    // uptime (see nightNow()); Automatic time zone with nothing resolved yet is
+    // UTC, and 03:00 UTC is the middle of the day for half the world.
+    const time_t now = time(nullptr);
+    if (now < 1600000000) return "the clock is not set";
+    if (clock_tz_auto && clockTzAutoName()[0] == '\0') return "the time zone is not known yet";
+
+    // Out for long enough (config.h). A date that could not be read counts as
+    // too new rather than as old enough.
+    if (s_ota_auto_found.published == 0) return "the release date could not be read";
+    if (now < s_ota_auto_found.published + (time_t)OTA_AUTO_MIN_AGE_S) return "the release is too new";
+
+    struct tm tm;
+    localtime_r(&now, &tm);
+    const int x = tm.tm_hour * 60 + tm.tm_min;
+    const bool in_window = (OTA_AUTO_FROM_MIN) < (OTA_AUTO_TO_MIN)
+        ? (x >= (OTA_AUTO_FROM_MIN) && x < (OTA_AUTO_TO_MIN))
+        : (x >= (OTA_AUTO_FROM_MIN) || x < (OTA_AUTO_TO_MIN));
+    if (!in_window) return "outside the night window";
+
+    // Nobody at the panel. Both stamps: clock_activity_ms is a touch (or
+    // leaving the clock), last_touch_time is also moved by a new track. The
+    // stamps are read before millis(), so a touch landing in between cannot
+    // make the subtraction wrap into "idle for 49 days".
+    const uint32_t used  = clock_activity_ms;
+    const uint32_t touch = last_touch_time;
+    const uint32_t ms    = millis();
+    if (ms - used < OTA_AUTO_IDLE_MS || ms - touch < OTA_AUTO_IDLE_MS) return "the panel was used recently";
+
+    if (WiFi.status() != WL_CONNECTED) return "Wi-Fi is not connected";
+
+    // Nothing on the radio. The first three are the background check's own
+    // gates; lyrics, a DMA recovery, a speaker search and any exchange holding
+    // the network mutex are the rest of what can be in flight.
+    if (ota_in_progress || art_download_in_progress || clock_photo_in_progress ||
+        lyrics_fetching || art_dma_recovery_requested)
+        return "a download is in flight";
+    if (sonos.isDiscovering() || sonosDeferredLoadBusy()) return "a speaker search is running";
+    if (network_mutex && xSemaphoreGetMutexHolder(network_mutex) != NULL) return "the network is busy";
+
+    // Nothing playing on the selected speaker. Read under the device lock like
+    // every other reader on this thread; a busy lock is "not now", never "no".
+    SonosDevice* d = sonos.getCurrentDevice();
+    if (d) {
+        SemaphoreHandle_t dm = sonos.getDeviceMutex();
+        if (!dm || !xSemaphoreTake(dm, pdMS_TO_TICKS(30))) return "the speaker state is busy";
+        const bool playing = d->isPlaying;
+        xSemaphoreGive(dm);
+        if (playing) return "something is playing";
+    }
+
+    // The Install button's own refusal, checked here so that a refusal does
+    // not use up this version's one try.
+    if (otaRunningImagePendingVerify()) return "this build is still on its trial run";
+
+    return nullptr;
+}
+
+void otaAutoInstallTick() {
+    if (!ota_auto_install) return;   // the setting is off: nothing else runs
+
+    // The gates are a few compares and one localtime_r, but they do not need
+    // to run every 3 ms. First look OTA_AUTO_EVAL_MS after boot.
+    static uint32_t last_eval_ms = 0;
+    if (millis() - last_eval_ms < OTA_AUTO_EVAL_MS) return;
+    last_eval_ms = millis();
+
+    static bool   tried_loaded = false;
+    static String tried;
+    if (!tried_loaded) {
+        tried_loaded = true;
+        if (wifiPrefs.isKey(NVS_KEY_OTA_AUTO_VER)) tried = wifiPrefs.getString(NVS_KEY_OTA_AUTO_VER, "");
+    }
+
+    // One line when the reason changes, so a log shows what it is waiting for
+    // without a line every 30 s.
+    static const char* last_wait = nullptr;
+    const char* wait = otaAutoBlockedBy(tried);
+    if (wait) {
+        if (wait != last_wait) {
+            last_wait = wait;
+            Serial.printf("[OTA] Auto-install (v%s) waiting: %s\n",
+                          s_ota_auto_found.valid ? s_ota_auto_found.version.c_str() : "-", wait);
+        }
+        return;
+    }
+    last_wait = nullptr;
+
+    Serial.printf("[OTA] Auto-install: every gate holds - installing v%s (checked %lu min ago)\n",
+                  latest_version.c_str(),
+                  (unsigned long)((millis() - s_ota_auto_found.found_ms) / 60000UL));
+
+    // Remember the try BEFORE the restart, and do not go without it: a version
+    // whose try could not be recorded would be tried again every night.
+    if (wifiPrefs.putString(NVS_KEY_OTA_AUTO_VER, latest_version.c_str()) == 0) {
+        Serial.println("[OTA] Auto-install: could not record the attempt - not installing");
+        tried = latest_version;   // not again this boot either
+        return;
+    }
+    tried = latest_version;
+
+    ev_install_update(nullptr);   // restarts; the event is not used
+
+    // Only reached if it refused after all. The try stays used.
+    Serial.println("[OTA] Auto-install: the install did not start");
 }
 
 // Called from setup() if NVS_KEY_OTA_PENDING was saved before the previous reboot.
