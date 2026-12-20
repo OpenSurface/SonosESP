@@ -622,6 +622,10 @@ int SonosController::sleepTimerRemaining() {
 }
 
 void SonosController::setMute(bool mute) {
+    // Stamped at the tap, before the command is even queued: a mute reading
+    // already on its way back from the speaker describes the state this tap is
+    // about to change, and updateMute() has to drop it.
+    muteSetMs = millis();
     CommandRequest_t cmd = { CMD_SET_MUTE, mute ? 1 : 0 };
     xQueueSend(commandQueue, &cmd, 0);
 }
@@ -1458,6 +1462,78 @@ bool SonosController::updateVolume() {
     return false;
 }
 
+// True for MUTE_SET_SETTLE_MS after the panel's own mute command. The stamp is
+// read BEFORE millis(): the UI and network tasks write it, and read the other
+// way round a stamp landing in between makes the subtraction wrap to "long ago".
+bool SonosController::muteSettling() {
+    const uint32_t set = muteSetMs;
+    return set != 0 && (uint32_t)millis() - set < MUTE_SET_SETTLE_MS;
+}
+
+// Mute, as the speaker has it. Until this existed isMuted was only ever what
+// the panel had last SENT, so a mute made in the Sonos app or on the speaker's
+// buttons left the icon wrong, and the first tap re-sent the state the speaker
+// was already in and looked like it did nothing.
+//
+// Same single/group split as updateVolume() above, and for the same reason:
+// read back from the place CMD_SET_MUTE writes to. No <Channel> on the group
+// call. Both replies carry <CurrentMute>.
+bool SonosController::updateMute() {
+    SonosDevice* dev = getCurrentDevice();
+    if (!dev) return false;
+
+    // The explicit-target sendSOAP() both ways: the answer is stored on `dev`,
+    // so it has to be asked of `dev` even if the room is switched meanwhile.
+    String resp;
+    const bool group = isInMultiSpeakerGroup(dev);
+    if (group) {
+        SonosDevice* coord = groupCoordinatorFor(dev);
+        resp = sendSOAP(coord, "GroupRenderingControl", "GetGroupMute",
+                        "<InstanceID>0</InstanceID>");
+    } else {
+        resp = sendSOAP(dev, "RenderingControl", "GetMute",
+                        "<InstanceID>0</InstanceID><Channel>Master</Channel>");
+    }
+    // Timeout, 500, mutex busy: sendSOAP() has done the error and storm
+    // bookkeeping. Keep what we have; this slot comes round again.
+    if (resp.length() == 0) return false;
+
+    // Only a value that is plainly one or the other. A missing tag must not
+    // read as "not muted" - toInt() on an empty String is 0.
+    String cur = extractXML(resp, "CurrentMute");
+    cur.trim();
+    bool muted;
+    if      (cur == "1" || cur.equalsIgnoreCase("true"))  muted = true;
+    else if (cur == "0" || cur.equalsIgnoreCase("false")) muted = false;
+    else {
+        Serial.printf("[MUTE] Reply not understood (CurrentMute='%s') - keeping %s\n",
+                      cur.c_str(), dev->isMuted ? "muted" : "unmuted");
+        return false;
+    }
+
+    if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50))) {
+        // Checked again here, under the lock, and not only before the request:
+        // the tap can land while this reading is in flight. CMD_SET_MUTE stamps
+        // before it writes isMuted under this same lock, so a reading that gets
+        // here after that write always finds the stamp fresh.
+        const bool held    = muteSettling();
+        const bool changed = !held && dev->isMuted != muted;
+        if (changed) dev->isMuted = muted;
+        xSemaphoreGive(deviceMutex);
+        if (held) {
+            Serial.println("[MUTE] Reading ignored - the panel's own mute is settling");
+        } else if (changed) {
+            Serial.printf("[MUTE] %s says %s - changed outside the panel\n",
+                          group ? "Group" : "Speaker", muted ? "muted" : "unmuted");
+            // Amber and Immersive repaint the button from updateUI(), which
+            // only runs on an event; Aura's sync reads isMuted on its own.
+            notifyUI(UPDATE_VOLUME);
+        }
+        return true;
+    }
+    return false;
+}
+
 bool SonosController::updateTransportSettings() {
     String resp = sendSOAP(transportTarget(), "AVTransport", "GetTransportSettings", "<InstanceID>0</InstanceID>");
     if (resp.length() == 0) return false;
@@ -1776,6 +1852,13 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
             // Same split as SetVolume above — muting a group needs SetGroupMute on the
             // coordinator, again with no <Channel>. This is the second half of #140:
             // "even muting doesn't do anything".
+            //
+            // The polling task now reads mute back (updateMute()), and must not
+            // undo this with a reading taken before the speaker had it. Stamped
+            // twice: here, in case the command sat in the queue past the stamp
+            // setMute() made at the tap, and again once the call has returned,
+            // so the hold-off runs from when the speaker actually has the value.
+            muteSetMs = millis();
             refreshGroupTopology();
             if (isInMultiSpeakerGroup(dev)) {
                 SonosDevice* coord = groupCoordinatorFor(dev);
@@ -1789,6 +1872,10 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
                     cmd->value);
                 sendSOAP("RenderingControl", "SetMute", args);
             }
+            // BEFORE the write below, not after it: updateMute() tests the stamp
+            // under deviceMutex, so whatever it does after this write, it does
+            // with the stamp already fresh.
+            muteSetMs = millis();
             if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50))) {
                 dev->isMuted = (cmd->value == 1);
                 xSemaphoreGive(deviceMutex);
@@ -2216,9 +2303,28 @@ void SonosController::pollingTaskFunction(void* param) {
                 ctrl->updateVolume();
             }
 
-            // Transport settings polling
+            // Transport settings and mute polling: ONE request per slot, taking
+            // turns, so reading mute adds no SOAP to the cycle - each of the two
+            // is read every other slot instead. Shuffle and repeat changed in the
+            // Sonos app therefore show up a slot later than they used to; the
+            // panel's own shuffle/repeat taps read back at once in
+            // processCommand() and are not affected.
+            //
+            // A flag moved on each slot actually reached, not tick parity: the
+            // guards above skip slots, and parity could then starve one of the two.
+            // While the panel's own mute command is settling the reading would
+            // be thrown away, so that slot goes to the transport settings rather
+            // than to a request whose answer nobody uses, and mute keeps its
+            // turn for the first slot after the hold-off. Never both in one slot.
             if (tick % POLL_TRANSPORT_MODULO == 0) {
-                ctrl->updateTransportSettings();
+                static bool mute_turn = false;
+                if (mute_turn && !ctrl->muteSettling()) {
+                    ctrl->updateMute();
+                    mute_turn = false;
+                } else {
+                    ctrl->updateTransportSettings();
+                    mute_turn = true;
+                }
             }
 
             // Background queue refresh every POLL_QUEUE_MODULO cycles (60s).

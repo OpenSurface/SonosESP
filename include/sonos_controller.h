@@ -145,6 +145,12 @@ private:
     volatile uint32_t sleepPolledMs   = 0;    // last GetRemainingSleepTimerDuration attempt
     volatile uint32_t sleepSetMs      = 0;    // last setSleepTimer() from the UI
     volatile bool     sleepPollNow    = true; // read at the next chance: boot, room change, sheet
+
+    // millis() of the panel's last mute command: stamped by setMute() on the UI
+    // thread and again by the network task around the SOAP call. The polling
+    // task leaves isMuted alone for MUTE_SET_SETTLE_MS after it (updateMute()).
+    // One 32-bit word, no lock, like the sleep timer fields above. 0 = never.
+    volatile uint32_t muteSetMs       = 0;
     WiFiUDP udp;
     Preferences prefs;
 
@@ -189,6 +195,7 @@ private:
     void notifyUI(UIUpdateType_e type);
     bool updateSleepTimer();         // GetRemainingSleepTimerDuration -> sleepLeftAtRead
     bool sleepPollDue();
+    bool muteSettling();             // the panel's own mute command is still settling
 
     // Task functions
     static void networkTaskFunction(void* parameter);
@@ -280,6 +287,10 @@ public:
     bool updateMediaInfo();          // Get station name for radio from GetMediaInfo
     bool updatePlaybackState();
     bool updateVolume();
+    // Reads mute from the speaker - or from the group, exactly as updateVolume()
+    // chooses - into isMuted. False, with isMuted untouched, when the speaker
+    // did not answer or the reply made no sense. Polling task only.
+    bool updateMute();
     bool updateQueue(int startIndex = 0);  // startIndex: 0-based SOAP StartingIndex for windowed fetch
 
     // How many tracks the speaker says are in the queue, without fetching any

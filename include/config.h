@@ -347,10 +347,21 @@
 
 // Polling tick modulos (base interval = 300ms, so N ticks = N * 300ms)
 #define POLL_VOLUME_MODULO      5       // Volume every 1.5s (5 * 300ms)
-#define POLL_TRANSPORT_MODULO   10      // Transport settings every 3s
+#define POLL_TRANSPORT_MODULO   10      // 3s slot, ONE request: transport settings and mute take turns (6s each)
 #define POLL_QUEUE_MODULO       200     // Queue every 60s (was 100/30s — halved to reduce DMA pressure)
 #define POLL_MEDIA_INFO_MODULO  50      // Radio station info every 15s
 #define POLL_BASE_INTERVAL_MS   300     // Base polling interval
+
+// Mute is read from the speaker, so a mute made in the Sonos app or on the
+// speaker's own buttons shows on the panel. It has no poll slot of its own:
+// it takes every other turn of the POLL_TRANSPORT_MODULO slot, so the number
+// of requests is what it was before the panel read mute at all.
+//
+// After the panel's own mute command, a polled value is ignored for this long.
+// The reading may have left the speaker before the command reached it, and a
+// group takes a moment to mute every member; either one would flip the icon
+// back under the finger that just tapped it. Same length as SLEEP_SET_SETTLE_MS.
+#define MUTE_SET_SETTLE_MS      3000UL
 
 // Progress bar and lyric timing (include/position_estimate.h).
 //
