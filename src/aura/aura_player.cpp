@@ -39,6 +39,7 @@
 #include "clock_screen.h"
 #include "aura.h"
 #include "aura_ui.h"
+#include <esp_task_wdt.h>   // the first-run search runs straight after a 45 s join
 #include <string.h>
 
 // ── Grid ────────────────────────────────────────────────────────────────────
@@ -124,6 +125,9 @@
 #define NS_WIFI_X    408
 #define NS_NET_Y     388
 #define NS_NET_H     24
+// First run: between the Wi-Fi join and the speaker search that follows it by
+// itself, so the search goes out on a link that has had a moment to settle.
+#define NS_FIRSTRUN_SETTLE_MS 1000
 
 // The Wi-Fi-lost banner: mix(warn, ground, 0.84) is the warn tone at 16 %
 // over the ground, which keeps it right for every cover.
@@ -357,6 +361,49 @@ static void onScan(lv_event_t* e) {
     } else {
         setText(s_empty_sub, "Still nothing. The panel and your Sonos must be on the same network.");
     }
+}
+
+// First run: the Wi-Fi join this layer's "Set up Wi-Fi" led to has just
+// succeeded (aura_settings_network.cpp). Comes back to the layer and makes its
+// Search again tap for the owner, so the Rooms list is the next thing they see.
+// One search, never repeated by itself. It blocks the LVGL thread as onScan()
+// does, straight after the join that blocked it, so what is happening is
+// painted and flushed first.
+//
+// False, with nothing touched, when a search is not what this panel needs: a
+// speaker is chosen, or one is cached (main.cpp loads that by itself once
+// Wi-Fi is up, and writes the device table while it does), or a load or a
+// search is already running.
+bool auraPlayerFirstRunSearch(void) {
+    if (!auraPlayerBuilt() || sonos.getCurrentDevice()) return false;
+    if (WiFi.status() != WL_CONNECTED || SonosController::hasCachedDevice()) return false;
+    if (sonos.isDiscovering() || sonosDeferredLoadBusy()) return false;
+
+    lv_screen_load(s_scr);
+    auraPlayerSync();   // no speaker: the layer is up, and has seen Wi-Fi arrive
+    setText(s_empty_head, "Wi-Fi connected");
+    setText(s_empty_scan_txt, "Searching...");
+    setText(s_empty_sub, "Looking for Sonos speakers. This takes about 20 seconds.");
+    auraBusyPill(s_empty_scan);
+    lv_refr_now(NULL);
+    // Alone on the link: with no speaker there is no polling, art or lyrics,
+    // and the update check, the stats ping and the cached-speaker retry are
+    // all started from this thread, which is busy here.
+    Serial.println("[SCAN] First run: Wi-Fi joined - searching for speakers");
+    esp_task_wdt_reset();
+    vTaskDelay(pdMS_TO_TICKS(NS_FIRSTRUN_SETTLE_MS));
+    const int n = sonos.discoverDevices();
+    auraBusyPill(nullptr);
+    Serial.printf("[SCAN] First run: %d speaker(s) found\n", n);
+    // Found or not, the layer is the ordinary NoSpeakers one again.
+    setText(s_empty_head, "No speakers found");
+    setText(s_empty_scan_txt, "Search again");
+    setText(s_empty_sub, "The panel and your Sonos must be on the same network.");
+    // The join and the search were a minute without a touch: the result must
+    // not arrive on a screen that dims the moment it is drawn.
+    resetScreenTimeout();
+    if (n > 0) auraShowRooms();
+    return true;
 }
 
 // Sliders: ev_progress / ev_vol_slider clear their drag flags only on RELEASED.
