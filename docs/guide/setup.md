@@ -151,8 +151,9 @@ A few things worth knowing about, all in Settings:
 The panel remembers your Wi-Fi and the room you picked, and reconnects to them on
 its own. If that speaker isn't reachable when the panel starts (switched off, for
 example), the start-up screen says so. Tap the room name on the player to open
-Rooms (or go to **Settings → Speakers**), tap **Find my other speakers** (it
-says **Search again** once several rooms are known), then tap the room.
+Rooms (or go to **Settings → Speakers**). The other rooms usually appear by
+themselves. If one is missing, tap **Find my other speakers** (it says
+**Search again** once several rooms are known), then tap the room.
 
 Your settings survive restarts and [updates](/guide/updates). Only an erase
 during a fresh install clears them.

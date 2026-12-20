@@ -388,6 +388,10 @@ address for the speaker in your router's settings stops this happening.
 
 **A speaker is missing from the list**
 
+Opening Rooms or **Settings → Speakers** adds the rooms your speakers report,
+so most of them appear on their own. If one is still missing, tap
+**Find my other speakers** (or **Search again**).
+
 From 2.4.1, a **Sub**, **Sub Mini**, **surround speakers** and the second
 speaker of a **stereo pair** are hidden on purpose, because none of them can
 be controlled on its own. Choose the room they belong to.

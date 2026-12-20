@@ -123,7 +123,9 @@ The rest is on [First-time setup](/guide/setup).
 Tap **Search again**, on the **No speakers found** screen or in
 **Settings → Network**. When it finds them, Rooms opens: tap a room. The panel
 remembers it and reconnects on its own next time. Later, tap the room name on
-the player to open Rooms and switch.
+the player to open Rooms and switch. Opening Rooms also adds the other rooms
+your speakers report, so after a restart you usually don't need to search. Search
+if a room is still missing.
 
 The panel has to be on the same network as your speakers. Guest networks,
 VLANs and "client isolation" on the router stop it finding them. See

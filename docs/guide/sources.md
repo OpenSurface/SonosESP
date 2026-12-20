@@ -90,3 +90,5 @@ next time you open the Library.
   busy, try again** means it was still busy with the last request.
 - **No Line-In tile**: the selected speaker doesn't have an audio input. Pick
   the room that does in Rooms or **Settings → Speakers**.
+  A room the panel only learned about this session may not show Line-In until
+  you restart the panel with that room selected, or search for speakers again.
