@@ -38,6 +38,7 @@ static lv_obj_t* s_refresh_val = nullptr;
 static lv_obj_t* s_loc_val = nullptr;
 static lv_obj_t* s_loc_desc = nullptr;
 static lv_obj_t* s_tz_val = nullptr;
+static lv_obj_t* s_tz_desc = nullptr;
 
 // The current face's four options: the switches and the descriptions that
 // depend on other settings (the Weather master, night hours).
@@ -183,8 +184,20 @@ static void clockRefresh(void) {
             lv_label_set_text(s_loc_desc, "Found from your IP address");
             break;
     }
-    const int z = (clock_tz_idx >= 0 && clock_tz_idx < CLOCK_ZONES_COUNT) ? clock_tz_idx : 0;
-    lv_label_set_text(s_tz_val, CLOCK_ZONES[z].name);
+    // Automatic: the zone in use on the right, how it is found underneath.
+    // It follows the weather of Where I am only, so it says when it cannot.
+    if (clock_tz_auto) {
+        const char* a = clockTzAutoName();
+        lv_label_set_text(s_tz_val, a[0] ? a : "UTC");
+        if (!clock_weather_enabled)        lv_label_set_text(s_tz_desc, "Automatic needs Weather on");
+        else if (locMethod() != LOC_AUTO)  lv_label_set_text(s_tz_desc, "Automatic needs Where I am");
+        else if (!a[0])                    lv_label_set_text(s_tz_desc, "Automatic, set with the weather");
+        else                               lv_label_set_text(s_tz_desc, "Automatic, from your location");
+    } else {
+        const int z = (clock_tz_idx >= 0 && clock_tz_idx < CLOCK_ZONES_COUNT) ? clock_tz_idx : 0;
+        lv_label_set_text(s_tz_val, CLOCK_ZONES[z].name);
+        lv_label_set_text(s_tz_desc, "For the clock, sunrise and sunset");
+    }
 }
 
 static void clockLoadStart(lv_event_t*) { clockRefresh(); }
@@ -282,19 +295,29 @@ static void unitChanged(lv_event_t* e) {
     clock_weather_needs_refetch = true;
 }
 
-static void tzText(int i, char* buf, size_t n) { strlcpy(buf, CLOCK_ZONES[i].name, n); }
+// Row 0 is Automatic (the zone of the Where I am weather, clock_screen.h);
+// row i + 1 is CLOCK_ZONES[i]. Picking a named zone is a manual choice.
+static void tzText(int i, char* buf, size_t n) {
+    if (i == 0) {
+        const char* a = clockTzAutoName();
+        if (a[0]) snprintf(buf, n, "Automatic (%s)", a);
+        else strlcpy(buf, "Automatic", n);
+        return;
+    }
+    strlcpy(buf, CLOCK_ZONES[i - 1].name, n);
+}
 static void tzPicked(int i, void*) {
-    clock_tz_idx = i;
-    wifiPrefs.putInt(NVS_KEY_CLOCK_TZ, clock_tz_idx);
-    setenv("TZ", CLOCK_ZONES[clock_tz_idx].posix, 1);
-    tzset();
-    Serial.printf("[CLOCK] Timezone: %s (%s)\n", CLOCK_ZONES[clock_tz_idx].name, CLOCK_ZONES[clock_tz_idx].posix);
+    if (i > 0) {
+        clock_tz_idx = i - 1;
+        wifiPrefs.putInt(NVS_KEY_CLOCK_TZ, clock_tz_idx);
+    }
+    clockTzSetAuto(i == 0);   // saves, applies the zone, logs
     clockRefresh();
 }
 static void tzClick(lv_event_t*) {
-    asOptionDialog("Time zone", "For the clock, sunrise and sunset", CLOCK_ZONES_COUNT,
-                   (clock_tz_idx >= 0 && clock_tz_idx < CLOCK_ZONES_COUNT) ? clock_tz_idx : 0, tzText, tzPicked,
-                   nullptr);
+    const int z = (clock_tz_idx >= 0 && clock_tz_idx < CLOCK_ZONES_COUNT) ? clock_tz_idx : 0;
+    asOptionDialog("Time zone", "For the clock, sunrise and sunset", CLOCK_ZONES_COUNT + 1,
+                   clock_tz_auto ? 0 : z + 1, tzText, tzPicked, nullptr);
 }
 
 static void openFace(lv_event_t*) { asLoad(s_face_scr); }
@@ -518,7 +541,8 @@ void asBuildClock(void) {
     asPick(c4, "Temperature", nullptr, "\xC2\xB0" "C\n\xC2\xB0" "F", clock_wx_fahrenheit ? 1 : 0, 140, unitChanged);
 
     lv_obj_t* c5 = asCard(list);
-    s_tz_val = asChoice(c5, "Time zone", "For the clock, sunrise and sunset", "", tzClick, nullptr, nullptr, nullptr);
+    s_tz_val = asChoice(c5, "Time zone", "For the clock, sunrise and sunset", "", tzClick, nullptr, nullptr,
+                        &s_tz_desc);
 
     clockRefresh();
     lv_obj_add_event_cb(s_scr, clockLoadStart, LV_EVENT_SCREEN_LOAD_START, nullptr);

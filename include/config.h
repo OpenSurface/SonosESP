@@ -654,7 +654,13 @@
 
 #define NVS_KEY_CLOCK_MODE      "clk_mode"
 #define NVS_KEY_CLOCK_TIMEOUT   "clk_timeout"
-#define NVS_KEY_CLOCK_TZ        "clk_tz"
+#define NVS_KEY_CLOCK_TZ        "clk_tz"         // the zone picked by hand (Automatic leaves it alone)
+// Time zone: Automatic. The switch, and the zone the weather reply last named
+// for Where I am (IANA name + its UTC offset in seconds, for a name that is not
+// in CLOCK_ZONES[]). Written only when the user picks, or when that zone changes.
+#define NVS_KEY_CLOCK_TZ_AUTO   "clk_tz_auto"
+#define NVS_KEY_CLOCK_TZ_ANAME  "clk_tz_aname"
+#define NVS_KEY_CLOCK_TZ_AOFF   "clk_tz_aoff"
 #define NVS_KEY_CLOCK_PICSUM_LEGACY "clk_picsum"   // the old global photo switch: read once by the
                                                     // schema-3 face migration, then left for a rollback
 #define NVS_KEY_CLOCK_REFRESH   "clk_refresh"

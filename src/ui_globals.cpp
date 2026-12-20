@@ -216,6 +216,7 @@ int wifiNetworkCount = 0;
 int  clock_show           = CLOCK_DEFAULT_SHOW;
 int  clock_timeout_min    = CLOCK_DEFAULT_TIMEOUT;
 int  clock_tz_idx         = CLOCK_DEFAULT_TZ_IDX;
+bool clock_tz_auto        = false;   // set by clockTzLoad() at boot
 int  clock_refresh_min    = CLOCK_DEFAULT_REFRESH;
 int  clock_bg_kw_idx      = CLOCK_DEFAULT_KW_IDX;
 bool clock_12h            = (bool)CLOCK_DEFAULT_12H;
