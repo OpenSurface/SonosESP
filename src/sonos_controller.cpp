@@ -605,13 +605,25 @@ void SonosController::readRoomVolumes(uint32_t mask, bool forget) {
         Serial.println("[GVOL] Room volumes not read: device lock busy");
         return;
     }
-    if (forget) {
-        for (int i = 0; i < MAX_SONOS_DEVICES; i++)
-            if (mask & (1UL << i)) roomVolIp[i] = 0;
+    uint32_t skipped = 0;
+    for (int i = 0; i < MAX_SONOS_DEVICES; i++) {
+        if (!(mask & (1UL << i))) continue;
+        if (forget) {
+            roomVolIp[i] = 0;
+            roomVolFailIp[i] = 0;
+        } else if (roomVolFailIp[i] != 0 && i < deviceCount &&
+                   roomVolFailIp[i] == (uint32_t)devices[i].ip) {
+            skipped |= 1UL << i;     // no answer last time: not again until the drawer reopens
+        }
     }
+    mask &= ~skipped;
     roomVolPending = mask;
     roomVolBatchMs = millis();
     xSemaphoreGive(deviceMutex);
+    if (skipped)
+        Serial.printf("[GVOL] Skipping %d room(s) that gave no answer last time (rooms 0x%08lx)"
+                      " - reopen Rooms to try them again\n",
+                      __builtin_popcount(skipped), (unsigned long)skipped);
     if (!mask) return;
     Serial.printf("[GVOL] Reading %d room volume(s), one at a time (rooms 0x%08lx)\n",
                   __builtin_popcount(mask), (unsigned long)mask);
@@ -1542,7 +1554,7 @@ void SonosController::readNextRoomVolume() {
                 xSemaphoreGive(deviceMutex);
             }
             Serial.printf("[GVOL] Gave up reading room volumes: link busy (art_dl=%d photo=%d 500=%d)"
-                          " - rooms not read show no slider\n",
+                          " - rooms not read keep their slider off\n",
                           (int)art_download_in_progress, (int)clock_photo_in_progress, (int)in_500);
             return;
         }
@@ -1594,9 +1606,14 @@ void SonosController::readNextRoomVolume() {
             if (vol >= 0) {
                 roomVolVal[idx] = (uint8_t)vol;
                 roomVolIp[idx]  = ip;
+                roomVolFailIp[idx] = 0;
                 stored = true;
             } else {
                 roomVolIp[idx] = 0;
+                // No answer at all (connect refused or timed out, not a 500 or
+                // a busy lock): a re-read after the group slider would stall
+                // the link again, so leave this room until the drawer reopens.
+                if (code < 0 && code != SOAP_NOT_SENT) roomVolFailIp[idx] = ip;
             }
         }
         xSemaphoreGive(deviceMutex);
@@ -1604,7 +1621,7 @@ void SonosController::readNextRoomVolume() {
     if (stored)
         Serial.printf("[GVOL] %s (%s): own volume %d\n", name, IPAddress(ip).toString().c_str(), vol);
     else
-        Serial.printf("[GVOL] %s (%s): no reading (HTTP %d) - no slider for it\n",
+        Serial.printf("[GVOL] %s (%s): no reading (HTTP %d) - its slider stays off\n",
                       name, IPAddress(ip).toString().c_str(), code);
 
     if (more) queueRoomVolumeRead();
@@ -2009,11 +2026,17 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
             int code = 0;
             sendSOAP(target, "RenderingControl", "SetVolume", args, &code);
             const bool ok = (code == 200);
+            // No answer at all: reading it back would wait out the same
+            // connect timeout again, so its slider just goes off.
+            const bool gone = !ok && code < 0 && code != SOAP_NOT_SENT;
             if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50))) {
                 if (idx < deviceCount && (uint32_t)devices[idx].ip == ip) {
                     if (ok) {
                         roomVolVal[idx] = (uint8_t)cmd->value;
                         roomVolIp[idx]  = ip;
+                    } else if (gone) {
+                        roomVolIp[idx] = 0;
+                        roomVolFailIp[idx] = ip;
                     } else {
                         // Not known what it holds now: read it back, so its
                         // slider shows the truth or goes.
@@ -2026,6 +2049,10 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
             if (ok) {
                 Serial.printf("[GVOL] Set %s (%s) to %d on its own\n",
                               name, IPAddress(ip).toString().c_str(), (int)cmd->value);
+            } else if (gone) {
+                Serial.printf("[GVOL] Set %s (%s) to %d failed (HTTP %d) - no answer, slider off"
+                              " until Rooms is reopened\n",
+                              name, IPAddress(ip).toString().c_str(), (int)cmd->value, code);
             } else {
                 Serial.printf("[GVOL] Set %s (%s) to %d failed (HTTP %d) - reading it back\n",
                               name, IPAddress(ip).toString().c_str(), (int)cmd->value, code);

@@ -372,7 +372,7 @@
 // once per room when the drawer opens, the group changes or the group slider
 // is let go. A read waits while art, a clock photo or a 500 storm has the
 // link, as the polling task's optional reads do; past this long since it was
-// asked for, the rest are dropped and those rooms show no slider.
+// asked for, the rest are dropped and those rooms keep their slider off.
 #define ROOM_VOL_READ_GIVEUP_MS  15000UL
 // A queued read that has not started within this long is taken as lost (the
 // network task was deleted for an update) and the next request queues another.

@@ -87,8 +87,9 @@ static bool      rm_dirty = false;               // a refresh was skipped under 
 static int8_t    rm_members[MAX_SONOS_DEVICES];  // the selected group's other rooms
 static int       rm_member_n = 0;
 // Each room's own volume, under the group's - the drawer only, and only while
-// the selected room is grouped. A row stays hidden until its room's own level
-// has been read (roomsOwnSync()); a room whose read failed never shows one.
+// the selected room is grouped. A row's slider stays greyed out and untouchable
+// until its room's own level has been read (roomsOwnSync()); a room whose read
+// failed keeps it that way, with "--" for the level.
 typedef struct {
     lv_obj_t* row;
     lv_obj_t* slider;
@@ -596,7 +597,7 @@ static void onRoomOwnVol(lv_event_t* e) {
 }
 
 // A room of the selected group: its name, and its own slider under it, built
-// from the group volume row's parts one size down. Hidden until it has a level.
+// from the group volume row's parts one size down. Greyed out until it has a level.
 static void roomOwnVolume(lv_obj_t* blk, int idx, bool* degraded) {
     if (rm_own_n >= MAX_SONOS_DEVICES) return;
     SonosDevice* d = sonos.getDevice(idx);
@@ -613,16 +614,30 @@ static void roomOwnVolume(lv_obj_t* blk, int idx, bool* degraded) {
     lv_obj_add_style(s, &aura_st_line_fill, LV_PART_MAIN);
     lv_slider_set_range(s, 0, 100);
     lv_obj_add_event_cb(s, onRoomOwnVol, LV_EVENT_ALL, (void*)(intptr_t)idx);
-    lv_obj_t* v = auraLabel(row, &font_text_14, AU_TEXT2, "", 40);
+    lv_obj_t* v = auraLabel(row, &font_text_14, AU_TEXT2, "--", 40);
     lv_obj_set_style_text_align(v, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
     lv_obj_set_pos(v, SX(W - 16 - 40), SY(21));
-    lv_obj_add_flag(row, LV_OBJ_FLAG_HIDDEN);
+    // Drawn at full height from the start and greyed out until a level is
+    // read, so nothing below moves when it arrives (a row that appeared late
+    // pushed the rooms and "+" buttons down under a tap that was landing).
+    lv_obj_add_state(s, LV_STATE_DISABLED);
+    lv_obj_set_style_opa(s, LV_OPA_40, LV_PART_MAIN);
+    lv_obj_set_style_opa(v, LV_OPA_40, LV_PART_MAIN);
     rm_own[rm_own_n++] = { row, s, v, idx };
 }
 
-// Shows each room's own level once it has been read, and hides the row of a
-// room that has none. Not while a slider is held, not under a finger, and not
-// for RM_VOL_HOLD_MS after a room slider is let go (its command is on the
+// Greys a room's own slider out (no level known: it takes no touch) or back.
+// Same look as Settings > Clock's "After" slider when it means nothing.
+static void roomOwnEnable(RoomOwnVol& r, bool on) {
+    if (lv_obj_has_state(r.slider, LV_STATE_DISABLED) != on) return;
+    lv_obj_set_state(r.slider, LV_STATE_DISABLED, !on);
+    lv_obj_set_style_opa(r.slider, on ? LV_OPA_COVER : LV_OPA_40, LV_PART_MAIN);
+    lv_obj_set_style_opa(r.lbl, on ? LV_OPA_COVER : LV_OPA_40, LV_PART_MAIN);
+}
+
+// Shows each room's own level once it has been read, and greys out the slider
+// of a room that has none. Not while a slider is held, not under a finger, and
+// not for RM_VOL_HOLD_MS after a room slider is let go (its command is on the
 // way). `fresh`: rows just built, which have nothing to show but this.
 static void roomsOwnSync(bool fresh) {
     if (!rm_own_n || !rm_own_armed || rm_dragging) return;
@@ -635,14 +650,15 @@ static void roomsOwnSync(bool fresh) {
     for (int i = 0; i < rm_own_n; i++) {
         RoomOwnVol& r = rm_own[i];
         if (v[i] < 0) {
-            setHidden(r.row, true);
+            setText(r.lbl, "--");
+            roomOwnEnable(r, false);
             continue;
         }
         if (lv_slider_get_value(r.slider) != v[i]) lv_slider_set_value(r.slider, v[i], LV_ANIM_OFF);
         char t[8];
         snprintf(t, sizeof(t), "%d", v[i]);
         setText(r.lbl, t);
-        setHidden(r.row, false);
+        roomOwnEnable(r, true);
     }
 }
 
@@ -838,8 +854,8 @@ static void roomsFill(void) {
     roomsSub(cnt, groups, cur != nullptr);
     // Each room's own level: what is known now, and a read when the selected
     // group is not the one last asked about (a room joined or left). Only
-    // after roomsOpen() has made the first read - until then the rows stay
-    // hidden, so a level left from an earlier opening is never drawn.
+    // after roomsOpen() has made the first read - until then the sliders stay
+    // greyed out, so a level left from an earlier opening is never drawn.
     if (rm_own_armed) {
         if (rm_own_n) roomsOwnSync(true);
         uint32_t sig;

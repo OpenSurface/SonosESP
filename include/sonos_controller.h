@@ -187,6 +187,10 @@ private:
     volatile uint32_t roomVolQueuedMs = 0;
     uint32_t          roomVolIp[MAX_SONOS_DEVICES] = {};   // 0 = not known
     uint8_t           roomVolVal[MAX_SONOS_DEVICES] = {};
+    // The address whose last read got no answer (connect failed or timed out).
+    // An unreachable room costs HTTPClient's 5s connect timeout with
+    // network_mutex held, so only a drawer opening (forget) asks it again.
+    uint32_t          roomVolFailIp[MAX_SONOS_DEVICES] = {};
     void readNextRoomVolume();       // CMD_READ_ROOM_VOLUMES: one GetVolume
     void queueRoomVolumeRead();      // put CMD_READ_ROOM_VOLUMES in the queue unless it is there
 
@@ -334,7 +338,9 @@ public:
     // (device indexes), one room at a time on the network task, each through
     // sendSOAP() and its spacing. A new call replaces what is still waiting.
     // `forget` drops the levels already held for those rooms first, so nothing
-    // older than this request is shown. UI thread; takes deviceMutex briefly.
+    // older than this request is shown, and asks again a room that gave no
+    // answer last time; without it, such a room is skipped (its slider stays
+    // off). UI thread; takes deviceMutex briefly.
     void readRoomVolumes(uint32_t mask, bool forget);
     // That room's own level, 0-100, as last read or set; -1 when not known
     // (never read, the read failed, or the list was re-indexed since).
