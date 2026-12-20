@@ -224,6 +224,44 @@
 #define OTA_BGCHECK_FIRST_MS    (10UL * 60UL * 1000UL)        // 10 min after boot
 #define OTA_BGCHECK_INTERVAL_MS (24UL * 60UL * 60UL * 1000UL) // then daily
 #define OTA_BGCHECK_RETRY_MS    (5UL * 60UL * 1000UL)         // busy radio: look again in 5 min
+
+// ── Automatic install (Settings > System, off by default) ───────────────────
+// With "Install updates automatically" on, a newer Stable release found by the
+// daily check above is installed by the panel itself, through the same
+// save-the-URL-and-restart path as the Install button, and only when every
+// gate in otaAutoInstallTick() (ui_handlers.cpp) holds. No request of its own:
+// it acts on what the last check already downloaded.
+//
+// The window is local time, minutes past midnight, closed at its end like the
+// Night hours. It is fixed rather than tied to Night mode, which is off by
+// default. The check itself keeps its since-boot schedule, so the result it
+// acts on can be most of a day old; OTA_AUTO_INFO_MAX_MS is the limit.
+//
+// The waiting period is the answer to a build that boots, passes its 60 s
+// trial and misbehaves later (the rollback only catches the first minute): a
+// release has to have been out for three days before a panel takes it unasked.
+//
+// #ifndef so a bench build can shorten them (PLATFORMIO_BUILD_FLAGS), the way
+// AURA_DEV_NAV is switched on; the values here are what ships.
+#ifndef OTA_AUTO_FROM_MIN
+#define OTA_AUTO_FROM_MIN       (3 * 60)                      // 03:00
+#endif
+#ifndef OTA_AUTO_TO_MIN
+#define OTA_AUTO_TO_MIN         (5 * 60)                      // 05:00
+#endif
+#ifndef OTA_AUTO_IDLE_MS
+#define OTA_AUTO_IDLE_MS        (10UL * 60UL * 1000UL)        // nobody has touched the panel
+#endif
+#ifndef OTA_AUTO_MIN_AGE_S
+#define OTA_AUTO_MIN_AGE_S      (3UL * 24UL * 3600UL)         // release published this long ago
+#endif
+#define OTA_AUTO_INFO_MAX_MS    (26UL * 60UL * 60UL * 1000UL) // check result older than this: wait for the next check
+#define OTA_AUTO_EVAL_MS        30000                         // how often the gates are looked at
+// A panel that was resting dimmed stays at that level through the install's
+// restarts (otaQuietBootApply). The player loading the track it finds at boot
+// would wake it; this long after boot that wake is held back. A touch always wakes.
+#define OTA_QUIET_HOLD_MS       120000
+#define OTA_QUIET_BOOTS         3                             // install boot, a DMA re-restart, the new image
 #define UPDATE_TOAST_HOLD_MS    14000   // visible before it fades itself out
 #define UPDATE_TOAST_FADE_MS    320     // slide + fade, in and out
 
@@ -564,6 +602,9 @@
 #define NVS_KEY_OTA_PENDING     "ota_pending"    // Auto-reboot OTA flag
 #define NVS_KEY_OTA_URL         "ota_url"        // Saved firmware URL for auto-reboot OTA
 #define NVS_KEY_OTA_SHA256      "ota_sha256"     // Its release-asset SHA-256 (hex), "" if none
+#define NVS_KEY_OTA_AUTO        "ota_auto"       // Install updates automatically (bool); absent = off
+#define NVS_KEY_OTA_AUTO_VER    "ota_auto_ver"   // version the last automatic install tried: one try each
+#define NVS_KEY_OTA_QUIET       "ota_quiet"      // boots left * 1000 + backlight %, see otaQuietBootApply()
 
 // Response-body caps. HTTPClient::getString() reserves from Content-Length, so an
 // oversized (hostile or simply broken) response would allocate that much internal

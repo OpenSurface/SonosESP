@@ -102,7 +102,13 @@ static void bootWaitHandOver(lv_timer_t* t) {
     lv_timer_delete(t);
     // Auto-dim and the clock count from the player appearing, not from
     // power-on; the wait could otherwise dim the player as it arrives.
-    resetScreenTimeout();
+    // The two halves of resetScreenTimeout(), written out: that call also ends
+    // the quiet restart of an automatic install (otaQuietBootApply), and the
+    // speaker turning up is not someone at the panel. On every other boot this
+    // is the same call. A tap has already woken the screen by the time it
+    // lands here (touch_take_wake_request() in mainAppTask).
+    clock_activity_ms = millis();
+    screenWake();
     bootScreenFinish(scr_main);
 }
 
@@ -782,6 +788,9 @@ void setup() {
     // Set initial brightness
     setBrightness(brightness_level);
     Serial.printf("[DISPLAY] Initial brightness: %d%%\n", brightness_level);
+    // Only on the restarts of an automatic overnight install: back to the dimmed
+    // level the panel was resting at. One NVS key lookup on every other boot.
+    otaQuietBootApply();
 
     // Aura start-up screen (design board "Boot"): wordmark and the three
     // subsystem checks; see ui_boot_screen.h.
@@ -1193,6 +1202,10 @@ static void mainAppTask(void* param) {
         // "A newer version is available" toast. No-op until its interval is due,
         // and the check itself is gated on WiFi, DMA and the radio being idle.
         if (!booting) otaBackgroundCheckTick();
+
+        // Opt-in automatic install of what that check found (Settings > System,
+        // off by default). Two bool tests while it is off; never any network.
+        if (!booting) otaAutoInstallTick();
 
         // Skip LVGL timer during OTA to prevent PSRAM access during flash writes
         bool skip_updates = false;

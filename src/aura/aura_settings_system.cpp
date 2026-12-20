@@ -389,6 +389,12 @@ static void sysChannel(lv_event_t* e) {
     Serial.printf("[OTA] Channel changed to: %s\n", channelName());
 }
 
+static void sysAutoInstall(lv_event_t* e) {
+    ota_auto_install = lv_obj_has_state((lv_obj_t*)lv_event_get_current_target(e), LV_STATE_CHECKED);
+    wifiPrefs.putBool(NVS_KEY_OTA_AUTO, ota_auto_install);
+    Serial.printf("[OTA] Install updates automatically: %s\n", ota_auto_install ? "on" : "off");
+}
+
 static void restartNow(lv_event_t* e) {
     lv_obj_t* pill = (lv_obj_t*)lv_event_get_current_target(e);
     lv_label_set_text(asPillLabel(pill), "Restarting...");
@@ -640,6 +646,9 @@ static void buildSoftwareCard(lv_obj_t* list) {
 
     asPick(card, "Channel", "Nightly carries the latest test builds", "Stable\nNightly", ota_channel, 200,
            sysChannel);
+    // Off by default. What it waits for is in otaAutoInstallTick() (ui_handlers.cpp).
+    asToggle(card, "Install updates automatically", "Overnight, when nothing is playing. Stable only.",
+             ota_auto_install, sysAutoInstall, nullptr);
 }
 
 static void buildPanelCard(lv_obj_t* list) {
@@ -659,6 +668,7 @@ void asBuildSystem(void) {
     // background check both read it, so it must be set before either runs.
     ota_channel = wifiPrefs.getInt(NVS_KEY_OTA_CHANNEL, 0);
     if (ota_channel < 0 || ota_channel > 1) ota_channel = 0;
+    ota_auto_install = wifiPrefs.getBool(NVS_KEY_OTA_AUTO, false);   // absent = off
     // triggerPendingOTA() removes the saved URL before it loads scr_ota, so the
     // version for the install title is read now, while it is still there.
     s_boot_version[0] = 0;
