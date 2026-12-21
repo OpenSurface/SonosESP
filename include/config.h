@@ -29,6 +29,15 @@
 #define DEBUG_DMA_TELEMETRY     0
 #endif
 
+// Bench only: -DDEBUG_LEAK_HUNT=1 builds src/leak_hunt.cpp, which downloads the
+// cover on screen again and fetches the current song's lyrics again, each many
+// times in a row, and logs the settled free memory around every repeat
+// ([LEAK] lines). It finds which of the two steps of a track change keeps
+// memory. 0 compiles all of it out.
+#ifndef DEBUG_LEAK_HUNT
+#define DEBUG_LEAK_HUNT         0
+#endif
+
 #if DEBUG_DMA_TELEMETRY
     #define DMA_LOG(fmt, ...) Serial.printf(fmt, ##__VA_ARGS__)
 #else

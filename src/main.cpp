@@ -26,6 +26,7 @@
 #include "scanout_diag.h"
 #include "analytics.h"
 #include "hosted_rx_stats.h"  // esp-hosted RX drop + pool counters (src/esp_hosted_sdio)
+#include "leak_hunt.h"        // bench-only memory leak hunt, compiled out by default
 #if SCREEN_SIZE == 7
 #include "../lib/jd9165_lcd/jd9165_panels.h"
 #endif
@@ -1238,6 +1239,7 @@ static void mainAppTask(void* param) {
             }
             checkWiFiReconnect();
             logHeapStatus();  // Periodic memory monitoring
+            if (!booting) leakHuntTick();  // bench only; an empty inline unless -DDEBUG_LEAK_HUNT=1
             screenshotPoll();  // serial "screenshot" command — no-op otherwise
 
             // ── DMA recovery handler ─────────────────────────────────────────────

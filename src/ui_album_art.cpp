@@ -1058,6 +1058,32 @@ static bool isPrivateIP(const char* url) {
 // Create (or recreate) the album art task with a PSRAM-allocated stack.
 // PSRAM stack frees ~20KB of DMA-capable internal SRAM for WiFi/SDIO buffers.
 // The stack pointer is allocated once and reused across task recreations (OTA restart, clock screen).
+#if DEBUG_LEAK_HUNT
+// Bench only (leak_hunt.cpp). The cover request as it was last made, before
+// prepareAlbumArtURL(): asking again must start from this form, because
+// preparing a getaa URL twice escapes it twice. Written by the art task under
+// art_mutex, read below under the same lock.
+static char s_hunt_raw[512] = "";
+
+// Downloads the cover on screen once more, through the art task's own path.
+// Only when that cover is done and nothing newer has been asked for. The cache
+// is emptied so the request reaches the network; it refills with this cover.
+bool artLeakHuntAgain(void) {
+    bool ok = false;
+    if (xSemaphoreTake(art_mutex, pdMS_TO_TICKS(20))) {
+        if (s_hunt_raw[0] && last_art_url.length() > 0 && pending_art_url == last_art_url) {
+            art_cache[0].valid = false;
+            art_cache[1].valid = false;
+            last_art_url    = "";
+            pending_art_url = s_hunt_raw;
+            ok = true;
+        }
+        xSemaphoreGive(art_mutex);
+    }
+    return ok;
+}
+#endif
+
 void createArtTask() {
     if (!art_task_stack) {
         art_task_stack = (StackType_t*)heap_caps_malloc(ART_TASK_STACK_SIZE, MALLOC_CAP_SPIRAM);
@@ -1228,6 +1254,9 @@ void albumArtTask(void* param) {
                     // the album-key check below compares it with the speaker's own.
                     strncpy(raw_url, pending_art_url.c_str(), sizeof(raw_url) - 1);
                     raw_url[sizeof(raw_url) - 1] = '\0';
+#if DEBUG_LEAK_HUNT
+                    strlcpy(s_hunt_raw, raw_url, sizeof(s_hunt_raw));
+#endif
                     wifi_skipped = false;   // raw_url moved on; set again if this one is skipped too
                     // Only reset failure tracking for genuinely new URLs.
                     // If this URL previously failed, keep the counter so it reaches

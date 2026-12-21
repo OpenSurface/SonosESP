@@ -551,6 +551,24 @@ bool requestLyrics(const String& artist, const String& title, int durationSec) {
     return (lyricsTaskHandle != NULL);
 }
 
+#if DEBUG_LEAK_HUNT
+// Bench only (leak_hunt.cpp, main task). Fetches the current song's lyrics once
+// more through requestLyrics(), so it takes every gate a real fetch takes.
+// False while a fetch is running, while the last task's reap grace has not
+// passed (requestLyrics() would raise the abort flag), or before any song.
+bool lyricsLeakHuntAgain(void) {
+    if (!pending_artist[0] || !pending_title[0] || lyrics_fetching) return false;
+    if (lyricsTaskHandle != NULL &&
+        (lyrics_task_exit_ms == 0 || millis() - lyrics_task_exit_ms < LYRICS_TCB_REAP_MS + 200))
+        return false;
+    lyrics_failed_artist[0] = '\0';
+    lyrics_failed_title[0]  = '\0';
+    const String artist = pending_artist;   // copies: requestLyrics() writes the buffers
+    const String title  = pending_title;
+    return requestLyrics(artist, title, pending_duration);
+}
+#endif
+
 void clearLyrics() {
     lyrics_ready = false;
     lyric_count = 0;
