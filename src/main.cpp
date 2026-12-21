@@ -1049,6 +1049,17 @@ static void deferredDiscoveryTask(void* /*param*/) {
     // (Re)start NTP sync now that we have connectivity
     configTime(0, 0, "pool.ntp.org", "time.nist.gov");
     clockTzApply();
+    // A room picked in Rooms on this boot (the first-run flow, or a search after
+    // Wi-Fi was down at boot) has already selected a speaker and started the
+    // Sonos tasks, but only this task ever set sonos_started. Loading the cache
+    // now would cut the room list back to one and rewrite devices[0] under the
+    // running tasks without the device lock. The speaker is chosen: stand down.
+    if (sonos.getNetworkTaskHandle() != NULL) {
+        sonos_started = true;
+        Serial.println("[SONOS] A speaker was already chosen on this boot - cached load not needed");
+        deferred_discovery_running = false;
+        vTaskDelete(NULL);
+    }
     Serial.println("[SONOS] WiFi now connected - attempting deferred discovery from cache");
     bool loadedFromCache = sonos.tryLoadCachedDevice();
     if (loadedFromCache) {
