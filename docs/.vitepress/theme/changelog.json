@@ -65,6 +65,11 @@
         "text": "A panel with no Wi-Fi saved no longer waits about 20 seconds for a network that cannot be there."
       },
       {
+        "tag": "better",
+        "lead": "More free memory.",
+        "text": "About 60 KB of the scarce internal memory is handed back, which gives Wi-Fi and cover downloads more room."
+      },
+      {
         "tag": "fix",
         "lead": "Cover art.",
         "text": "A cover skipped while Wi-Fi was down is fetched when Wi-Fi returns, and JPEG covers that carry comment blocks keep their picture data whole."

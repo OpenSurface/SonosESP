@@ -239,7 +239,36 @@
  *********************/
 
 /* Memory attributes */
+/* LVGL marks its software blend loops and a few helpers "fast mem". With
+ * IRAM_ATTR that code is copied into internal RAM at boot instead of running
+ * from flash: about 59 KB of the same internal pool the Wi-Fi link, TLS and
+ * cover downloads allocate from (audit 2026-12-13, B1).
+ *
+ * Off since 2026-12-20: the code runs from flash. Measured on the bench 7"
+ * (ESP32-P4 v1.x, FULL render mode, 614,400 px drawn every frame), same
+ * firmware built both ways, DISPLAY_PERF_TRACE=1:
+ *                              in IRAM    from flash
+ *   .iram0.text                138,018 B   78,118 B     (-59,900 B)
+ *   internal RAM free at boot  242 KB      300 KB
+ *   DMA-capable RAM free       203 KB      262 KB
+ *   boot screen, per frame     19.15 ms    19.35 ms     (+1.0%)
+ *   Aura player, per frame     37.01 ms    37.24 ms     (+0.6%)
+ *   Aura player + lyric line   72.1 ms     75.0 ms      (+4.0%)
+ * The last pair is the same song but not the same lines, so read it as "a few
+ * percent". Not measured on the 4", which draws far fewer pixels per frame
+ * (partial render) with the same code.
+ *
+ * -DLVGL_DRAW_IN_IRAM=1 on the command line builds the old way, to repeat the
+ * comparison. Nothing on the display's scan-out interrupt path is among these
+ * functions; tools/check_isr_placement.py proves that for a given build. */
+#ifndef LVGL_DRAW_IN_IRAM
+#define LVGL_DRAW_IN_IRAM 0
+#endif
+#if LVGL_DRAW_IN_IRAM
 #define LV_ATTRIBUTE_FAST_MEM IRAM_ATTR
+#else
+#define LV_ATTRIBUTE_FAST_MEM
+#endif
 #define LV_ATTRIBUTE_LARGE_CONST
 
 /* Compiler prefix for large array declaration */
