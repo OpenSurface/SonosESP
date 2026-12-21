@@ -335,13 +335,15 @@ const char* clockTzName(void) {
 
 void clockTzLoad(void) {
     // Migration for panels from before Automatic existed: if the setting has
-    // never been saved AND the saved zone index is 0 (UTC, the factory
-    // default), the user never picked a zone, so the panel is Automatic. Any
-    // other saved index is a zone someone picked: manual, nothing changes.
+    // never been saved AND no zone was ever saved either, the user never
+    // picked one, so the panel is Automatic. A saved zone is a zone someone
+    // picked, UTC included: manual, nothing changes. (The zone key is only
+    // written by a pick in Settings; an index of 0 alone cannot tell "picked
+    // UTC" from "never picked".)
     // Not written back: the rule gives the same answer on every boot until
     // the user picks in Settings, which saves the setting.
     if (wifiPrefs.isKey(NVS_KEY_CLOCK_TZ_AUTO)) clock_tz_auto = wifiPrefs.getBool(NVS_KEY_CLOCK_TZ_AUTO, false);
-    else                                        clock_tz_auto = (clock_tz_idx == 0);
+    else                                        clock_tz_auto = !wifiPrefs.isKey(NVS_KEY_CLOCK_TZ);
 
     s_auto_name[0] = '\0';
     if (wifiPrefs.isKey(NVS_KEY_CLOCK_TZ_ANAME)) {
