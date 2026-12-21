@@ -102,8 +102,7 @@ tags at the very end are removed. A title made only of such a tag is left
 whole. The **Next up** line and the queue list still show the full title, so a
 song can show a tag there and lose it once it plays. The lyrics lookup and the
 speaker still use the full original title. Turn the switch off to get the
-titles exactly as Sonos sends them. On Immersive the switch follows **Synced
-lyrics**, because that player has no **Clock on the player** row.
+titles exactly as Sonos sends them.
 
 ## Rooms, Queue and Sleep
 
@@ -125,7 +124,9 @@ in reach. Tap outside one, or its **×**, to close it.
   when Rooms opens, when the group changes and after you let go of the group
   slider, so a change made in the Sonos app shows the next time you open Rooms.
   A room that cannot be reached has a greyed-out slider showing **--**. Moving
-  a room's slider changes only that room.
+  a room's slider changes only that room. This has so far been tested with a
+  single speaker, so if a group behaves oddly, please
+  [tell us](https://github.com/OpenSurface/SonosESP/issues).
 - **Queue**: tap the queue icon under the cover. Tap a track to play it. You
   can add to it from the Library with **Add to queue** and **Play next** (see
   [Music sources](/guide/sources#add-to-queue-and-play-next)). The

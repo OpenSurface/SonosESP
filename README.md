@@ -381,6 +381,8 @@ pio run -e esp32_4inch -t upload      # pick the environment for your board
 pio device monitor -b 115200          # serial log
 ```
 
+The firmware you install does not read the serial port. The screenshot command and the other bench commands are only in development builds, `esp32_4inch_dev` and `esp32_7inch_dev`, which are never released. See [docs/SCREENSHOT.md](docs/SCREENSHOT.md).
+
 <details>
 <summary><b>How it works</b></summary>
 

@@ -34,6 +34,9 @@ listed under [Limitations](#limitations).
   **Settings → Speakers** has the same list, without those sliders. After a restart the
   panel only knows the room you last used; opening Rooms reads the rooms your
   speakers report, and the rest of your rooms appear in the list without a search.
+  The room sliders and this room list have so far been tested with a single
+  speaker. If a group or a missing room behaves oddly, please
+  [tell us](https://github.com/OpenSurface/SonosESP/issues).
 - **Speaker list.** A Sub, the surround speakers of
   a home-theatre setup and the hidden half of a stereo pair are left out of the
   list, so you only see real rooms.

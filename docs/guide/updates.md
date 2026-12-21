@@ -42,8 +42,8 @@ same install, trial and rollback as the **Install update** button. It waits
 until all of these are true:
 
 - the channel is **Stable** (never on Nightly);
-- the daily check has found a newer version, and the check is less than a day
-  old;
+- the daily check has found a newer version, and that check is no more than
+  about a day old;
 - that release has been out for at least three days, so a release that was
   just published, or that keeps being replaced, is not installed yet;
 - the local time is between 03:00 and 05:00, which needs the clock's time zone
