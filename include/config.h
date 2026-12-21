@@ -24,7 +24,10 @@
 //
 // Turn it on when actually chasing a DMA or heap problem; the per-event logs
 // (discovery, art, OTA, SOAP errors) are unaffected and stay on.
+// -DDEBUG_DMA_TELEMETRY=1 on the command line turns it on for one bench build.
+#ifndef DEBUG_DMA_TELEMETRY
 #define DEBUG_DMA_TELEMETRY     0
+#endif
 
 #if DEBUG_DMA_TELEMETRY
     #define DMA_LOG(fmt, ...) Serial.printf(fmt, ##__VA_ARGS__)
@@ -485,6 +488,8 @@
 // because which of those two dominates decides the fix. If the rotate
 // dominates, PPA is the answer. If the transfer dominates, PPA changes nothing
 // and partial render mode is the answer.
+// Both panels: the 7" reports path=full/direct, and since it draws the whole
+// screen every frame its render figure is the one to watch there.
 #ifndef DISPLAY_PERF_TRACE
 #define DISPLAY_PERF_TRACE      0
 #endif
