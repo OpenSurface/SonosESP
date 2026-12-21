@@ -88,6 +88,11 @@
         "tag": "fix",
         "lead": "A bad update rolls back.",
         "text": "An update that cannot start the display or touch now restarts into the previous version, and Recent restarts says \"Update rolled back\". Before, the panel stayed dark until it was unplugged."
+      },
+      {
+        "tag": "fix",
+        "lead": "Lyrics no longer use up memory over a long session.",
+        "text": "Every song that came with lyrics left a little memory in use. Over many hours of music that could end in a missing cover or a short Wi-Fi reconnect. The memory is now given back after each song."
       }
     ]
   },
