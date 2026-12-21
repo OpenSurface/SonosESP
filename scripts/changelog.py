@@ -230,10 +230,11 @@ def check():
 
 def main(argv):
     # A Windows console is cp1252 by default and item text has arrows in it.
-    try:
-        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-    except (AttributeError, ValueError):
-        pass
+    # Only a real text stream can be switched; a stand-in for stdout (a test's
+    # StringIO, for one) has no reconfigure() and needs none.
+    reconfigure = getattr(sys.stdout, 'reconfigure', None)
+    if callable(reconfigure):
+        reconfigure(encoding='utf-8', errors='replace')
     if len(argv) >= 1 and argv[0] == 'check':
         return check()
     try:

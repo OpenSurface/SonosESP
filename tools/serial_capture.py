@@ -29,8 +29,8 @@ with open(out, 'w', encoding='utf-8', newline='\n') as f:
     while time.time() < end:
         try:
             s = serial.Serial(port, 115200, timeout=1)
-        except (serial.SerialException, OSError) as e:
-            time.sleep(1)
+        except (serial.SerialException, OSError):
+            time.sleep(1)   # not there yet (still restarting): try again
             continue
         opens += 1
         f.write(f'# {time.time() - t0:9.1f} port opened (#{opens})\n')
@@ -53,9 +53,13 @@ with open(out, 'w', encoding='utf-8', newline='\n') as f:
             f.flush()
             time.sleep(1)
         finally:
+            # A port that has already gone away (the panel restarted, or the
+            # cable was pulled) can fail to close. The capture carries on and
+            # reopens it, and the file says what happened.
             try:
                 s.close()
-            except Exception:
-                pass
+            except (serial.SerialException, OSError) as e:
+                f.write(f'# {time.time() - t0:9.1f} port close failed: {e}\n')
+                f.flush()
     f.write(f'# capture end {time.strftime("%Y-%m-%d %H:%M:%S")} lines {lines} opens {opens}\n')
 print(f'captured {lines} lines, port opened {opens} time(s)')
