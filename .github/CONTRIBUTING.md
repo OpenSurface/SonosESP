@@ -82,12 +82,24 @@ Every board pairs the ESP32-P4 with an ESP32-C6 that provides Wi-Fi over SDIO,
 and has 32 MB of OPI PSRAM at 200 MHz. You need a Sonos system on the same
 network for any meaningful testing.
 
-To build and flash the 4-inch, then watch the serial log:
+To get the code, build and flash the 4-inch, then watch the serial log:
 
 ```bash
-pio run -e esp32_4inch -t upload
-pio device monitor -b 115200
+git clone https://github.com/OpenSurface/SonosESP.git
+cd SonosESP
+pio run -e esp32_4inch -t upload      # pick the environment for your board
+pio device monitor -b 115200          # serial log
 ```
+
+The firmware people install does not read the serial port. The screenshot
+command and the other bench commands are only in two development builds,
+`esp32_4inch_dev` and `esp32_7inch_dev`, which are never released. See
+[src/dev/README.md](../src/dev/README.md) and
+[docs/SCREENSHOT.md](../docs/SCREENSHOT.md).
+
+How the firmware is put together is in the "How it works" section of the
+[README](../README.md#under-the-hood); the release process is in
+[RELEASE.md](../RELEASE.md).
 
 ## Before you open a PR
 

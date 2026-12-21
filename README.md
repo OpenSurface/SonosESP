@@ -4,10 +4,11 @@
 
 **A touchscreen Sonos controller you build yourself from a ready-made ESP32-P4 panel.**
 
-No soldering and no code: you plug a GUITION 4-inch or 7-inch touchscreen into your computer, install SonosESP from your browser, and it becomes a Sonos remote and now-playing display with album art, synced lyrics, multi-room control and six clock faces.
+No soldering and no code. Plug a GUITION 4-inch or 7-inch touchscreen into your computer, install SonosESP from your browser, and it becomes a Sonos remote and now-playing display with album art, synced lyrics, multi-room control and six clock faces.
+
+### [Install in your browser](https://opensurface.github.io/SonosESP/) &nbsp;·&nbsp; [Read the guide](https://opensurface.github.io/SonosESP/guide/features) &nbsp;·&nbsp; [What's new](https://opensurface.github.io/SonosESP/changelog)
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![PlatformIO](https://img.shields.io/badge/PlatformIO-Ready-blue.svg)](https://platformio.org/)
 [![GitHub Downloads (all releases)](https://img.shields.io/github/downloads/OpenSurface/SonosESP/total?style=flat-square&logo=github&label=Downloads)](https://github.com/OpenSurface/SonosESP/releases)
 [![GitHub Release](https://img.shields.io/github/v/release/OpenSurface/SonosESP?style=flat-square&logo=github&label=Latest%20Release)](https://github.com/OpenSurface/SonosESP/releases/latest)
 [![GitHub Stars](https://img.shields.io/github/stars/OpenSurface/SonosESP?style=flat-square&logo=github&label=Stars)](https://github.com/OpenSurface/SonosESP/stargazers)
@@ -16,74 +17,101 @@ No soldering and no code: you plug a GUITION 4-inch or 7-inch touchscreen into y
 
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20the%20project-ff5e5b?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/pizzapasta)
 
-### [Install in your browser — no toolchain required](https://opensurface.github.io/SonosESP/)
+</div>
+
+![SonosESP on a 4-inch ESP32-P4 panel: the Aura player, which takes its colours from the album cover, with the cover on the left and the track, playback controls and volume on the right](docs/public/aura/hero.webp)
+
+<div align="center">
 
 [Features](#features) · [Hardware](#hardware) · [Install](#installation) · [Setup](#first-time-setup) · [Library](#music-sources) · [Themes](#player-themes) · [Clock](#clock-faces) · [Updating](#updating) · [FAQ](#faq) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Contributing](#contributing)
 
 </div>
 
----
+## Three steps to music
 
-![SonosESP on a 4-inch ESP32-P4 panel: the Aura player, which takes its colours from the album cover, with the cover on the left and the track, playback controls and volume on the right](docs/public/aura/hero.webp)
+<table>
+  <tr>
+    <th width="33%">1. Get a panel</th>
+    <th width="33%">2. Install from your browser</th>
+    <th width="33%">3. Set it up on the screen</th>
+  </tr>
+  <tr>
+    <td valign="top">A GUITION <b>JC4880P443C</b> (4-inch) or <b>JC1060P470C</b> (7-inch), and a USB-C cable that carries data.</td>
+    <td valign="top">Open the <a href="https://opensurface.github.io/SonosESP/">web installer</a> in Chrome, Edge or Opera and click <b>Connect and install</b>. Writing takes about a minute.</td>
+    <td valign="top">Join your Wi-Fi, pick a room and press play.</td>
+  </tr>
+  <tr>
+    <td align="center"><a href="#hardware">Which panel?</a></td>
+    <td align="center"><a href="#installation">Step by step</a></td>
+    <td align="center"><a href="#first-time-setup">First-time setup</a></td>
+  </tr>
+</table>
 
-**Getting started takes a few minutes:** [install it from your browser](#installation), [join your Wi-Fi and pick a speaker](#first-time-setup) on the panel, and press play. Everything after that, including updates, happens on the screen.
+Everything after that, including updates, happens on the screen. There is no account, no app and nothing to sign in to.
+
+## A look around
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/public/aura/lyrics.webp" alt="Synced lyrics as a reel over the album cover, with the current line bright and the next lines dimmed"/></td>
+    <td width="33%"><img src="docs/public/aura/library-pins.webp" alt="The Library with a pinned favourite at the top, above tiles for Favorites, Sonos Playlists and Internet Radio, and the playing track along the bottom"/></td>
+    <td width="33%"><img src="docs/public/aura/queue.webp" alt="The queue drawer over the player: the track list with the playing track marked, and Shuffle and Clear buttons under it"/></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Synced lyrics over the cover</sub></td>
+    <td align="center"><sub>The Library, with a pinned favourite</sub></td>
+    <td align="center"><sub>The queue</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><img src="docs/public/aura/rooms.webp" alt="The Rooms drawer: the room this panel controls with its volume, and a button to find the other speakers"/></td>
+    <td width="33%"><img src="docs/public/aura/sleep-timer.webp" alt="The sleep timer drawer over the player: presets of 15, 30, 45, 60 and 90 minutes, and a note that a timer set by voice or in the Sonos app shows up here too"/></td>
+    <td width="33%"><img src="docs/public/aura/clock-orbit-photo.webp" alt="The Orbit clock face over a photo background: clock hands inside a ring that shows the track's progress"/></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Rooms</sub></td>
+    <td align="center"><sub>The sleep timer</sub></td>
+    <td align="center"><sub>One of six clock faces</sub></td>
+  </tr>
+</table>
+
+These are captures of the real screen, not mock-ups. The colours come from the album cover that is playing.
 
 ## Features
 
 SonosESP is a dedicated Sonos remote that sits on a shelf, a desk or a bedside table and shows what is playing. It talks to your speakers directly over your home network, so there is nothing to sign in to.
 
-**Playing music**
+> **New in 2.6.2:** pinned favourites, **Add to queue** and **Play next** in the Library, a volume slider for each room of a group, swipe the cover to skip, an automatic time zone and optional overnight updates. Every release is on the [What's new page](https://opensurface.github.io/SonosESP/changelog).
 
-- Play and pause, skip, go back, shuffle, repeat, volume and mute. Drag the progress bar to jump around in a track.
-- Browse everything your system offers in the **Library**: Favorites, Sonos Playlists, internet radio, your music library and shares, and Line-In. See [Music sources](#music-sources).
-- Favorites and playlists from Spotify, Apple Music and other services play straight from the panel, because your speakers already hold the logins.
-- A queue drawer: tap the queue icon at the end of the line under the cover. It has Shuffle and Clear, and Clear asks "Sure?" first.
-- **Add to queue** and **Play next** buttons on Library rows for playlists, albums and tracks. Play next shows only while the queue is playing and shuffle is off.
-- Pin up to six favourites with the star in **Library → Favorites**. They sit at the top of the Library and, on Aura with nothing loaded, on the player itself.
-- Swipe left or right on the album cover to skip to the next or previous track.
-- A sleep timer (the timer button under the volume) with 15, 30, 45, 60 and 90 minute presets. While it runs it shows the minutes left and when the music stops, with presets to change it and Turn off. It uses the speaker's own timer, so one you set by voice or in the Sonos app shows up here too.
-- TV audio from a soundbar and line-in get their own look, with the input named over the cover.
+### Playing music
 
-**Rooms and speakers**
+- **The basics.** Play and pause, skip, go back, shuffle, repeat, volume and mute. Drag the progress bar to jump around in a track, or swipe left or right on the album cover to skip to the next or previous track.
+- **A Library that matches your system.** Browse Favorites, Sonos Playlists, internet radio, your music library and shares, and Line-In. See [Music sources](#music-sources).
+- **Streaming without a sign-in.** Favorites and playlists from Spotify, Apple Music and other services play straight from the panel, because your speakers already hold the logins.
+- **Pinned favourites.** Pin up to six with the star in **Library → Favorites**. They sit at the top of the Library and, on Aura with nothing loaded, on the player itself.
+- **A queue you can build.** Tap the queue icon at the end of the line under the cover to open the queue drawer. It has Shuffle and Clear, and Clear asks "Sure?" first. Library rows for playlists, albums and tracks have **Add to queue** and **Play next** buttons. Play next shows only while the queue is playing and shuffle is off.
+- **A sleep timer.** The timer button under the volume has 15, 30, 45, 60 and 90 minute presets. While it runs it shows the minutes left and when the music stops, with presets to change it and Turn off. It uses the speaker's own timer, so one you set by voice or in the Sonos app shows up here too.
+- **TV and line-in.** TV audio from a soundbar and line-in get their own look, with the input named over the cover.
 
-- Tap the room name at the top of the player to open **Rooms**: switch rooms, and set the volume of the group you control. When your room is in a group, the Aura Rooms drawer also has a slider for each room of the group.
-- Group speakers from the same list: **+** adds a room to your group, **−** takes it out, and **Ungroup** splits the group. **Settings → Speakers** has the same list.
-- Battery levels for portables such as Move and Roam: green from 50%, yellow from 20%, red and blinking below that.
-- Bonded Subs, surrounds and the hidden half of a stereo pair stay out of the speaker list, so you pick rooms rather than individual boxes.
+### Rooms and speakers
 
-**On the screen**
+- **Rooms.** Tap the room name at the top of the player to open **Rooms**: switch rooms, and set the volume of the group you control. When your room is in a group, the Aura Rooms drawer also has a slider for each room of the group.
+- **Grouping.** Group speakers from the same list: **+** adds a room to your group, **−** takes it out, and **Ungroup** splits the group. **Settings → Speakers** has the same list.
+- **Battery levels.** Portables such as Move and Roam show their charge: green from 50%, yellow from 20%, red and blinking below that.
+- **Rooms, not boxes.** Bonded Subs, surrounds and the hidden half of a stereo pair stay out of the speaker list.
 
-- Album art, and since 2.5.0 the **Aura** look: one colour from the cover repaints the whole screen (the player, the drawers, the clock and Settings) and fades to the next on a track change. Immersive fills the screen with the cover's colour; Amber keeps its own warm palette.
-- Synced lyrics from [LRCLIB](https://lrclib.net/), shown on Aura as a reel over the cover that slides line by line. No API key needed.
-- Three player themes (Aura, Immersive and Amber). See [Player themes](#player-themes).
-- A clock with six faces (Aura, Sleeve, Almanac, Tuner, Orbit and Hairline) for when the panel is resting. Each face has its own **Now playing**, **Weather**, **Photo background** and **Low light at night** switches, and the clock can stay up when music starts. See [Clock faces](#clock-faces).
-- Auto-dim after a quiet spell, and a night mode that keeps the screen darker or off between two times.
-- Accented titles and artists display properly, including Polish, Czech, Hungarian, Turkish and Romanian letters (Beyoncé, Björk, Sigur Rós, Łódź).
-- **Tidy song titles** (on by default, in **Settings → Appearance**) hides tags such as "- Remastered 2011" at the end of a title.
+### On the screen
 
-**Looking after itself**
+- **Aura.** Album art, and since 2.5.0 the **Aura** look: one colour from the cover repaints the whole screen (the player, the drawers, the clock and Settings) and fades to the next on a track change. Immersive fills the screen with the cover's colour; Amber keeps its own warm palette. See [Player themes](#player-themes).
+- **Synced lyrics.** From [LRCLIB](https://lrclib.net/), shown on Aura as a reel over the cover that slides line by line. No API key needed.
+- **Six clock faces.** Aura, Sleeve, Almanac, Tuner, Orbit and Hairline, for when the panel is resting. Each face has its own **Now playing**, **Weather**, **Photo background** and **Low light at night** switches, and the clock can stay up when music starts. See [Clock faces](#clock-faces).
+- **Dimming and night mode.** Auto-dim after a quiet spell, and a night mode that keeps the screen darker or off between two times.
+- **Accented letters.** Titles and artists display properly, including Polish, Czech, Hungarian, Turkish and Romanian letters (Beyoncé, Björk, Sigur Rós, Łódź).
+- **Tidy song titles.** On by default, in **Settings → Appearance**. It hides tags such as "- Remastered 2011" at the end of a title.
 
-- OTA (over-the-air) updates from the panel, on a Stable or Nightly channel. Interrupted downloads pick up where they stopped, and a bad update rolls itself back. An optional **Install updates automatically** switch (off by default, Stable only) installs overnight.
-- A restart history in **Settings → System → Recent restarts** that lists the last eight restarts and why each happened. See [Troubleshooting](docs/TROUBLESHOOTING.md#the-panel-restarted-on-its-own).
+### Looking after itself
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/public/aura/lyrics.webp" alt="Synced lyrics as a reel over the album cover, with the current line bright and the next lines dimmed"/></td>
-    <td width="50%"><img src="docs/public/aura/rooms.webp" alt="The Rooms drawer: the room this panel controls with its volume, and a button to find the other speakers"/></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Lyrics over the cover</sub></td>
-    <td align="center"><sub>Rooms</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/public/aura/library.webp" alt="The Library: tiles for Favorites, Sonos Playlists, Internet Radio, Music Library, Music Shares and Line-In"/></td>
-    <td width="50%"><img src="docs/public/aura/sleep-timer.webp" alt="The sleep timer drawer over the player: presets of 15, 30, 45, 60 and 90 minutes, and a note that a timer set by voice or in the Sonos app shows up here too"/></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>The Library</sub></td>
-    <td align="center"><sub>The sleep timer</sub></td>
-  </tr>
-</table>
+- **Updates on the panel.** OTA (over-the-air) updates on a Stable or Nightly channel. Interrupted downloads pick up where they stopped, and a bad update rolls itself back. An optional **Install updates automatically** switch (off by default, Stable only) installs overnight. See [Updating](#updating).
+- **A restart history.** **Settings → System → Recent restarts** lists the last eight restarts and why each happened. See [Troubleshooting](docs/TROUBLESHOOTING.md#the-panel-restarted-on-its-own).
 
 The [full feature list](https://opensurface.github.io/SonosESP/guide/features) on the docs site goes into more detail.
 
@@ -125,16 +153,21 @@ More builds and casual sharing in [Show and tell](https://github.com/OpenSurface
 
 ## Hardware
 
-Here is everything you need:
+SonosESP runs on two GUITION touchscreen boards. Both run it from the same code, with the same features; each gets its own build. Other ESP32 boards are not supported.
 
-- **One of two GUITION touchscreen boards.** Search for the part number:
-  - **4-inch: JC4880P443C** (sold as 4.3"; you may also see JC4880P443C_I_W)
-  - **7-inch: JC1060P470C** (also listed as JC1060P470C_I_W_Y)
+| | **4-inch** | **7-inch** |
+|---|---|---|
+| **Part number to search for** | **JC4880P443C** (sold as 4.3"; you may also see JC4880P443C_I_W) | **JC1060P470C** (also listed as JC1060P470C_I_W_Y) |
+| **Screen** | 800×480 | 1024×600 |
+| **Size** | The compact one | A bigger screen |
+| **Choices in the installer** | Revision v1.x or older, or Revision v3.x | Board V1 or V2, or Board V3 (P4V3X) |
+| **Desk stand to print** | In [`3D_Files/`](3D_Files/) (STL and 3MF) | None in this repository |
+
+You also need:
+
 - **A USB-C cable that carries data.** Charge-only cables will not work.
 - **Chrome, Edge or Opera on a desktop or laptop.** Firefox, Safari and phone browsers cannot flash the board.
 - **A 2.4 GHz Wi-Fi network**, with at least one Sonos speaker on the same network.
-
-Both boards run SonosESP from the same code, with the same features; each gets its own build. The 4-inch is the compact one; the 7-inch gives you a bigger screen. Other ESP32 boards are not supported.
 
 ![GUITION JC4880P443C, the 4-inch ESP32-P4 touchscreen board SonosESP runs on](docs/public/panel.webp)
 
@@ -171,23 +204,6 @@ More on choosing a board: [Hardware guide](https://opensurface.github.io/SonosES
 4. Plug the board in with your USB-C data cable. **If no port shows up, try the board's other USB-C port**: it has two and only one talks to a computer.
 5. Click **Connect and install**, pick the port, then choose **Install**. The installer offers to erase the board first. That is fine on a first install; if you are reinstalling and want to keep your settings, leave it unticked.
 6. Writing takes about a minute. Then the panel restarts (unplug it and plug it back in if it does not). The first boot can take up to 30 seconds before anything appears.
-
-<details>
-<summary><b>Flashing by hand with esptool</b></summary>
-
-The browser installer is the easy route, but you can also flash the files from the [latest release](https://github.com/OpenSurface/SonosESP/releases/latest). Rev 3.x boards use the `-r3` firmware **and** `bootloader-r3.bin`; `partitions.bin` and `boot_app0.bin` are shared.
-
-```bash
-esptool.py --chip esp32p4 --port <PORT> write_flash \
-  0x2000 bootloader.bin \
-  0x8000 partitions.bin \
-  0xe000 boot_app0.bin \
-  0x10000 firmware-4inch.bin      # or firmware-7inch.bin, or the -r3 versions
-```
-
-Do not leave out `boot_app0.bin`: without it, a board that was updated over the air keeps booting the old version. Releases up to v2.4.0 did not include it, so for those take it from <https://opensurface.github.io/SonosESP/boot_app0.bin>. The [install guide](https://opensurface.github.io/SonosESP/guide/install) has more.
-
-</details>
 
 ## First-time setup
 
@@ -297,7 +313,7 @@ All but Photo background start on. Here is Aura with the switches changed:
 
 The play controls on the faces work without leaving the clock; tap anywhere else to go back to the player. If music starts while the clock is up, for example from the Sonos app, *When music stops* goes back to the player and *Always* keeps the clock. Only music and radio count: TV audio and line-in count as stopped, so the TV never switches the panel to the player. During the night hours set under **Settings → Screen → Night mode**, music never brings the player back by itself.
 
-After the update, your panel moves to the closest of the new faces and keeps your photo background choice on it. A new panel starts on Aura with the photo off. If you had the clock as your home screen, it now comes up after a minute without a touch and stays up when music starts. If you go back to a 2.5.x release, pick your face again under **Face**. More in the [themes guide](https://opensurface.github.io/SonosESP/guide/themes).
+More about the clock, including how its settings moved over from older versions, is in the [themes guide](https://opensurface.github.io/SonosESP/guide/themes#the-clock-screensaver).
 
 ## Updating
 
@@ -324,32 +340,68 @@ Everything else the panel fetches (lyrics, weather, clock photos, album art and 
 
 ## FAQ
 
-**Do I need to solder or write code?**
+<details>
+<summary><b>Do I need to solder or write code?</b></summary>
+
 No. The GUITION boards are complete touchscreens with a USB-C port. You install SonosESP from your browser and set it up on the screen.
 
-**Does it need my Sonos or Spotify login?**
+</details>
+
+<details>
+<summary><b>Does it need my Sonos or Spotify login?</b></summary>
+
 No. It controls your speakers over your home network, and your Sonos Favorites and playlists play because the speakers already hold the logins. There is no catalogue search on the panel.
 
-**Which build do I pick?**
+</details>
+
+<details>
+<summary><b>Which build do I pick?</b></summary>
+
 On the 4-inch, *Revision v1.x or older* unless you know you have a v3.x chip. On the 7-inch, go by the board sticker: *Board V1 or V2*, or *Board V3 (P4V3X)* if it says "-V3". If the backlight never comes on, install the other build; nothing is harmed. After that, updates choose correctly by themselves.
 
-**Why can't it see my Wi-Fi or my speakers?**
+</details>
+
+<details>
+<summary><b>Why can't it see my Wi-Fi or my speakers?</b></summary>
+
 The panel only does 2.4 GHz, it cannot join hidden networks or ones with a sign-in page (captive portals), and it has to be on the same network as your Sonos. Guest networks and "client isolation" router settings block it from finding speakers.
 
-**Will updating wipe my settings?**
+</details>
+
+<details>
+<summary><b>Will updating wipe my settings?</b></summary>
+
 No. Wi-Fi, speakers and every setting survive updates and restarts. They are only cleared if you erase the board, for example by ticking the erase option when reinstalling from the browser.
 
-**What can't it do yet?**
+</details>
+
+<details>
+<summary><b>What can't it do yet?</b></summary>
+
 There are no alarms, no EQ (bass, treble, loudness), no soundbar Night Sound or speech enhancement, no crossfade and no catalogue search. The Ethernet port on the 7-inch board is not used, and the panel cannot yet show its own battery level.
 
-**Can the clock stay up while music plays?**
+</details>
+
+<details>
+<summary><b>Can the clock stay up while music plays?</b></summary>
+
 Yes. Every face can show the track and play controls. Set **Settings → Clock → Show the clock** to *Always*, and **After** to 1 minute for a panel that rests on the clock.
 
-**Is the screen in other languages?**
+</details>
+
+<details>
+<summary><b>Is the screen in other languages?</b></summary>
+
 The menus are in English. Song titles and artists with accented Western and Central European letters display correctly; Vietnamese, Cyrillic, Greek, Chinese, Japanese, Korean and right-to-left scripts are not covered yet.
 
-**Can I put it on a shelf or a wall?**
+</details>
+
+<details>
+<summary><b>Can I put it on a shelf or a wall?</b></summary>
+
 Anywhere a USB-C cable can reach: the panel is powered over USB-C. For the 4-inch there is a 3D-printable desk stand in [`3D_Files/`](3D_Files/) (STL and 3MF).
+
+</details>
 
 ## Troubleshooting
 
@@ -363,25 +415,9 @@ The ones that catch people out most often:
 
 Still stuck? [Open an issue](https://github.com/OpenSurface/SonosESP/issues) and say which panel you have and which version it runs (it is shown at the top of **Settings → System**, and **About** there shows the screen size).
 
-## Building from source
+## Under the hood
 
-You only need this if you want to change the code. SonosESP is a [PlatformIO](https://platformio.org/) project with one build per board:
-
-| Board | PlatformIO environment |
-|---|---|
-| 4-inch, ESP32-P4 v1.x | `esp32_4inch` |
-| 4-inch, ESP32-P4 v3.x | `esp32_4inch_r3` |
-| 7-inch, Board V1 or V2 | `esp32_7inch` |
-| 7-inch, Board V3 (P4V3X) | `esp32_7inch_r3` |
-
-```bash
-git clone https://github.com/OpenSurface/SonosESP.git
-cd SonosESP
-pio run -e esp32_4inch -t upload      # pick the environment for your board
-pio device monitor -b 115200          # serial log
-```
-
-The firmware you install does not read the serial port. The screenshot command and the other bench commands are only in development builds, `esp32_4inch_dev` and `esp32_7inch_dev`, which are never released. See [docs/SCREENSHOT.md](docs/SCREENSHOT.md).
+SonosESP is open-source firmware that runs entirely on the panel. It finds and controls your speakers on your own network, and nothing sits between the two.
 
 <details>
 <summary><b>How it works</b></summary>
@@ -392,8 +428,6 @@ The firmware you install does not read the serial port. The screenshot command a
 - **Images:** the ESP32-P4's hardware JPEG decoder, with software PNG and progressive-JPEG fallback and fixed-point bilinear scaling.
 - **Memory:** PSRAM holds artwork, lyrics and photo buffers; internal RAM is kept for Wi-Fi and TLS.
 - **Reliability:** network access is serialised behind layered defences for SDIO, the link between the main chip and the Wi-Fi chip, and updates run a trial boot with automatic rollback.
-
-Release process: [RELEASE.md](RELEASE.md).
 
 </details>
 
