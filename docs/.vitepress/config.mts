@@ -1,7 +1,6 @@
 import { defineConfig } from 'vitepress'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { RELEASES } from './theme/changelog.mts'
 
 // Absolute site root. Canonical links, the sitemap and the structured data all
 // need full URLs; relative ones are not resolved by most crawlers.
@@ -91,16 +90,23 @@ function readPage(srcDir: string, rel: string): PageInfo {
   // Site-relative links ("/guide/install", "/panel.webp") are relative to the
   // /SonosESP/ base, which a reader of the bare Markdown does not know.
   let body = (fm ? raw.slice(fm[0].length) : raw).replace(/\]\(\/(?!\/)/g, `](${SITE_URL}`)
-  // The changelog page is drawn by a component from theme/changelog.mts, so its
+  // The changelog page is drawn by a component from theme/changelog.json, so its
   // Markdown holds no entries. Write them out for the plain-text copies.
-  if (rel === 'changelog.md') body = body.replace(/^<Changelog \/>\s*$/m, changelogMarkdown())
+  if (rel === 'changelog.md') body = body.replace(/^<Changelog \/>\s*$/m, changelogMarkdown(srcDir))
   const h1 = body.match(/^#\s+(.+)$/m)?.[1] ?? rel
   return { rel, title: field('title') || h1, description: field('description'), body }
 }
 
-function changelogMarkdown() {
+interface ChangelogEntry {
+  version: string | null; date: string; title: string; note?: string
+  items: { tag: 'new' | 'better' | 'fix'; lead: string; text: string }[]
+}
+
+function changelogMarkdown(srcDir: string) {
+  const releases: ChangelogEntry[] =
+    JSON.parse(readFileSync(join(srcDir, '.vitepress/theme/changelog.json'), 'utf8'))
   const tag = { new: 'New', better: 'Better', fix: 'Fixed' }
-  return RELEASES.map((r) => [
+  return releases.map((r) => [
     r.version === null ? '## Next release (in testing)' : `## ${r.version} (${r.date})`,
     '',
     r.title,

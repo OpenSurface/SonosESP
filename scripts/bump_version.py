@@ -17,6 +17,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+# scripts/changelog.py, next to this file: the website's What's new page.
+import changelog
+
 # Files that contain version strings
 VERSION_FILES = {
     'version.json': {
@@ -160,6 +163,20 @@ def main():
     new_version = bump_version(current_version, bump_type)
     print(f"New version: {new_version}\n")
 
+    # The website's What's new page, BEFORE any version file is written: a
+    # stable release always gets its entry there, in the same commit as the
+    # bump, without anyone having to remember it. If the page's data file is
+    # broken this stops here with nothing changed. Nightlies are not releases
+    # on that page; their changes stay under "Next release".
+    if '-nightly' not in new_version:
+        try:
+            note = changelog.release(new_version)
+        except (ValueError, OSError) as e:
+            print(f"[FAIL] What's new page: {e}")
+            print("       Nothing written. Fix docs/.vitepress/theme/changelog.json and re-run.")
+            sys.exit(1)
+        print(f"What's new page: {note}\n")
+
     # Update all files
     print("Updating files:")
     for filepath, config in VERSION_FILES.items():
@@ -194,13 +211,6 @@ def main():
         print(f"  3. git push origin main")
         print(f"  4. Auto-release workflow will trigger automatically")
         print(f"\n[NOTE] Pushing version.json without '-nightly' triggers stable release")
-        # The website's "What's new" page is drawn from this list. A warning,
-        # not a failure: the bump itself is done and correct.
-        changelog = Path('docs/.vitepress/theme/changelog.mts')
-        if changelog.exists() and f"version: '{new_version}'" not in changelog.read_text(encoding='utf-8'):
-            print(f"\n[WARN] {changelog.as_posix()} has no entry for {new_version}.")
-            print("       Give the 'version: null' entry this version and today's date,")
-            print("       or add an entry, so the website's What's new page shows this release.")
 
 if __name__ == '__main__':
     main()

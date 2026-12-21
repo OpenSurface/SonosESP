@@ -1,14 +1,37 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { RELEASES, type ChangeTag, type Release } from './changelog.mts'
+import data from './changelog.json'
 
 /* The "What's new" page: every release as one entry on a timeline, each change
-   tagged New, Better or Fixed, with a filter on top. The list itself lives in
-   changelog.mts; nothing here needs touching to add a release.
+   tagged New, Better or Fixed, with a filter on top.
+
+   The list itself is changelog.json, newest first, and nothing here needs
+   touching to add a release. scripts/changelog.py writes that file: `add` puts
+   a change into the entry whose version is null ("Next release"), and
+   scripts/bump_version.py turns that entry into the release on every stable
+   bump. Write entries for someone holding the panel: what they see, where the
+   setting is. Work nobody can see belongs in the GitHub release notes.
 
    Lists are built from <div>s on purpose. custom.css styles .vp-doc ol/ul/li
    for the guide pages (numbered steps, accent markers), and those rules would
    land on a real list here. */
+
+type ChangeTag = 'new' | 'better' | 'fix'
+interface Change { tag: ChangeTag; lead: string; text: string }
+interface Release {
+  /** '2.6.1', or null for work that is not released yet. */
+  version: string | null
+  /** YYYY-MM-DD; empty for the unreleased entry. */
+  date: string
+  title: string
+  /** Optional line under the list, for something that is not a change. */
+  note?: string
+  items: Change[]
+}
+const RELEASES = data as Release[]
+/* Shown under the unreleased entry. Kept here, not in the data, so it goes
+   away by itself when the entry becomes a release. */
+const TESTING_NOTE = 'These changes are being tested on real panels. They reach the Nightly channel first, then Stable.'
 
 const REPO = 'https://github.com/OpenSurface/SonosESP'
 const TAGS: { key: ChangeTag; label: string }[] = [
@@ -87,7 +110,8 @@ const since = released.length ? fmtDate(released[released.length - 1].date).repl
               <span class="cl-text"><b>{{ it.lead }}</b> {{ it.text }}</span>
             </div>
           </div>
-          <p v-if="row.r.note" class="cl-note">{{ row.r.note }}</p>
+          <p v-if="row.r.version === null" class="cl-note">{{ TESTING_NOTE }}</p>
+          <p v-else-if="row.r.note" class="cl-note">{{ row.r.note }}</p>
           <a
             v-if="row.r.version !== null" class="cl-gh"
             :href="`${REPO}/releases/tag/v${row.r.version}`" target="_blank" rel="noopener"

@@ -115,6 +115,12 @@ A few notes on those:
 - **`check_isr_placement.py`** reads the linked `firmware.elf` and proves the
   display's scan-out interrupt path stays in internal RAM. It finds the RISC-V
   `objdump` in PlatformIO's toolchain package by itself.
+- **If your change is something a user would notice**, add one line for the
+  website's [What's new](https://opensurface.github.io/SonosESP/changelog) page:
+  `python scripts/changelog.py add <new|better|fix> "Lead." "One or two plain sentences."`
+  It goes into the "Next release" entry of
+  `docs/.vitepress/theme/changelog.json`; the version bump turns that entry
+  into the release. `python scripts/changelog.py check` validates the file.
 - **`pio test -e native`** compiles the tests for your computer, so it needs a
   host C/C++ compiler (`gcc`/`g++`) on your PATH. Without one every suite fails
   to build, which is not a regression. If you do not have one, CI runs the tests
