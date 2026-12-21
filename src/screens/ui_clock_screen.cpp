@@ -385,8 +385,23 @@ static bool clockZoneOffsetNow(int idx, int* out) {
 static void clockTzAdopt(const char* name, int off) {
     int idx = clockZoneFind(name);
     if (idx >= 0) {
+        // Already on this reply's own offset because the table rule disagreed:
+        // ask the rule again once a day at most, not on every reply. In that
+        // state clockZoneOffsetNow() swaps a short TZ string for a longer one,
+        // and newlib's setenv() allocates a new block for the longer value
+        // without freeing the old one: one lost block per weather reply, every
+        // 15 minutes, for as long as the rule stays out of date. (On a table
+        // zone both strings are the same and nothing is allocated.)
+        static bool     s_rule_asked = false;
+        static uint32_t s_rule_asked_ms = 0;
+        const bool still_fixed = s_auto_idx == CLOCK_TZ_FIXED && s_auto_off == off &&
+                                 strcmp(name, s_auto_name) == 0;
         int rule_off = 0;
-        if (clockZoneOffsetNow(idx, &rule_off)) {
+        if (still_fixed && s_rule_asked && millis() - s_rule_asked_ms < 24UL * 3600UL * 1000UL) {
+            idx = CLOCK_TZ_FIXED;
+        } else if (clockZoneOffsetNow(idx, &rule_off)) {
+            s_rule_asked = true;
+            s_rule_asked_ms = millis();
             if (rule_off != off) idx = CLOCK_TZ_FIXED;
         } else if (strcmp(name, s_auto_name) == 0) {
             idx = s_auto_idx;   // clock not set yet: keep what the last check decided
