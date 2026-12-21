@@ -10,10 +10,10 @@ it belongs on your network.
 Fixes ship in the newest release, and the panel updates itself over the air, so
 in practice the supported version is whatever is current on the Stable channel.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 2.4.x   | :white_check_mark: |
-| < 2.4   | :x:                |
+| Version | Supported |
+| ------- | --------- |
+| 2.6.x   | Yes       |
+| < 2.6   | No        |
 
 If you are on something older, **Settings → System** will bring you up to date;
 there is no back-porting.
@@ -71,8 +71,11 @@ you decide where to put it.
 
 - **Sonos control** uses plain HTTP on your local network. That is how the
   Sonos local API works, and the speakers don't require authentication.
-- **Album art** is fetched over plain HTTP wherever the server allows it. This
-  keeps the panel's Wi-Fi link stable.
+- **Album art** is always fetched over plain HTTP, even when the address Sonos
+  gives is HTTPS; a server that only answers HTTPS shows no cover. This keeps
+  the panel's Wi-Fi link stable.
+- **The weather location lookup** (Location: Where I am, the default) goes to
+  ip-api.com over plain HTTP.
 - **HTTPS connections skip certificate checks.** That covers lyrics, weather,
   the clock's photo backgrounds, the anonymous panel count and firmware
   updates. The traffic is encrypted, but the panel doesn't verify who it is
@@ -99,7 +102,8 @@ enable secure boot or flash encryption. Treat physical access as full access.
 - Since v2.4.1 the panel checks each download's SHA-256 against the digest
   GitHub publishes for that release file, and won't install a mismatch. That
   catches a corrupted or truncated download. It is an integrity check, not a
-  signature: the digest arrives over the same connection as the firmware.
+  signature: the digest arrives over the same connection as the firmware. A
+  release file with no published digest is installed without this check.
 - Updates are **not cryptographically signed**.
 
 **Suggestions:**
@@ -123,4 +127,4 @@ pull request or an issue.
 
 ---
 
-Last updated: 2026-12-10
+Last updated: 2026-12-21
