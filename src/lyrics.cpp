@@ -144,18 +144,17 @@ void initLyrics() {
     }
 }
 
-// Background task: fetch lyrics from LRCLIB.
+// One lyrics fetch from LRCLIB, on the lyrics task. Returns on every path, and
+// must: see lyricsTaskFunc() below for why nothing here may end the task.
 // Retry loop is internal (no self-spawn) so a single PSRAM stack can be reused safely.
-static void lyricsTaskFunc(void* param) {
+static void lyricsFetch(void) {
     // Initial delay: lets album art start first, reduces SDIO contention
     vTaskDelay(pdMS_TO_TICKS(1000));
 
     if (lyrics_abort_requested || lyrics_shutdown_requested) {
         lyrics_fetching = false;
         lyrics_abort_requested = false;
-        lyrics_task_exit_ms = millis();  // handle cleared by requestLyrics after reap grace
-        vTaskDelete(NULL);
-        return;
+        return;  // lyricsTaskFunc() ends the task
     }
 
     Serial.printf("[LYRICS] Fetching: %s - %s\n", pending_artist, pending_title);
@@ -221,9 +220,7 @@ static void lyricsTaskFunc(void* param) {
             lyrics_fetching = false;
             lyrics_abort_requested = false;
             lyrics_retry_count = 0;
-            lyrics_task_exit_ms = millis();  // handle cleared by requestLyrics after reap grace
-            vTaskDelete(NULL);
-            return;
+            return;  // lyricsTaskFunc() ends the task
         }
 
         // Re-check art_download_in_progress after sdioPreWait:
@@ -241,9 +238,7 @@ static void lyricsTaskFunc(void* param) {
         if (!xSemaphoreTake(network_mutex, pdMS_TO_TICKS(3000))) {
             Serial.println("[LYRICS] Network busy, skipping fetch");
             lyrics_fetching = false;
-            lyrics_task_exit_ms = millis();  // handle cleared by requestLyrics after reap grace
-            vTaskDelete(NULL);
-            return;
+            return;  // lyricsTaskFunc() ends the task
         }
 
         Serial.printf("[LYRICS] Mutex acquired after %lums | heap=%u dma=%u\n",
@@ -285,9 +280,7 @@ static void lyricsTaskFunc(void* param) {
                               (unsigned)dma_total, (unsigned)LYRICS_MIN_FREE_DMA);
                 xSemaphoreGive(network_mutex);
                 lyrics_fetching = false;
-                lyrics_task_exit_ms = millis();  // handle cleared by requestLyrics after reap grace
-                vTaskDelete(NULL);
-                return;
+                return;  // lyricsTaskFunc() ends the task
             }
         }
 
@@ -396,9 +389,7 @@ static void lyricsTaskFunc(void* param) {
             lyrics_fetching = false;
             lyrics_abort_requested = false;
             lyrics_retry_count = 0;
-            lyrics_task_exit_ms = millis();  // handle cleared by requestLyrics after reap grace
-            vTaskDelete(NULL);
-            return;
+            return;  // lyricsTaskFunc() ends the task
         }
 
         // Exit loop if we have a response OR no retries remain
@@ -411,9 +402,7 @@ static void lyricsTaskFunc(void* param) {
             lyrics_fetching = false;
             lyrics_abort_requested = false;
             lyrics_retry_count = 0;
-            lyrics_task_exit_ms = millis();  // handle cleared by requestLyrics after reap grace
-            vTaskDelete(NULL);
-            return;
+            return;  // lyricsTaskFunc() ends the task
         }
     }
 
@@ -451,6 +440,21 @@ static void lyricsTaskFunc(void* param) {
     lyrics_status_active   = true;
 
     lyrics_fetching = false;
+}
+
+// The task itself. The fetch runs in lyricsFetch() so that everything it
+// allocated is released when that function returns, the reply text above all.
+// vTaskDelete(NULL) never returns, so an object still in scope at that call is
+// never destroyed: with the fetch written straight into the task function, the
+// String holding lrclib's reply was left allocated on every fetch that got
+// one. A reply under 4096 bytes sits in internal RAM (CONFIG_SPIRAM_MALLOC_
+// ALWAYSINTERNAL), a larger one in PSRAM. Measured on both panels, 2026-12-21:
+// about 0.8 KB of internal RAM per track change over three hours, nearly all
+// of it on the tracks with a small reply, and 18.9 KB of PSRAM for every fetch
+// of an 18,911-byte one.
+static void lyricsTaskFunc(void* param) {
+    (void)param;
+    lyricsFetch();
     lyrics_task_exit_ms = millis();  // handle cleared by requestLyrics after reap grace
     vTaskDelete(NULL);
 }
@@ -546,6 +550,24 @@ bool requestLyrics(const String& artist, const String& title, int durationSec) {
     }
     return (lyricsTaskHandle != NULL);
 }
+
+#if DEBUG_LEAK_HUNT
+// Bench only (leak_hunt.cpp, main task). Fetches the current song's lyrics once
+// more through requestLyrics(), so it takes every gate a real fetch takes.
+// False while a fetch is running, while the last task's reap grace has not
+// passed (requestLyrics() would raise the abort flag), or before any song.
+bool lyricsLeakHuntAgain(void) {
+    if (!pending_artist[0] || !pending_title[0] || lyrics_fetching) return false;
+    if (lyricsTaskHandle != NULL &&
+        (lyrics_task_exit_ms == 0 || millis() - lyrics_task_exit_ms < LYRICS_TCB_REAP_MS + 200))
+        return false;
+    lyrics_failed_artist[0] = '\0';
+    lyrics_failed_title[0]  = '\0';
+    const String artist = pending_artist;   // copies: requestLyrics() writes the buffers
+    const String title  = pending_title;
+    return requestLyrics(artist, title, pending_duration);
+}
+#endif
 
 void clearLyrics() {
     lyrics_ready = false;

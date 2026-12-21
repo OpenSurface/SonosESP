@@ -26,6 +26,7 @@
 #include "scanout_diag.h"
 #include "analytics.h"
 #include "hosted_rx_stats.h"  // esp-hosted RX drop + pool counters (src/esp_hosted_sdio)
+#include "leak_hunt.h"        // bench-only memory leak hunt, compiled out by default
 #if SCREEN_SIZE == 7
 #include "../lib/jd9165_lcd/jd9165_panels.h"
 #endif
@@ -102,7 +103,13 @@ static void bootWaitHandOver(lv_timer_t* t) {
     lv_timer_delete(t);
     // Auto-dim and the clock count from the player appearing, not from
     // power-on; the wait could otherwise dim the player as it arrives.
-    resetScreenTimeout();
+    // The two halves of resetScreenTimeout(), written out: that call also ends
+    // the quiet restart of an automatic install (otaQuietBootApply), and the
+    // speaker turning up is not someone at the panel. On every other boot this
+    // is the same call. A tap has already woken the screen by the time it
+    // lands here (touch_take_wake_request() in mainAppTask).
+    clock_activity_ms = millis();
+    screenWake();
     bootScreenFinish(scr_main);
 }
 
@@ -258,6 +265,40 @@ static void confirmOtaIfDue() {
         Serial.printf("[OTA] Could not confirm image (%s) - retrying in 10s\n",
                       esp_err_to_name(e));
     }
+}
+
+// setup() could not start the display or the touch input. Does not return.
+//
+// It used to stop here for good - `while(1) delay(1000)`, before the watchdog
+// is configured - and on a confirmed image it still does, exactly as before.
+// None of the ways those two fail is one a restart clears (no frame buffer, no
+// memory for LVGL's display or input device, the touch task not starting), so
+// restarting a confirmed image would only loop.
+//
+// On an image still on trial, stopping defeated the rollback above. The
+// bootloader reverts at the next reset, nothing here ever resets, and loop() -
+// the only place the image is confirmed - is never reached. An update that
+// could not start its screen therefore sat dark until someone pulled the plug.
+// So restart: the bootloader finds the image unconfirmed and boots the previous
+// build.
+//
+// Decided on the partition state itself, not on s_ota_on_trial. That flag is
+// also armed when the state cannot be read - the right way round for
+// confirming, the wrong one for restarting. Only PENDING_VERIFY is a promise
+// that the next boot is a different image, which is what makes this one
+// restart per bad update and never a loop.
+static void bootInitFailed() {
+    const esp_partition_t* running = esp_ota_get_running_partition();
+    esp_ota_img_states_t st;
+    if (running && esp_ota_get_state_partition(running, &st) == ESP_OK &&
+        st == ESP_OTA_IMG_PENDING_VERIFY) {
+        Serial.println("[OTA] Start-up failed on a trial image - restarting so the previous build comes back.");
+        rebootNoteCause(reboot_log::CAUSE_OTA_ROLLBACK);
+        delay(1000);
+        display_prepare_for_restart();
+        ESP.restart();
+    }
+    while (1) delay(1000);
 }
 
 // ============================================================================
@@ -484,6 +525,7 @@ void setup() {
     night_level        = wifiPrefs.getInt(NVS_KEY_NIGHT_LEVEL,  BRIGHTNESS_DIM_MIN);
     night_touch_level  = wifiPrefs.getInt(NVS_KEY_NIGHT_TOUCH,  DEFAULT_NIGHT_TOUCH);
     lyrics_enabled = wifiPrefs.getBool(NVS_KEY_LYRICS, true);
+    sonos.setTidyTitles(wifiPrefs.getBool(NVS_KEY_TIDY_TITLES, true));   // just a flag: no task runs yet
     amber_shelf_clock = wifiPrefs.getBool(NVS_KEY_SHELF_CLOCK, false);
     analytics_enabled = wifiPrefs.getBool(NVS_KEY_ANALYTICS, ANALYTICS_ENABLED);
     analyticsNoteRollback();   // needs analytics_enabled; no network, see analytics.h
@@ -553,6 +595,7 @@ void setup() {
     clockFaceLoadOpts();     // every face's option byte, NVS -> RAM (clockBgTask reads RAM only)
     // Clamp indices in case lists changed between firmware versions
     if (clock_tz_idx    < 0 || clock_tz_idx    >= CLOCK_ZONES_COUNT)   clock_tz_idx    = 0;
+    clockTzLoad();   // Time zone: Automatic + its last zone (needs clock_tz_idx, migration inside)
     // The photo list changed from 25 keywords to 13 regions when the source moved
     // from loremflickr to Bing, so an existing device very likely holds an index
     // past the end of the new list. This clamp is what catches that.
@@ -577,9 +620,9 @@ void setup() {
         Serial.printf("[CLOCK] face=%s player=%d weather=%d photo=%d low=%d\n", clockFaceCurrent()->id,
                       (int)fo.player, (int)fo.weather, (int)fo.photo, (int)fo.low_light);
     }
-    Serial.printf("[CLOCK] show=%d timeout=%dmin tz=%s refresh=%dmin region=%s 12h=%s weather=%s city=%s\n",
+    Serial.printf("[CLOCK] show=%d timeout=%dmin tz=%s%s refresh=%dmin region=%s 12h=%s weather=%s city=%s\n",
                   clock_show, clock_timeout_min,
-                  CLOCK_ZONES[clock_tz_idx].name,
+                  clock_tz_auto ? "auto:" : "", clockTzName(),
                   clock_refresh_min,
                   CLOCK_BG_REGIONS[clock_bg_kw_idx].label,
                   clock_12h ? "yes" : "no",
@@ -622,9 +665,16 @@ void setup() {
     // ESP32-C6 WiFi initialization delay - fixes ESP-Hosted SDIO timing issues
     vTaskDelay(pdMS_TO_TICKS(WIFI_INIT_DELAY_MS));
     WiFi.begin(ssid.c_str(), pass.c_str());
-    Serial.printf("[WIFI] Connecting to '%s'", ssid.c_str());
+    // No network saved (a new panel): the core refuses an empty name at once,
+    // so there is nothing to wait for, and the 20 s below was a dark screen
+    // before the first-run layer could say so. The radio is started exactly as
+    // before (the delay and the begin() above still run); only the wait is
+    // skipped. With a saved network this is the same loop as ever.
+    const bool wifi_saved = ssid.length() > 0;
+    if (wifi_saved) Serial.printf("[WIFI] Connecting to '%s'", ssid.c_str());
+    else            Serial.print("[WIFI] No network saved - not waiting for a connection");
     int tries = 0;
-    while (WiFi.status() != WL_CONNECTED && tries++ < WIFI_CONNECT_RETRIES) {
+    while (wifi_saved && WiFi.status() != WL_CONNECTED && tries++ < WIFI_CONNECT_RETRIES) {
         vTaskDelay(pdMS_TO_TICKS(WIFI_CONNECT_TIMEOUT_MS));
         Serial.print(".");
     }
@@ -633,9 +683,8 @@ void setup() {
         // Start NTP sync (SNTP daemon — no HTTPS, tiny UDP packets)
         configTime(0, 0, "pool.ntp.org", "time.nist.gov");
         // Apply user-selected timezone via POSIX TZ string
-        setenv("TZ", CLOCK_ZONES[clock_tz_idx].posix, 1);
-        tzset();
-        Serial.printf("[NTP] Sync started, TZ=%s\n", CLOCK_ZONES[clock_tz_idx].name);
+        clockTzApply();
+        Serial.printf("[NTP] Sync started, TZ=%s\n", clockTzName());
     } else {
         Serial.println("\n[WIFI] Connection failed - will retry from settings");
     }
@@ -717,9 +766,9 @@ void setup() {
     // the default theme captures that pointer while initialising.
     uiFontsInit();
     lv_init();
-    if (!display_init()) { Serial.println("Display FAIL"); while(1) delay(1000); }
+    if (!display_init()) { Serial.println("Display FAIL"); bootInitFailed(); }
     scanoutLogBoot();   // did the panel's scan-out interrupts come up cache-safe?
-    if (!touch_init()) { Serial.println("Touch FAIL"); while(1) delay(1000); }
+    if (!touch_init()) { Serial.println("Touch FAIL"); bootInitFailed(); }
 
     // Initialize hardware watchdog timer - auto-reboot if system hangs
     esp_task_wdt_config_t wdt_config = {
@@ -740,6 +789,9 @@ void setup() {
     // Set initial brightness
     setBrightness(brightness_level);
     Serial.printf("[DISPLAY] Initial brightness: %d%%\n", brightness_level);
+    // Only on the restarts of an automatic overnight install: back to the dimmed
+    // level the panel was resting at. One NVS key lookup on every other boot.
+    otaQuietBootApply();
 
     // Aura start-up screen (design board "Boot"): wordmark and the three
     // subsystem checks; see ui_boot_screen.h.
@@ -841,8 +893,7 @@ void setup() {
         if (WiFi.status() == WL_CONNECTED) {
             Serial.printf("[OTA] WiFi connected — IP: %s\n", WiFi.localIP().toString().c_str());
             configTime(0, 0, "pool.ntp.org", "time.nist.gov");
-            setenv("TZ", CLOCK_ZONES[clock_tz_idx].posix, 1);
-            tzset();
+            clockTzApply();
         } else {
             Serial.println("[OTA] WiFi still not connected after 60s — skipping boot OTA");
             wifiPrefs.putBool(NVS_KEY_OTA_PENDING, false);  // clear flag to avoid infinite reboot loop
@@ -996,10 +1047,32 @@ void checkWiFiReconnect() {
 // startTasks() may touch flash, both of which assert if the calling stack is in PSRAM.
 // Self-deletes when done; deferred_discovery_running gates re-entry.
 static void deferredDiscoveryTask(void* /*param*/) {
-    // (Re)start NTP sync now that we have connectivity
-    configTime(0, 0, "pool.ntp.org", "time.nist.gov");
-    setenv("TZ", CLOCK_ZONES[clock_tz_idx].posix, 1);
-    tzset();
+    // Start NTP sync now that we have connectivity: once per boot, not on every
+    // run. This task is spawned again every WIFI_CHECK_INTERVAL_MS for as long
+    // as no speaker is loaded (speaker off, unreachable, or no room chosen
+    // yet), and each configTime() + clockTzApply() pair leaves a TZ string
+    // behind: configTime() sets "UTC0DST0", clockTzApply() then sets the real
+    // zone, and newlib's setenv() allocates a new block whenever the new value
+    // is longer than the one in place and never frees the old one. That was a
+    // few dozen bytes of internal RAM every 10 s, with no end. SNTP keeps
+    // polling by itself once started, so starting it again bought nothing.
+    static bool ntp_started = false;
+    if (!ntp_started) {
+        ntp_started = true;
+        configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+        clockTzApply();
+    }
+    // A room picked in Rooms on this boot (the first-run flow, or a search after
+    // Wi-Fi was down at boot) has already selected a speaker and started the
+    // Sonos tasks, but only this task ever set sonos_started. Loading the cache
+    // now would cut the room list back to one and rewrite devices[0] under the
+    // running tasks without the device lock. The speaker is chosen: stand down.
+    if (sonos.getNetworkTaskHandle() != NULL) {
+        sonos_started = true;
+        Serial.println("[SONOS] A speaker was already chosen on this boot - cached load not needed");
+        deferred_discovery_running = false;
+        vTaskDelete(NULL);
+    }
     Serial.println("[SONOS] WiFi now connected - attempting deferred discovery from cache");
     bool loadedFromCache = sonos.tryLoadCachedDevice();
     if (loadedFromCache) {
@@ -1154,6 +1227,10 @@ static void mainAppTask(void* param) {
         // and the check itself is gated on WiFi, DMA and the radio being idle.
         if (!booting) otaBackgroundCheckTick();
 
+        // Opt-in automatic install of what that check found (Settings > System,
+        // off by default). Two bool tests while it is off; never any network.
+        if (!booting) otaAutoInstallTick();
+
         // Skip LVGL timer during OTA to prevent PSRAM access during flash writes
         bool skip_updates = false;
         if (xSemaphoreTake(ota_progress_mutex, pdMS_TO_TICKS(10))) {
@@ -1174,6 +1251,7 @@ static void mainAppTask(void* param) {
             }
             checkWiFiReconnect();
             logHeapStatus();  // Periodic memory monitoring
+            if (!booting) leakHuntTick();  // bench only; an empty inline unless -DDEBUG_LEAK_HUNT=1
             screenshotPoll();  // serial "screenshot" command — no-op otherwise
 
             // ── DMA recovery handler ─────────────────────────────────────────────

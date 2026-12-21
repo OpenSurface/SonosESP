@@ -44,6 +44,7 @@ enum Cause : uint8_t {
     CAUSE_DMA_RECONNECT,  // DMA low again after the Wi-Fi reconnect recovery
     CAUSE_WIFI_TIMEOUT,   // Wi-Fi did not come back during that recovery
     CAUSE_DMA_WIFI_STOP,  // DMA still low even with Wi-Fi stopped
+    CAUSE_OTA_ROLLBACK,   // a new build could not start its screen; restarted so the bootloader reverts it
 };
 
 constexpr uint32_t UPTIME_UNKNOWN  = 0xFFFFFFFFu;
@@ -157,6 +158,7 @@ inline const char* label(const Entry& en) {
             case CAUSE_DMA_RECONNECT: return "Low memory after reconnect";
             case CAUSE_WIFI_TIMEOUT:  return "Wi-Fi did not reconnect";
             case CAUSE_DMA_WIFI_STOP: return "Low memory (self-restart)";
+            case CAUSE_OTA_ROLLBACK:  return "Update rolled back";
             default:                  return "Restarted";
         }
     }
@@ -185,7 +187,8 @@ inline bool unexpected(const Entry& en) {
             return true;
         case RST_SW:
             return en.cause == CAUSE_DMA_RECONNECT || en.cause == CAUSE_WIFI_TIMEOUT ||
-                   en.cause == CAUSE_DMA_WIFI_STOP || en.cause == CAUSE_OTA_FAILED;
+                   en.cause == CAUSE_DMA_WIFI_STOP || en.cause == CAUSE_OTA_FAILED ||
+                   en.cause == CAUSE_OTA_ROLLBACK;
         default:
             return false;
     }

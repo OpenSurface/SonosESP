@@ -28,6 +28,8 @@ typedef enum {
     CMD_SEEK,
     CMD_PLAY_QUEUE_ITEM,
     CMD_SET_DEVICE_VOLUME,   // value = level, value2 = device index
+    CMD_SET_ROOM_VOLUME,     // value = level, value2 = device index; that room only, even in a group
+    CMD_READ_ROOM_VOLUMES,   // reads ONE room of roomVolPending, then queues itself again
     CMD_CLEAR_QUEUE,
     CMD_SET_SLEEP_TIMER      // value = seconds; 0 turns the timer off (issue #173)
 } SonosCommand_e;
@@ -80,6 +82,13 @@ struct SonosDevice {
     
     // Track info
     String currentTrack;
+    // currentTrack as the screens show it: the same text, less a trailing
+    // " - Remastered 2011" style tag while "Tidy song titles" is on
+    // (include/title_tidy.h). Written together with currentTrack, under
+    // deviceMutex, and empty exactly when it is. Display only: the lyrics
+    // lookup, track-change detection and anything sent to the speaker keep
+    // using currentTrack.
+    String displayTrack;
     String currentArtist;
     String currentAlbum;
     String albumArtURL;
@@ -122,7 +131,7 @@ struct SonosDevice {
     int groupMemberCount;         // Number of members in this device's group (1 if standalone)
 };
 
-namespace sonos_topology { class TopologyScanner; }   // include/sonos_topology.h
+namespace sonos_topology { class TopologyScanner; struct Member; }   // include/sonos_topology.h
 
 class SonosController {
 private:
@@ -135,6 +144,20 @@ private:
     // poll on the polling task reads the list and has to stay out meanwhile.
     volatile bool discovering = false;
 
+    // One bit per devices[] slot: this room was learned from the household
+    // topology (refreshGroupTopology), so nobody has read its device description
+    // and its hasLineIn is the safe default, not an answer. cacheSelectedDevice()
+    // reads it so that default is never written to NVS as "no line-in".
+    // Written under deviceMutex; cleared whole when a search rebuilds the list,
+    // because a search does read every description.
+    //
+    // Bit 0 is also set by tryLoadCachedDevice() when the boot-time read of the
+    // remembered speaker's description fails: the same state, nobody has the
+    // answer. That write takes no lock - no Sonos task exists yet on that path.
+    //
+    // The battery poll reads it too, through isRoomUnprobed().
+    uint32_t lineInUnknownMask = 0;
+
     // Sleep timer (issue #173). The speaker holds the countdown; these hold the
     // last reading of it. Written by the Sonos tasks, read by the UI - each a
     // single 32-bit word, so no lock: the worst a torn read can do is show a
@@ -145,6 +168,36 @@ private:
     volatile uint32_t sleepPolledMs   = 0;    // last GetRemainingSleepTimerDuration attempt
     volatile uint32_t sleepSetMs      = 0;    // last setSleepTimer() from the UI
     volatile bool     sleepPollNow    = true; // read at the next chance: boot, room change, sheet
+
+    // millis() of the panel's last mute command: stamped by setMute() on the UI
+    // thread and again by the network task around the SOAP call. The polling
+    // task leaves isMuted alone for MUTE_SET_SETTLE_MS after it (updateMute()).
+    // One 32-bit word, no lock, like the sleep timer fields above. 0 = never.
+    volatile uint32_t muteSetMs       = 0;
+
+    // Each room's own volume inside the selected group, for the Rooms drawer.
+    // Only ever read on request (readRoomVolumes()), never by the polling task.
+    // A level is kept with the address it was read from, so a search that
+    // re-indexes devices[] makes it unknown rather than someone else's.
+    // roomVolPending and both arrays are written under deviceMutex.
+    // roomVolQueuedMs: millis() when a CMD_READ_ROOM_VOLUMES was put in the
+    // command queue, 0 when none is there, so at most one is queued at a time.
+    uint32_t          roomVolPending  = 0;    // device-index bits still to read
+    uint32_t          roomVolBatchMs  = 0;    // when the current reads were asked for
+    volatile uint32_t roomVolQueuedMs = 0;
+    uint32_t          roomVolIp[MAX_SONOS_DEVICES] = {};   // 0 = not known
+    uint8_t           roomVolVal[MAX_SONOS_DEVICES] = {};
+    // The address whose last read got no answer (connect failed or timed out).
+    // An unreachable room costs HTTPClient's 5s connect timeout with
+    // network_mutex held, so only a drawer opening (forget) asks it again.
+    uint32_t          roomVolFailIp[MAX_SONOS_DEVICES] = {};
+    void readNextRoomVolume();       // CMD_READ_ROOM_VOLUMES: one GetVolume
+    void queueRoomVolumeRead();      // put CMD_READ_ROOM_VOLUMES in the queue unless it is there
+
+    // Settings > Appearance > "Tidy song titles". Set by the UI, read by
+    // updateTrackInfo() when it writes displayTrack. One byte, no lock, like
+    // the fields above. On unless the user has turned it off.
+    volatile bool     tidyTitles      = true;
     WiFiUDP udp;
     Preferences prefs;
 
@@ -175,6 +228,9 @@ private:
     // never filled. Only meaningful when the caller emptied the queue
     // immediately beforehand.
     int waitForQueueToFill(uint32_t timeout_ms);
+    // The one AddURIToQueue behind enqueuePlaylist/Container/URI. `meta` is
+    // DECODED DIDL. Returns one of the ENQUEUE_* codes below.
+    int enqueueOne(const String& uri, const String& meta, bool as_next, const char* tag);
     // Returns false when the device description could not be fetched or parsed,
     // in which case dev->hasLineIn is a DEFAULT (false) and not a result. Callers
     // that persist the flag must check this, or one timed-out 3s fetch is cached
@@ -184,11 +240,16 @@ private:
     // was skipped or failed; `topo` may then hold a partial read and must not
     // be trusted for hiding anything.
     bool fetchZoneTopology(IPAddress ip, sonos_topology::TopologyScanner& topo);
+    // Appends one topology member to devices[] as a room, if it is one and is
+    // not already there. No network. The CALLER HOLDS deviceMutex. Returns what
+    // it did, as one of the TOPO_* codes in sonos_controller.cpp.
+    uint8_t learnRoomFromTopology(const sonos_topology::Member& m);
     bool fetchDevicePlayingState(SonosDevice* dev);
     int timeToSeconds(const String& time);
     void notifyUI(UIUpdateType_e type);
     bool updateSleepTimer();         // GetRemainingSleepTimerDuration -> sleepLeftAtRead
     bool sleepPollDue();
+    bool muteSettling();             // the panel's own mute command is still settling
 
     // Task functions
     static void networkTaskFunction(void* parameter);
@@ -221,6 +282,16 @@ public:
     void cacheSelectedDevice();        // Save selected device to NVS
     int getDeviceCount() { return deviceCount; }
     bool isDiscovering() const { return discovering; }
+    // True while nobody has read this room's device description: it was learned
+    // from the household topology (refreshGroupTopology), not found by a search
+    // (or, for slot 0 only, the boot-time read of the remembered speaker failed).
+    // Such a room costs no request of its own until it is selected or a search
+    // is run - batteryPollStep() asks this so that learning the household does
+    // not turn into a battery GET per room. Read it under deviceMutex.
+    bool isRoomUnprobed(int index) const {
+        return index >= 0 && index < deviceCount && index < MAX_SONOS_DEVICES &&
+               (lineInUnknownMask & (1UL << index)) != 0;
+    }
     SonosDevice* getDevice(int index);
     SonosDevice* getCurrentDevice();
     SemaphoreHandle_t getDeviceMutex() { return deviceMutex; }  // CR-1: let UI snapshot device fields under the lock
@@ -239,6 +310,30 @@ public:
     bool playURI(const char* uri, const char* metadata = "");  // Play URI with optional metadata
     bool playPlaylist(const char* playlistID, const char* title = "Playlist");  // Play a Sonos playlist by ID (e.g., "SQ:25")
     bool playContainer(const char* containerURI, const char* metadata = "");  // Play a container URI with DIDL metadata
+
+    // Play next / Add to queue, from the Library. Each takes exactly what the
+    // play call above it takes, and sends ONE AddURIToQueue (up to three only
+    // when the speaker refuses it outright). Unlike the play calls they do not
+    // empty the queue, do not touch the transport and start nothing: whatever
+    // is playing - a queue, radio, TV - keeps playing.
+    //   as_next false: at the end of the queue (EnqueueAsNext 0).
+    //   as_next true:  straight after the current track (EnqueueAsNext 1, at
+    //                  currentTrackNumber + 1). Only meaningful while the queue
+    //                  is what plays and shuffle is off; the caller checks.
+    // Blocking, like the play calls: UI task only (it feeds that task's watchdog).
+    // ENQUEUE_UNSURE: the speaker did not answer in time. Not repeated, because
+    // AddURIToQueue is not idempotent (issue #169); it has usually landed.
+    static constexpr int ENQUEUE_FAILED = 0;
+    static constexpr int ENQUEUE_DONE   = 1;
+    static constexpr int ENQUEUE_UNSURE = 2;
+    int enqueuePlaylist(const char* playlistID, const char* title, bool as_next);
+    int enqueueContainer(const char* containerURI, const char* metadata, bool as_next);
+    int enqueueURI(const char* uri, const char* metadata, bool as_next);
+    // Is the queue what the speaker's transport plays? One GetMediaInfo to the
+    // transport target: true only when its CurrentURI is x-rincon-queue:. The
+    // polled TrackURI cannot tell (a single track set on the transport looks
+    // like a queue track). No answer counts as no. UI task, Play next only.
+    bool isQueueTransport();
     String listMusicServices();  // List available music services
 
     // Helper methods (public for UI)
@@ -258,6 +353,32 @@ public:
     // GroupRenderingControl, not its own RenderingControl.
     void setDeviceVolume(int deviceIndex, int volume);
 
+    // Each room's own volume inside a group - the Rooms drawer's per-room
+    // sliders. setDeviceVolume() above stays group-aware (Amber's Rooms row
+    // relies on that); this is the other half.
+    //
+    // setRoomVolume(): RenderingControl::SetVolume to that room alone, even
+    // when it is grouped. Queued like every command. The group's own level
+    // then moves on the speaker, and the volume poll reads it as it always does.
+    void setRoomVolume(int deviceIndex, int volume);
+    // readRoomVolumes(): one RenderingControl::GetVolume per bit of `mask`
+    // (device indexes), one room at a time on the network task, each through
+    // sendSOAP() and its spacing. A new call replaces what is still waiting.
+    // `forget` drops the levels already held for those rooms first, so nothing
+    // older than this request is shown, and asks again a room that gave no
+    // answer last time; without it, such a room is skipped (its slider stays
+    // off). UI thread; takes deviceMutex briefly.
+    void readRoomVolumes(uint32_t mask, bool forget);
+    // That room's own level, 0-100, as last read or set; -1 when not known
+    // (never read, the read failed, or the list was re-indexed since).
+    // Read it under deviceMutex.
+    int roomVolume(int index) const {
+        if (index < 0 || index >= deviceCount || index >= MAX_SONOS_DEVICES) return -1;
+        const uint32_t ip = roomVolIp[index];
+        if (ip == 0 || ip != (uint32_t)devices[index].ip) return -1;
+        return roomVolVal[index];
+    }
+
     // Empties the current queue (AVTransport::RemoveAllTracksFromQueue).
     void clearQueue();
 
@@ -274,12 +395,21 @@ public:
     void refreshSleepTimer() { sleepPollNow = true; }
 
     void setMute(bool mute);
+
+    // "Tidy song titles": whether displayTrack drops trailing remaster /
+    // version / edition tags. No network; takes effect at the next poll.
+    void setTidyTitles(bool on) { tidyTitles = on; }
+    bool tidyTitlesOn() const { return tidyTitles; }
     
     // State queries (thread-safe)
     bool updateTrackInfo();
     bool updateMediaInfo();          // Get station name for radio from GetMediaInfo
     bool updatePlaybackState();
     bool updateVolume();
+    // Reads mute from the speaker - or from the group, exactly as updateVolume()
+    // chooses - into isMuted. False, with isMuted untouched, when the speaker
+    // did not answer or the reply made no sense. Polling task only.
+    bool updateMute();
     bool updateQueue(int startIndex = 0);  // startIndex: 0-based SOAP StartingIndex for windowed fetch
 
     // How many tracks the speaker says are in the queue, without fetching any
@@ -311,6 +441,10 @@ public:
     // updateGroupInfo() costs one GetMediaInfo per device (N SOAPs, 50ms apart); this
     // costs one, and is authoritative rather than inferred from transport URIs.
     // Throttled internally — call it freely. Returns true if the topology was parsed.
+    //
+    // The same reply names every room in the household, so a room that is not in
+    // the device list yet is APPENDED to it here (never reordered, never removed):
+    // getDeviceCount() can grow across this call. No extra request is made for it.
     bool refreshGroupTopology(bool force = false);
 
     // Compare two RINCON UUIDs. ALWAYS use this instead of ==; RINCON case is not

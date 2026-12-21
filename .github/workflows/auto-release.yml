@@ -78,6 +78,12 @@ jobs:
         print("Versions agree.")
         PY
 
+    # The website's What's new page must list this release before it goes out.
+    # bump_version.py writes the entry with the bump, so this only fails when
+    # version.json was changed some other way. A nightly needs no entry.
+    - name: Guard — the What's new page has an entry for this version
+      run: python3 scripts/changelog.py check
+
     - name: Decide whether to release
       id: decide
       env:

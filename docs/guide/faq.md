@@ -108,22 +108,30 @@ which the panel downloads over Wi-Fi, never touch your settings.
 
 ### Nothing asked me for my Wi-Fi. How do I connect?
 
-That is expected: no Wi-Fi screen opens by itself. On a fresh install the boot
-screen shows Wi-Fi as "Not configured", then the panel shows **No speakers
-found**.
+On a fresh install the boot screen shows Wi-Fi as "Not configured", then the
+Aura player shows **Wi-Fi is not set up**.
 
-1. Tap **Wi-Fi settings** (or the **gear**, then **Network** in the left rail).
-2. Tap **Change**, then **Scan**.
-3. Pick your network, type the password and tap **Connect**.
+1. Tap **Set up Wi-Fi**. The network list opens already scanning.
+2. Pick your network, type the password and tap **Connect**.
+3. The panel says **Wi-Fi connected**, looks for your speakers by itself
+   (about 20 seconds) and opens Rooms. Tap your room.
+
+If the panel has a Wi-Fi saved but cannot join it, it says **Wi-Fi is not
+connected** and the button reads **Choose Wi-Fi**. On Immersive or Amber, use
+the **gear**, then **Network** in the left rail, tap **Change**, then
+**Scan**.
 
 The rest is on [First-time setup](/guide/setup).
 
 ### How do I find my speakers?
 
-Tap **Search again**, on the **No speakers found** screen or in
+If you joined Wi-Fi from **Set up Wi-Fi**, the panel searches once by itself.
+Otherwise tap **Search again**, on the **No speakers found** screen or in
 **Settings → Network**. When it finds them, Rooms opens: tap a room. The panel
 remembers it and reconnects on its own next time. Later, tap the room name on
-the player to open Rooms and switch.
+the player to open Rooms and switch. Opening Rooms also adds the other rooms
+your speakers report, so after a restart you usually don't need to search. Search
+if a room is still missing.
 
 The panel has to be on the same network as your speakers. Guest networks,
 VLANs and "client isolation" on the router stop it finding them. See
@@ -131,8 +139,10 @@ VLANs and "client isolation" on the router stop it finding them. See
 
 ### Why is the clock showing the wrong time?
 
-The time zone starts as UTC. Set yours in **Settings → Clock → Time zone**.
-The clock is 24-hour unless you turn off **24-hour time** in the same
+The time zone is set to **Automatic**, which uses the zone from the weather
+lookup. That only works with **Weather** on and Location on **Where I am**; until
+a zone is known the clock shows UTC. Otherwise pick your zone in
+**Settings → Clock → Time zone**. The clock is 24-hour unless you turn off **24-hour time** in the same
 section.
 
 ### How do I turn on the clock screensaver?
@@ -175,10 +185,24 @@ in **Settings → Appearance**. On Amber they share the shelf with
 
 ### Can it show song titles in my language?
 
-The menus are in English only. Song titles, artists and lyrics with accented
-Latin letters display fine, so Beyoncé and Björk look right. Cyrillic, Greek,
-Chinese, Japanese, Korean, and right-to-left scripts such as Arabic and Hebrew
-are not covered.
+The menus are in English only. Song titles, artists, albums and lyrics with
+accented Latin letters display fine, including Polish, Czech, Slovak,
+Hungarian, Turkish, Romanian, Croatian, Slovenian, Latvian and Lithuanian
+(ł, ř, ő, ş, ș, ž), so Beyoncé, Björk and Łódź look right. Vietnamese, Cyrillic,
+Greek, Chinese, Japanese, Korean, and right-to-left scripts such as Arabic and
+Hebrew are not covered.
+
+### Why does the title not show "Remastered"?
+
+**Settings → Appearance → Tidy song titles** is on by default and hides tags
+such as "- Remastered 2011", "(Mono)" or "[Deluxe Edition]" at the end of a
+title. Turn it off to see the full title. See
+[Themes](/guide/themes#tidy-song-titles).
+
+### Can I skip tracks by swiping?
+
+Yes. Swipe left on the album cover for the next track and right for the
+previous one. See [Themes](/guide/themes#swipe-the-cover-to-skip).
 
 ### Is there a sleep timer?
 
@@ -227,7 +251,9 @@ no account and no sign-in on the device.
 Yes, through what you have saved in the Sonos app. Your Sonos Favorites and
 Sonos Playlists play from the panel, along with your music library, internet
 radio and line-in, if your speakers have them. You cannot search a service's
-catalogue from the panel, so save things in the Sonos app first. See
+catalogue from the panel, so save things in the Sonos app first. You can pin
+up to six favourites for one-tap play, and add playlists, albums and tracks to
+the queue from the Library. See
 [Music sources](/guide/sources).
 
 ### Does it work with Sonos S1?
@@ -241,7 +267,8 @@ way. If you try it on an S1 system, please tell us how it went in
 Yes. You can switch rooms, and group and ungroup them in Rooms (tap the room
 name on the player) or **Settings → Speakers**.
 When the room you control is in a group, the volume slider moves the whole
-group. When a soundbar plays TV audio or a speaker plays line-in, the player
+group, and the Rooms drawer on Aura also has a small slider for each room of
+the group, so you can set one room on its own. When a soundbar plays TV audio or a speaker plays line-in, the player
 shows that instead of a track. Bonded Subs, surrounds and the second speaker of
 a stereo pair are left out of the speaker list, so you only see rooms you can
 actually pick.
@@ -273,7 +300,10 @@ The panel updates itself over Wi-Fi:
 It picks the right build for your board by itself, and your settings are kept.
 If a new version crashes or freezes in its first minute, the panel goes back to
 the previous one on its own. The panel also shows a small *Version X is ready*
-popup when a new version is out. See [Updating](/guide/updates), or
+popup when a new version is out. If you want it hands-free, **Install updates
+automatically** (off by default) installs Stable updates between 03:00 and
+05:00, when nothing is playing and the release is at least three days old. See
+[Updating](/guide/updates), or
 [Updates fail or stop partway](/TROUBLESHOOTING#updates-fail-or-stop-partway)
 if one gets stuck.
 

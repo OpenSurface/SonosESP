@@ -31,6 +31,47 @@ starts.
 The panel knows its own screen size and chip revision, so it always downloads
 the build that matches. You never have to pick a file.
 
+## Install updates automatically
+
+If you would rather not do it by hand, **Settings → System** has a switch,
+**Install updates automatically**, under **Channel**. It says "Overnight, when
+nothing is playing. Stable only." It is **off by default**.
+
+When it is on, the panel installs a new Stable version by itself, using the
+same install, trial and rollback as the **Install update** button. It waits
+until all of these are true:
+
+- the channel is **Stable** (never on Nightly);
+- the daily check has found a newer version, and the check is less than a day
+  old;
+- that release has been out for at least three days, so a release that was
+  just published, or that keeps being replaced, is not installed yet;
+- the local time is between 03:00 and 05:00, which needs the clock's time zone
+  to be known (see below);
+- no music is playing on the selected speaker, and nobody has touched the
+  panel for 10 minutes. A soundbar on its TV input, or a speaker on line-in,
+  does not count as music, so it does not hold the update back;
+- Wi-Fi is up, and the panel is not busy with a download, a search or an
+  earlier update's trial minute.
+
+Each version is tried **once**. If that install fails, is refused or rolls
+back, the panel does not try it again by itself. You still get the usual
+**Version X is ready** popup, and you can install it by hand from **Settings →
+System**. A newer release gets its own single try. Opening **Settings →
+System** clears the result of the last check, so automatic install then waits
+for the next daily check or for **Check now**.
+
+A panel that was dimmed, or dark at night, stays at that level through the
+restarts of the install instead of lighting the room. The first touch wakes it
+as usual.
+
+If the line under the switch reads **Needs a time zone: Settings > Clock >
+Time zone**, the panel does not know where it is, so it cannot tell when the
+night is and will not install by itself. This happens when the time zone is
+**Automatic** and the weather is off or set to a named city. Pick your zone
+under **Settings → Clock → Time zone**, or turn the weather on with the
+location **Where I am**, and the line goes back to normal.
+
 ## Stable and Nightly
 
 **Channel**, in **Settings → System**, has two choices:
@@ -87,6 +128,11 @@ before. After a healthy minute, the new version is confirmed and stays.
 During that minute, **Install update** won't start another install. It shows
 **Finishing last update - try in a minute** instead. Wait a moment and tap it
 again.
+
+The same safety net covers an update that cannot start the display or the
+touch at all. Instead of staying dark until you unplug it, the panel restarts
+by itself and returns to the previous version. **Settings → System → Recent
+restarts** then lists **Update rolled back**.
 
 If you find yourself back on the old version after an update, that's the
 safety net at work. Please

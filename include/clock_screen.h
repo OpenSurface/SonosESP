@@ -266,7 +266,8 @@ enum ClockState {
 // ============================================================================
 extern int  clock_show;           // CLOCK_SHOW_*: Settings > Clock > Show the clock
 extern int  clock_timeout_min;    // Minutes of inactivity before clock appears
-extern int  clock_tz_idx;         // Index into CLOCK_ZONES[]
+extern int  clock_tz_idx;         // Index into CLOCK_ZONES[]: the zone picked by hand
+extern bool clock_tz_auto;        // Time zone: Automatic (the zone of the Where I am weather)
 extern int  clock_refresh_min;    // Minutes between background photo refreshes
 extern int  clock_bg_kw_idx;      // Index into CLOCK_BG_KEYWORDS[]
 extern bool clock_12h;            // true = 12h AM/PM format, false = 24h
@@ -279,6 +280,26 @@ extern volatile bool clock_bg_weather_only;
 // and a no-op when the task is already running, so it is safe to call often.
 // MUST be called from the main/LVGL thread - it creates a FreeRTOS task.
 void clockRequestWeatherRefresh();
+
+// ── Time zone: Automatic ────────────────────────────────────────────────────
+// The weather request already asks Open-Meteo for the local zone
+// (&timezone=auto); with the weather location on Where I am, its reply names
+// the panel's zone. clockBgTask hands it over, checkClockTrigger() (main task)
+// applies it and saves it when it changed. No request of its own.
+// Boot: reads the setting and the last resolved zone, after clock_tz_idx is
+// loaded and clamped. NVS: main task only.
+void clockTzLoad(void);
+// setenv("TZ") + tzset() for the zone in effect (manual pick, the resolved
+// zone, or UTC). Reads plain ints only, so any task that already set TZ may.
+void clockTzApply(void);
+// Settings: Automatic on (adopts the zone already seen, if any) or off
+// (clock_tz_idx is the pick). Saves, applies. LVGL thread.
+void clockTzSetAuto(bool on);
+// The zone Automatic resolved to (IANA name), or "" before the first one.
+// LVGL thread.
+const char* clockTzAutoName(void);
+// The zone in effect, for logs.
+const char* clockTzName(void);
 
 extern bool clock_weather_enabled;   // true = show weather widget
 extern int  clock_weather_city_idx;  // Index into CLOCK_CITIES[], OR == CLOCK_CITY_COUNT for custom location (issue #74)

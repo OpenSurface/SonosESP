@@ -57,6 +57,66 @@ static bsp_lcd_handles_t lcd_handles;
 // the ~170 ms between the helper turning it off and the chip reset.
 static std::atomic<bool> restart_pending{false};
 
+#if DISPLAY_PERF_TRACE
+// Shared by both panels (the 7" draws the whole screen every frame, so its
+// render time is the number that matters there).
+// Per-frame cost, printed every 5s while something is animating.
+//
+// A frame is one LVGL refresh (LV_EVENT_REFR_START -> LV_EVENT_REFR_READY)
+// that actually flushed pixels. Its time splits into:
+//   push    - getting pixels onto the panel: the rotate (PPA or CPU) plus the
+//             hand-off to the DPI frame buffer, summed over the frame's flushes
+//   render  - everything else in the refresh: layout, LVGL software drawing
+// and px/frame says how much of the screen each frame moved. Full-frame mode
+// always moves 384,000; partial render moves only what changed - which is the
+// number that decides how smooth scrolling and animations can be.
+static uint32_t pt_push_us = 0, pt_px = 0;
+static int64_t  pt_refr_t0 = 0;
+static bool     pt_flushed = false;
+static const char *pt_path = "";
+static uint32_t pt_frames = 0, pt_frame_sum = 0, pt_frame_worst = 0,
+                pt_push_sum = 0, pt_px_sum = 0, pt_window_ms = 0;
+
+static inline void perfFlush(uint32_t push_us, uint32_t px, const char *path) {
+    pt_push_us += push_us;
+    pt_px += px;
+    pt_flushed = true;
+    pt_path = path;
+}
+
+static void perfRefrEvent(lv_event_t *e) {
+    if (lv_event_get_code(e) == LV_EVENT_REFR_START) {
+        pt_refr_t0 = esp_timer_get_time();
+        pt_push_us = pt_px = 0;
+        pt_flushed = false;
+        return;
+    }
+    if (pt_window_ms == 0) pt_window_ms = millis();
+    if (pt_flushed) {
+        const uint32_t t = (uint32_t)(esp_timer_get_time() - pt_refr_t0);
+        pt_frames++;
+        pt_frame_sum += t;
+        if (t > pt_frame_worst) pt_frame_worst = t;
+        pt_push_sum += pt_push_us;
+        pt_px_sum += pt_px;
+    }
+    const uint32_t elapsed = millis() - pt_window_ms;
+    if (elapsed < 5000) return;
+    if (pt_frames) {
+        const float frame = pt_frame_sum / 1000.0f / pt_frames;
+        const float push  = pt_push_sum  / 1000.0f / pt_frames;
+        const uint32_t px = pt_px_sum / pt_frames;
+        Serial.printf("[PERF/frame] path=%s | %u frames/%ums = %.1f fps | frame avg %.1fms worst %.1fms"
+                      " | render %.1fms | push %.1fms | %u px/frame (%.0f%% of screen)\n",
+                      pt_path, pt_frames, elapsed, pt_frames * 1000.0f / elapsed, frame,
+                      pt_frame_worst / 1000.0f, frame - push, push, px,
+                      px * 100.0f / (DISPLAY_WIDTH * DISPLAY_HEIGHT));
+    }
+    pt_frames = pt_frame_sum = pt_frame_worst = pt_push_sum = pt_px_sum = 0;
+    pt_window_ms = millis();
+}
+#endif
+
 #if SCREEN_SIZE != 7
 // ============================================================================
 // 4" ST7701 — portrait panel (480x800) driven from a landscape (800x480)
@@ -135,64 +195,6 @@ static void rotate_image_90_ppa(const uint16_t *src, uint16_t *dst, int width, i
     // for that buffer can be evicted over what the accelerator just wrote.
     esp_cache_msync((void *)dst, bytes,
                     ESP_CACHE_MSYNC_FLAG_TYPE_DATA | ESP_CACHE_MSYNC_FLAG_DIR_M2C);
-}
-#endif
-
-#if DISPLAY_PERF_TRACE
-// Per-frame cost, printed every 5s while something is animating.
-//
-// A frame is one LVGL refresh (LV_EVENT_REFR_START -> LV_EVENT_REFR_READY)
-// that actually flushed pixels. Its time splits into:
-//   push    - getting pixels onto the panel: the rotate (PPA or CPU) plus the
-//             hand-off to the DPI frame buffer, summed over the frame's flushes
-//   render  - everything else in the refresh: layout, LVGL software drawing
-// and px/frame says how much of the screen each frame moved. Full-frame mode
-// always moves 384,000; partial render moves only what changed - which is the
-// number that decides how smooth scrolling and animations can be.
-static uint32_t pt_push_us = 0, pt_px = 0;
-static int64_t  pt_refr_t0 = 0;
-static bool     pt_flushed = false;
-static const char *pt_path = "";
-static uint32_t pt_frames = 0, pt_frame_sum = 0, pt_frame_worst = 0,
-                pt_push_sum = 0, pt_px_sum = 0, pt_window_ms = 0;
-
-static inline void perfFlush(uint32_t push_us, uint32_t px, const char *path) {
-    pt_push_us += push_us;
-    pt_px += px;
-    pt_flushed = true;
-    pt_path = path;
-}
-
-static void perfRefrEvent(lv_event_t *e) {
-    if (lv_event_get_code(e) == LV_EVENT_REFR_START) {
-        pt_refr_t0 = esp_timer_get_time();
-        pt_push_us = pt_px = 0;
-        pt_flushed = false;
-        return;
-    }
-    if (pt_window_ms == 0) pt_window_ms = millis();
-    if (pt_flushed) {
-        const uint32_t t = (uint32_t)(esp_timer_get_time() - pt_refr_t0);
-        pt_frames++;
-        pt_frame_sum += t;
-        if (t > pt_frame_worst) pt_frame_worst = t;
-        pt_push_sum += pt_push_us;
-        pt_px_sum += pt_px;
-    }
-    const uint32_t elapsed = millis() - pt_window_ms;
-    if (elapsed < 5000) return;
-    if (pt_frames) {
-        const float frame = pt_frame_sum / 1000.0f / pt_frames;
-        const float push  = pt_push_sum  / 1000.0f / pt_frames;
-        const uint32_t px = pt_px_sum / pt_frames;
-        Serial.printf("[PERF/frame] path=%s | %u frames/%ums = %.1f fps | frame avg %.1fms worst %.1fms"
-                      " | render %.1fms | push %.1fms | %u px/frame (%.0f%% of screen)\n",
-                      pt_path, pt_frames, elapsed, pt_frames * 1000.0f / elapsed, frame,
-                      pt_frame_worst / 1000.0f, frame - push, push, px,
-                      px * 100.0f / (DISPLAY_WIDTH * DISPLAY_HEIGHT));
-    }
-    pt_frames = pt_frame_sum = pt_frame_worst = pt_push_sum = pt_px_sum = 0;
-    pt_window_ms = millis();
 }
 #endif
 
@@ -544,6 +546,10 @@ bool display_init(void) {
 
     lv_display_set_flush_cb(disp, display_flush);
     lv_display_set_buffers(disp, buf1, buf2, lvgl_size, LV_DISPLAY_RENDER_MODE_FULL);
+#if DISPLAY_PERF_TRACE
+    lv_display_add_event_cb(disp, perfRefrEvent, LV_EVENT_REFR_START, NULL);
+    lv_display_add_event_cb(disp, perfRefrEvent, LV_EVENT_REFR_READY, NULL);
+#endif
 
     Serial.println("[Display] Ready! 1024x600 landscape, no rotation (direct flush)");
     return true;
@@ -557,8 +563,14 @@ void display_flush(lv_display_t *disp_drv, const lv_area_t *area, uint8_t *px_ma
 
     screenshotCaptureHook(px_map, area);
 
+#if DISPLAY_PERF_TRACE
+    const int64_t t0 = esp_timer_get_time();
+#endif
     // Native landscape: push the rendered region straight to the panel.
     lcd->lcd_draw_bitmap(area->x1, area->y1, area->x2 + 1, area->y2 + 1, (uint16_t *)px_map);
+#if DISPLAY_PERF_TRACE
+    perfFlush((uint32_t)(esp_timer_get_time() - t0), (uint32_t)lv_area_get_size(area), "full/direct");
+#endif
 
     lv_display_flush_ready(disp_drv);
 }

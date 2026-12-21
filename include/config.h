@@ -24,7 +24,19 @@
 //
 // Turn it on when actually chasing a DMA or heap problem; the per-event logs
 // (discovery, art, OTA, SOAP errors) are unaffected and stay on.
+// -DDEBUG_DMA_TELEMETRY=1 on the command line turns it on for one bench build.
+#ifndef DEBUG_DMA_TELEMETRY
 #define DEBUG_DMA_TELEMETRY     0
+#endif
+
+// Bench only: -DDEBUG_LEAK_HUNT=1 builds src/leak_hunt.cpp, which downloads the
+// cover on screen again and fetches the current song's lyrics again, each many
+// times in a row, and logs the settled free memory around every repeat
+// ([LEAK] lines). It finds which of the two steps of a track change keeps
+// memory. 0 compiles all of it out.
+#ifndef DEBUG_LEAK_HUNT
+#define DEBUG_LEAK_HUNT         0
+#endif
 
 #if DEBUG_DMA_TELEMETRY
     #define DMA_LOG(fmt, ...) Serial.printf(fmt, ##__VA_ARGS__)
@@ -224,6 +236,44 @@
 #define OTA_BGCHECK_FIRST_MS    (10UL * 60UL * 1000UL)        // 10 min after boot
 #define OTA_BGCHECK_INTERVAL_MS (24UL * 60UL * 60UL * 1000UL) // then daily
 #define OTA_BGCHECK_RETRY_MS    (5UL * 60UL * 1000UL)         // busy radio: look again in 5 min
+
+// ── Automatic install (Settings > System, off by default) ───────────────────
+// With "Install updates automatically" on, a newer Stable release found by the
+// daily check above is installed by the panel itself, through the same
+// save-the-URL-and-restart path as the Install button, and only when every
+// gate in otaAutoInstallTick() (ui_handlers.cpp) holds. No request of its own:
+// it acts on what the last check already downloaded.
+//
+// The window is local time, minutes past midnight, closed at its end like the
+// Night hours. It is fixed rather than tied to Night mode, which is off by
+// default. The check itself keeps its since-boot schedule, so the result it
+// acts on can be most of a day old; OTA_AUTO_INFO_MAX_MS is the limit.
+//
+// The waiting period is the answer to a build that boots, passes its 60 s
+// trial and misbehaves later (the rollback only catches the first minute): a
+// release has to have been out for three days before a panel takes it unasked.
+//
+// #ifndef so a bench build can shorten them (PLATFORMIO_BUILD_FLAGS), the way
+// AURA_DEV_NAV is switched on; the values here are what ships.
+#ifndef OTA_AUTO_FROM_MIN
+#define OTA_AUTO_FROM_MIN       (3 * 60)                      // 03:00
+#endif
+#ifndef OTA_AUTO_TO_MIN
+#define OTA_AUTO_TO_MIN         (5 * 60)                      // 05:00
+#endif
+#ifndef OTA_AUTO_IDLE_MS
+#define OTA_AUTO_IDLE_MS        (10UL * 60UL * 1000UL)        // nobody has touched the panel
+#endif
+#ifndef OTA_AUTO_MIN_AGE_S
+#define OTA_AUTO_MIN_AGE_S      (3UL * 24UL * 3600UL)         // release published this long ago
+#endif
+#define OTA_AUTO_INFO_MAX_MS    (26UL * 60UL * 60UL * 1000UL) // check result older than this: wait for the next check
+#define OTA_AUTO_EVAL_MS        30000                         // how often the gates are looked at
+// A panel that was resting dimmed stays at that level through the install's
+// restarts (otaQuietBootApply). The player loading the track it finds at boot
+// would wake it; this long after boot that wake is held back. A touch always wakes.
+#define OTA_QUIET_HOLD_MS       120000
+#define OTA_QUIET_BOOTS         3                             // install boot, a DMA re-restart, the new image
 #define UPDATE_TOAST_HOLD_MS    14000   // visible before it fades itself out
 #define UPDATE_TOAST_FADE_MS    320     // slide + fade, in and out
 
@@ -344,13 +394,39 @@
 #define SONOS_ENQUEUE_SETTLE_MS      15000  // give up waiting for the queue to fill
 #define SONOS_ENQUEUE_SETTLE_POLL_MS  1000  // one Browse Q:0 per second while waiting
 #define SONOS_DEBOUNCE_MS       400     // Command debounce time
+// A swipe on the cover skips through next()/previous(), so the debounce above
+// applies to it as well. On top of that, at most one swipe skip per this long:
+// every skip starts a new cover download, and a swipe is easier to make by
+// accident than a button tap. The buttons are not affected.
+#define COVER_SWIPE_MIN_MS      1500
 
 // Polling tick modulos (base interval = 300ms, so N ticks = N * 300ms)
 #define POLL_VOLUME_MODULO      5       // Volume every 1.5s (5 * 300ms)
-#define POLL_TRANSPORT_MODULO   10      // Transport settings every 3s
+#define POLL_TRANSPORT_MODULO   10      // 3s slot, ONE request: transport settings and mute take turns (6s each)
 #define POLL_QUEUE_MODULO       200     // Queue every 60s (was 100/30s — halved to reduce DMA pressure)
 #define POLL_MEDIA_INFO_MODULO  50      // Radio station info every 15s
 #define POLL_BASE_INTERVAL_MS   300     // Base polling interval
+
+// Mute is read from the speaker, so a mute made in the Sonos app or on the
+// speaker's own buttons shows on the panel. It has no poll slot of its own:
+// it takes every other turn of the POLL_TRANSPORT_MODULO slot, so the number
+// of requests is what it was before the panel read mute at all.
+//
+// After the panel's own mute command, a polled value is ignored for this long.
+// The reading may have left the speaker before the command reached it, and a
+// group takes a moment to mute every member; either one would flip the icon
+// back under the finger that just tapped it. Same length as SLEEP_SET_SETTLE_MS.
+#define MUTE_SET_SETTLE_MS      3000UL
+
+// Each room's own volume inside a group (the Rooms drawer). Not polled: read
+// once per room when the drawer opens, the group changes or the group slider
+// is let go. A read waits while art, a clock photo or a 500 storm has the
+// link, as the polling task's optional reads do; past this long since it was
+// asked for, the rest are dropped and those rooms keep their slider off.
+#define ROOM_VOL_READ_GIVEUP_MS  15000UL
+// A queued read that has not started within this long is taken as lost (the
+// network task was deleted for an update) and the next request queues another.
+#define ROOM_VOL_QUEUED_STALE_MS 20000UL
 
 // Progress bar and lyric timing (include/position_estimate.h).
 //
@@ -421,6 +497,8 @@
 // because which of those two dominates decides the fix. If the rotate
 // dominates, PPA is the answer. If the transfer dominates, PPA changes nothing
 // and partial render mode is the answer.
+// Both panels: the 7" reports path=full/direct, and since it draws the whole
+// screen every frame its render figure is the one to watch there.
 #ifndef DISPLAY_PERF_TRACE
 #define DISPLAY_PERF_TRACE      0
 #endif
@@ -539,7 +617,9 @@
 #define DEFAULT_THEME           0               // Aura
 #define NVS_KEY_OTA_CHANNEL     "ota_channel"
 #define NVS_KEY_LYRICS          "lyrics"
+#define NVS_KEY_TIDY_TITLES     "tidy_titles"    // Appearance > Tidy song titles; absent = on
 #define NVS_KEY_SHELF_CLOCK     "shelf_clock"    // Amber: clock in the player shelf (#199)
+#define NVS_KEY_FAV_PINS        "fav_pins"       // Library: pinned favourites, "id<TAB>name" lines; absent = none
 #define NVS_KEY_ANALYTICS       "stats_on"     // anonymous install counter
 #define NVS_KEY_STATS_RB        "stats_rb"     // rolled-back image already reported (analytics.h)
 #define NVS_KEY_STATS_RBVER     "stats_rbver"  // "<elf sha16>:<version>" of the last OTA install (analytics.h)
@@ -547,6 +627,9 @@
 #define NVS_KEY_OTA_PENDING     "ota_pending"    // Auto-reboot OTA flag
 #define NVS_KEY_OTA_URL         "ota_url"        // Saved firmware URL for auto-reboot OTA
 #define NVS_KEY_OTA_SHA256      "ota_sha256"     // Its release-asset SHA-256 (hex), "" if none
+#define NVS_KEY_OTA_AUTO        "ota_auto"       // Install updates automatically (bool); absent = off
+#define NVS_KEY_OTA_AUTO_VER    "ota_auto_ver"   // version the last automatic install tried: one try each
+#define NVS_KEY_OTA_QUIET       "ota_quiet"      // boots left * 1000 + backlight %, see otaQuietBootApply()
 
 // Response-body caps. HTTPClient::getString() reserves from Content-Length, so an
 // oversized (hostile or simply broken) response would allocate that much internal
@@ -654,7 +737,15 @@
 
 #define NVS_KEY_CLOCK_MODE      "clk_mode"
 #define NVS_KEY_CLOCK_TIMEOUT   "clk_timeout"
-#define NVS_KEY_CLOCK_TZ        "clk_tz"
+#define NVS_KEY_CLOCK_TZ        "clk_tz"         // the zone picked by hand (Automatic leaves it alone)
+// Time zone: Automatic. The switch, and the zone the weather reply last named
+// for Where I am (IANA name + its UTC offset in seconds, for a name that is not
+// in CLOCK_ZONES[] or whose rule there is out of date). Written only when the
+// user picks, or when that zone changes.
+#define NVS_KEY_CLOCK_TZ_AUTO   "clk_tz_auto"
+#define NVS_KEY_CLOCK_TZ_ANAME  "clk_tz_aname"
+#define NVS_KEY_CLOCK_TZ_AOFF   "clk_tz_aoff"
+#define NVS_KEY_CLOCK_TZ_AFIX   "clk_tz_afix"    // true: use aoff as a fixed zone (the table's rule was out of date)
 #define NVS_KEY_CLOCK_PICSUM_LEGACY "clk_picsum"   // the old global photo switch: read once by the
                                                     // schema-3 face migration, then left for a rollback
 #define NVS_KEY_CLOCK_REFRESH   "clk_refresh"

@@ -7,6 +7,7 @@
 #include "battery.h"
 #include "sleep_timer.h"      // format/parse under host test (test/test_sleep_timer)
 #include "sonos_topology.h"   // parser under host test (test/test_topology)
+#include "title_tidy.h"       // displayTrack rules under host test (test/test_title_tidy)
 #include "config.h"
 #include "ui_network_guard.h"
 #include <HTTPClient.h>
@@ -592,6 +593,58 @@ void SonosController::setDeviceVolume(int deviceIndex, int vol) {
     xQueueSend(commandQueue, &cmd, 0);
 }
 
+void SonosController::setRoomVolume(int deviceIndex, int vol) {
+    vol = constrain(vol, 0, 100);
+    CommandRequest_t cmd = { CMD_SET_ROOM_VOLUME, vol, deviceIndex };
+    if (xQueueSend(commandQueue, &cmd, 0) != pdTRUE)
+        Serial.println("[GVOL] Command queue full - room volume not sent");
+}
+
+void SonosController::readRoomVolumes(uint32_t mask, bool forget) {
+    if (!deviceMutex || xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(100)) != pdTRUE) {
+        Serial.println("[GVOL] Room volumes not read: device lock busy");
+        return;
+    }
+    uint32_t skipped = 0;
+    for (int i = 0; i < MAX_SONOS_DEVICES; i++) {
+        if (!(mask & (1UL << i))) continue;
+        if (forget) {
+            roomVolIp[i] = 0;
+            roomVolFailIp[i] = 0;
+        } else if (roomVolFailIp[i] != 0 && i < deviceCount &&
+                   roomVolFailIp[i] == (uint32_t)devices[i].ip) {
+            skipped |= 1UL << i;     // no answer last time: not again until the drawer reopens
+        }
+    }
+    mask &= ~skipped;
+    roomVolPending = mask;
+    roomVolBatchMs = millis();
+    xSemaphoreGive(deviceMutex);
+    if (skipped)
+        Serial.printf("[GVOL] Skipping %d room(s) that gave no answer last time (rooms 0x%08lx)"
+                      " - reopen Rooms to try them again\n",
+                      __builtin_popcount(skipped), (unsigned long)skipped);
+    if (!mask) return;
+    Serial.printf("[GVOL] Reading %d room volume(s), one at a time (rooms 0x%08lx)\n",
+                  __builtin_popcount(mask), (unsigned long)mask);
+    queueRoomVolumeRead();
+}
+
+// At most one CMD_READ_ROOM_VOLUMES waits in the queue, so a 5-room group takes
+// one slot of the 10, not five, and a Play tapped meanwhile waits behind one
+// GetVolume at most. processCommand() clears the stamp as it takes the command.
+void SonosController::queueRoomVolumeRead() {
+    const uint32_t q = roomVolQueuedMs;
+    if (q != 0 && millis() - q < ROOM_VOL_QUEUED_STALE_MS) return;
+    CommandRequest_t cmd = { CMD_READ_ROOM_VOLUMES, 0, 0 };
+    if (xQueueSend(commandQueue, &cmd, 0) == pdTRUE) {
+        const uint32_t now = millis();
+        roomVolQueuedMs = now ? now : 1;
+    } else {
+        Serial.println("[GVOL] Command queue full - room volumes not read this time");
+    }
+}
+
 void SonosController::clearQueue() {
     CommandRequest_t cmd = { CMD_CLEAR_QUEUE, 0, 0 };
     xQueueSend(commandQueue, &cmd, 0);
@@ -622,6 +675,10 @@ int SonosController::sleepTimerRemaining() {
 }
 
 void SonosController::setMute(bool mute) {
+    // Stamped at the tap, before the command is even queued: a mute reading
+    // already on its way back from the speaker describes the state this tap is
+    // about to change, and updateMute() has to drop it.
+    muteSetMs = millis();
     CommandRequest_t cmd = { CMD_SET_MUTE, mute ? 1 : 0 };
     xQueueSend(commandQueue, &cmd, 0);
 }
@@ -792,6 +849,11 @@ int SonosController::queueTrackCount() {
     return extractXML(resp, "TotalMatches").toInt();
 }
 
+// The playlist DIDL built by playPlaylist() and enqueuePlaylist(). One buffer for
+// both: each copies it into a String straight away, and both are only ever
+// called from the UI task (the Library), never at the same time.
+static char s_playlist_meta[512];
+
 bool SonosController::playPlaylist(const char* playlistID, const char* title) {
     SonosDevice* dev = getCurrentDevice();
     if (!dev || !dev->connected) {
@@ -868,7 +930,7 @@ bool SonosController::playPlaylist(const char* playlistID, const char* title) {
 
     // Sonos requires DIDL-Lite metadata in EnqueuedURIMetaData for playlist URIs.
     // Without it, AddURIToQueue returns a SOAP Fault and the playlist never loads.
-    static char rawMeta[512];
+    char (&rawMeta)[512] = s_playlist_meta;
     snprintf(rawMeta, sizeof(rawMeta),
         "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\""
         " xmlns:dc=\"http://purl.org/dc/elements/1.1/\""
@@ -1121,6 +1183,145 @@ bool SonosController::playContainer(const char* containerURI, const char* metada
     return true;
 }
 
+// Play next / Add to queue. Nothing above is shared with these on purpose: the
+// play chains are tuned to the steps around them (pre-switch, clear, settle,
+// point the transport, Seek, Play), and none of those steps happens here.
+//
+// One request. No clear, so no settle delay and no transient 500 to expect;
+// no transport change, so what plays keeps playing. And no queue refresh: the
+// queue drawer fetches its window every time it opens, and a refresh now would
+// only pause the art downloads for a drawer that is closed.
+int SonosController::enqueueOne(const String& uri, const String& meta, bool as_next, const char* tag) {
+    SonosDevice* dev = getCurrentDevice();
+    if (!dev || !dev->connected) {
+        Serial.printf("[%s] Device not available\n", tag);
+        return ENQUEUE_FAILED;
+    }
+
+    // "Play next" goes in at the position after the current track. The number
+    // is the polling task's latest GetPositionInfo reading - an int, read
+    // lock-free like the other scalars. 0 means no track: nothing to follow.
+    int position = 0;   // 0 = the end of the queue
+    if (as_next) {
+        const int cur = dev->currentTrackNumber;
+        if (cur <= 0) {
+            Serial.printf("[%s] Play next: no current track in the queue\n", tag);
+            return ENQUEUE_FAILED;
+        }
+        position = cur + 1;
+    }
+
+    // A row from Browse carries a bare <item> or <container>, which the play
+    // path hands to SetAVTransportURI as it is. Here it goes inside the
+    // DIDL-Lite root that declares its dc:/upnp:/r: prefixes, the form every
+    // Sonos client queues with. Favourite metadata (r:resMD) and the playlist
+    // DIDL are whole documents already and go as they are.
+    String didl = meta;
+    didl.trim();
+    if (didl.length() && !didl.startsWith("<DIDL-Lite")) {
+        didl = String("<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\""
+                      " xmlns:dc=\"http://purl.org/dc/elements/1.1/\""
+                      " xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\""
+                      " xmlns:r=\"urn:schemas-rinconnetworks-com:metadata-1-0/\">")
+             + didl + "</DIDL-Lite>";
+    }
+
+    // Both escaped, as in playContainer(): a service URI carries a query string
+    // and a raw & breaks the envelope (UPnP 402).
+    String metaEncoded = didl;
+    encodeXML(metaEncoded);
+    String uriEncoded = uri;
+    encodeXML(uriEncoded);
+
+    String args = String("<InstanceID>0</InstanceID>")
+                + "<EnqueuedURI>" + uriEncoded + "</EnqueuedURI>"
+                + "<EnqueuedURIMetaData>" + metaEncoded + "</EnqueuedURIMetaData>"
+                + "<DesiredFirstTrackNumberEnqueued>" + String(position) + "</DesiredFirstTrackNumberEnqueued>"
+                + "<EnqueueAsNext>" + (as_next ? "1" : "0") + "</EnqueueAsNext>";
+    // sendSOAP() refuses an oversized body without setting a code, which the
+    // loop below would read as "may have landed". Say no here instead.
+    if (args.length() > SOAP_MAX_ARGS) {
+        Serial.printf("[%s] AddURIToQueue too large (%u bytes) - not sent\n", tag, (unsigned)args.length());
+        return ENQUEUE_FAILED;
+    }
+
+    Serial.printf("[%s] %s: %s\n", tag, as_next ? "Play next" : "Add to queue", uri.c_str());
+
+    // The #169 rule, as in playContainer(): repeat only what the speaker
+    // refused or never received, never a timeout - the call is not idempotent.
+    // Those callers can then ask the queue whether it landed, because they
+    // emptied it first; this one did not, so a timeout is reported as unsure.
+    for (int attempt = 0; attempt < 3; attempt++) {
+        // UI task: up to three calls plus the mutex waits can approach the 30s
+        // watchdog on a struggling speaker, as waitForQueueToFill() notes.
+        esp_task_wdt_reset();
+        // NOT_SENT until sendSOAP() says otherwise: its early returns (no
+        // device) set no code, and nothing sent is safe to send again.
+        int soap_code = SOAP_NOT_SENT;
+        String resp = sendSOAP(transportTarget(), "AVTransport", "AddURIToQueue", args.c_str(), &soap_code);
+        if (resp.length() > 0 && resp.indexOf("Fault") < 0) {
+            Serial.printf("[%s] Added (FirstTrackNumberEnqueued %s)\n", tag,
+                          extractXML(resp, "FirstTrackNumberEnqueued").c_str());
+            return ENQUEUE_DONE;
+        }
+        if (!enqueueShouldRetry(soap_code, resp)) {
+            Serial.printf("[%s] AddURIToQueue did not answer (%d) - not retrying\n", tag, soap_code);
+            return ENQUEUE_UNSURE;
+        }
+        Serial.printf("[%s] AddURIToQueue attempt %d failed (%d)%s\n", tag, attempt + 1, soap_code,
+                      attempt < 2 ? ", retrying" : "");
+        if (attempt < 2) vTaskDelay(pdMS_TO_TICKS(400));
+    }
+    return ENQUEUE_FAILED;
+}
+
+int SonosController::enqueuePlaylist(const char* playlistID, const char* title, bool as_next) {
+    // The URI and DIDL playPlaylist() builds, built the same way.
+    String playlistNum = String(playlistID);
+    playlistNum.replace("SQ:", "");
+
+    char playlistURI[128];
+    snprintf(playlistURI, sizeof(playlistURI),
+             "file:///jffs/settings/savedqueues.rsq#%s", playlistNum.c_str());
+
+    // Sonos requires DIDL-Lite metadata in EnqueuedURIMetaData for playlist URIs.
+    char (&rawMeta)[512] = s_playlist_meta;
+    snprintf(rawMeta, sizeof(rawMeta),
+        "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\""
+        " xmlns:dc=\"http://purl.org/dc/elements/1.1/\""
+        " xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\""
+        " xmlns:r=\"urn:schemas-rinconnetworks-com:metadata-1-0/\">"
+        "<container id=\"%s\" parentID=\"SQ:\" restricted=\"false\">"
+        "<dc:title>%s</dc:title>"
+        "<upnp:class>object.container.playlistContainer</upnp:class>"
+        "<res protocolInfo=\"x-rincon-playlist:*:*:*\">%s</res>"
+        "</container>"
+        "</DIDL-Lite>",
+        playlistID, title, playlistURI);
+
+    return enqueueOne(String(playlistURI), String(rawMeta), as_next, "PLAYLIST");
+}
+
+int SonosController::enqueueContainer(const char* containerURI, const char* metadata, bool as_next) {
+    // Takes the metadata still escaped, exactly as playContainer() does.
+    return enqueueOne(String(containerURI), decodeHTMLEntities(String(metadata)), as_next, "CONTAINER");
+}
+
+int SonosController::enqueueURI(const char* uri, const char* metadata, bool as_next) {
+    // Takes the metadata decoded, exactly as playURI() does.
+    return enqueueOne(String(uri), String(metadata), as_next, "PLAY");
+}
+
+bool SonosController::isQueueTransport() {
+    SonosDevice* dev = getCurrentDevice();
+    if (!dev || !dev->connected) return false;
+    String resp = sendSOAP(transportTarget(), "AVTransport", "GetMediaInfo", "<InstanceID>0</InstanceID>");
+    if (resp.length() == 0 || resp.indexOf("Fault") >= 0) return false;
+    String cur = decodeHTMLEntities(extractXML(resp, "CurrentURI"));
+    Serial.printf("[PLAY] Transport: %s\n", cur.c_str());
+    return cur.startsWith("x-rincon-queue:");
+}
+
 String SonosController::listMusicServices() {
     SonosDevice* dev = getCurrentDevice();
     if (!dev) return "";
@@ -1329,6 +1530,18 @@ bool SonosController::updateTrackInfo() {
 
         // Update values
         dev->currentTrack = newTrack;
+        // The title as every screen shows it, worked out here once so the three
+        // players and the clock faces agree. Not part of `changed` above: track
+        // changes are still judged on the raw title alone. Text work only, no
+        // request; with the switch off it is a plain copy of currentTrack.
+        {
+            const size_t keep = tidyTitles ? title_tidy::tidyLength(newTrack.c_str(), newTrack.length())
+                                           : (size_t)newTrack.length();
+            // Copy, then shorten in place: reuses displayTrack's buffer, so no
+            // new heap block per poll.
+            dev->displayTrack = newTrack;
+            if (keep < newTrack.length()) dev->displayTrack.remove(keep);
+        }
         dev->currentArtist = newArtist;
         dev->currentAlbum = newAlbum;
         dev->albumArtURL = newArtURL;
@@ -1453,6 +1666,178 @@ bool SonosController::updateVolume() {
         if (vol.length() > 0) dev->volume = vol.toInt();
         xSemaphoreGive(deviceMutex);
         notifyUI(UPDATE_VOLUME);
+        return true;
+    }
+    return false;
+}
+
+// CMD_READ_ROOM_VOLUMES: one room's own volume, then the command queues itself
+// again while rooms are left, so user commands queued meanwhile go in between.
+// RenderingControl::GetVolume is per speaker whether or not it is grouped -
+// the same call updateVolume() makes for a room on its own.
+void SonosController::readNextRoomVolume() {
+    if (roomVolPending == 0) return;     // replaced or emptied since this was queued
+    // A search rewrites devices[] and re-indexes it; the drawer asks again after.
+    if (discovering) {
+        if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+            roomVolPending = 0;
+            xSemaphoreGive(deviceMutex);
+        }
+        Serial.println("[GVOL] Room volume reads dropped: a search is running");
+        return;
+    }
+    // Stand off as the polling task's optional reads do: not while art or a
+    // clock photo has the link, nor inside a 500 storm. Wait a poll interval
+    // and go round again, up to ROOM_VOL_READ_GIVEUP_MS.
+    const unsigned long last500 = last_transient_500_ms;
+    const bool in_500 = last500 > 0 && millis() - last500 < SDIO_STORM_COOLDOWN_MS;
+    if (art_download_in_progress || clock_photo_in_progress || in_500) {
+        if (millis() - roomVolBatchMs > ROOM_VOL_READ_GIVEUP_MS) {
+            if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+                roomVolPending = 0;
+                xSemaphoreGive(deviceMutex);
+            }
+            Serial.printf("[GVOL] Gave up reading room volumes: link busy (art_dl=%d photo=%d 500=%d)"
+                          " - rooms not read keep their slider off\n",
+                          (int)art_download_in_progress, (int)clock_photo_in_progress, (int)in_500);
+            return;
+        }
+        vTaskDelay(pdMS_TO_TICKS(POLL_BASE_INTERVAL_MS));
+        queueRoomVolumeRead();
+        return;
+    }
+
+    int idx = -1;
+    uint32_t ip = 0;
+    char name[40] = "";
+    bool more = false;
+    if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50)) != pdTRUE) {
+        queueRoomVolumeRead();           // busy for a moment; try again
+        return;
+    }
+    for (int i = 0; i < deviceCount && i < MAX_SONOS_DEVICES; i++) {
+        if (roomVolPending & (1UL << i)) { idx = i; break; }
+    }
+    if (idx >= 0) {
+        roomVolPending &= ~(1UL << idx);
+        ip = (uint32_t)devices[idx].ip;
+        strlcpy(name, devices[idx].roomName.c_str(), sizeof(name));
+        more = roomVolPending != 0;
+    } else {
+        roomVolPending = 0;              // only bits past the end of the list were left
+    }
+    xSemaphoreGive(deviceMutex);
+    if (idx < 0) return;
+
+    int code = 0;
+    String resp = sendSOAP(&devices[idx], "RenderingControl", "GetVolume",
+                           "<InstanceID>0</InstanceID><Channel>Master</Channel>", &code);
+    // Only a plain 0-100. toInt() reads a missing or garbled value as 0, and a
+    // made-up 0 would put a slider at silence that the room is not at.
+    int vol = -1;
+    if (resp.length() > 0) {
+        String v = extractXML(resp, "CurrentVolume");
+        v.trim();
+        bool digits = v.length() > 0 && v.length() <= 3;
+        for (unsigned i = 0; digits && i < v.length(); i++) digits = isDigit(v[i]);
+        if (digits && v.toInt() <= 100) vol = v.toInt();
+    }
+
+    bool stored = false;
+    if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+        // Still the same speaker in that slot: a search may have run meanwhile.
+        if (idx < deviceCount && (uint32_t)devices[idx].ip == ip) {
+            if (vol >= 0) {
+                roomVolVal[idx] = (uint8_t)vol;
+                roomVolIp[idx]  = ip;
+                roomVolFailIp[idx] = 0;
+                stored = true;
+            } else {
+                roomVolIp[idx] = 0;
+                // No answer at all (connect refused or timed out, not a 500 or
+                // a busy lock): a re-read after the group slider would stall
+                // the link again, so leave this room until the drawer reopens.
+                if (code < 0 && code != SOAP_NOT_SENT) roomVolFailIp[idx] = ip;
+            }
+        }
+        xSemaphoreGive(deviceMutex);
+    }
+    if (stored)
+        Serial.printf("[GVOL] %s (%s): own volume %d\n", name, IPAddress(ip).toString().c_str(), vol);
+    else
+        Serial.printf("[GVOL] %s (%s): no reading (HTTP %d) - its slider stays off\n",
+                      name, IPAddress(ip).toString().c_str(), code);
+
+    if (more) queueRoomVolumeRead();
+}
+
+// True for MUTE_SET_SETTLE_MS after the panel's own mute command. The stamp is
+// read BEFORE millis(): the UI and network tasks write it, and read the other
+// way round a stamp landing in between makes the subtraction wrap to "long ago".
+bool SonosController::muteSettling() {
+    const uint32_t set = muteSetMs;
+    return set != 0 && (uint32_t)millis() - set < MUTE_SET_SETTLE_MS;
+}
+
+// Mute, as the speaker has it. Until this existed isMuted was only ever what
+// the panel had last SENT, so a mute made in the Sonos app or on the speaker's
+// buttons left the icon wrong, and the first tap re-sent the state the speaker
+// was already in and looked like it did nothing.
+//
+// Same single/group split as updateVolume() above, and for the same reason:
+// read back from the place CMD_SET_MUTE writes to. No <Channel> on the group
+// call. Both replies carry <CurrentMute>.
+bool SonosController::updateMute() {
+    SonosDevice* dev = getCurrentDevice();
+    if (!dev) return false;
+
+    // The explicit-target sendSOAP() both ways: the answer is stored on `dev`,
+    // so it has to be asked of `dev` even if the room is switched meanwhile.
+    String resp;
+    const bool group = isInMultiSpeakerGroup(dev);
+    if (group) {
+        SonosDevice* coord = groupCoordinatorFor(dev);
+        resp = sendSOAP(coord, "GroupRenderingControl", "GetGroupMute",
+                        "<InstanceID>0</InstanceID>");
+    } else {
+        resp = sendSOAP(dev, "RenderingControl", "GetMute",
+                        "<InstanceID>0</InstanceID><Channel>Master</Channel>");
+    }
+    // Timeout, 500, mutex busy: sendSOAP() has done the error and storm
+    // bookkeeping. Keep what we have; this slot comes round again.
+    if (resp.length() == 0) return false;
+
+    // Only a value that is plainly one or the other. A missing tag must not
+    // read as "not muted" - toInt() on an empty String is 0.
+    String cur = extractXML(resp, "CurrentMute");
+    cur.trim();
+    bool muted;
+    if      (cur == "1" || cur.equalsIgnoreCase("true"))  muted = true;
+    else if (cur == "0" || cur.equalsIgnoreCase("false")) muted = false;
+    else {
+        Serial.printf("[MUTE] Reply not understood (CurrentMute='%s') - keeping %s\n",
+                      cur.c_str(), dev->isMuted ? "muted" : "unmuted");
+        return false;
+    }
+
+    if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50))) {
+        // Checked again here, under the lock, and not only before the request:
+        // the tap can land while this reading is in flight. CMD_SET_MUTE stamps
+        // before it writes isMuted under this same lock, so a reading that gets
+        // here after that write always finds the stamp fresh.
+        const bool held    = muteSettling();
+        const bool changed = !held && dev->isMuted != muted;
+        if (changed) dev->isMuted = muted;
+        xSemaphoreGive(deviceMutex);
+        if (held) {
+            Serial.println("[MUTE] Reading ignored - the panel's own mute is settling");
+        } else if (changed) {
+            Serial.printf("[MUTE] %s says %s - changed outside the panel\n",
+                          group ? "Group" : "Speaker", muted ? "muted" : "unmuted");
+            // Amber and Immersive repaint the button from updateUI(), which
+            // only runs on an event; Aura's sync reads isMuted on its own.
+            notifyUI(UPDATE_VOLUME);
+        }
         return true;
     }
     return false;
@@ -1659,6 +2044,9 @@ static const char* composePlayMode(bool shuffle, const String& repeat) {
 }
 
 void SonosController::processCommand(CommandRequest_t* cmd) {
+    // Taken off the queue: before the early return below, so a read dropped
+    // there does not leave queueRoomVolumeRead() thinking one still waits.
+    if (cmd->type == CMD_READ_ROOM_VOLUMES) roomVolQueuedMs = 0;
     SonosDevice* dev = getCurrentDevice();
     if (!dev) return;
 
@@ -1760,6 +2148,67 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
             break;
         }
 
+        case CMD_SET_ROOM_VOLUME: {
+            // One room on its own, grouped or not: its own RenderingControl,
+            // with <Channel> - the call CMD_SET_DEVICE_VOLUME above makes for a
+            // room that stands alone. No refreshGroupTopology(): nothing here
+            // depends on the group. target->volume is left alone: for the
+            // selected room it holds the GROUP level while grouped, and the
+            // volume poll reads the group's new level within POLL_VOLUME_MODULO.
+            const int idx = cmd->value2;
+            SonosDevice* target = getDevice(idx);
+            if (!target || idx >= MAX_SONOS_DEVICES) break;
+            const uint32_t ip = (uint32_t)target->ip;
+            char name[40] = "";
+            if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50))) {
+                strlcpy(name, target->roomName.c_str(), sizeof(name));
+                xSemaphoreGive(deviceMutex);
+            }
+            snprintf(args, sizeof(args),
+                "<InstanceID>0</InstanceID><Channel>Master</Channel><DesiredVolume>%d</DesiredVolume>",
+                (int)cmd->value);
+            int code = 0;
+            sendSOAP(target, "RenderingControl", "SetVolume", args, &code);
+            const bool ok = (code == 200);
+            // No answer at all: reading it back would wait out the same
+            // connect timeout again, so its slider just goes off.
+            const bool gone = !ok && code < 0 && code != SOAP_NOT_SENT;
+            if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50))) {
+                if (idx < deviceCount && (uint32_t)devices[idx].ip == ip) {
+                    if (ok) {
+                        roomVolVal[idx] = (uint8_t)cmd->value;
+                        roomVolIp[idx]  = ip;
+                    } else if (gone) {
+                        roomVolIp[idx] = 0;
+                        roomVolFailIp[idx] = ip;
+                    } else {
+                        // Not known what it holds now: read it back, so its
+                        // slider shows the truth or goes.
+                        roomVolPending |= (1UL << idx);
+                        roomVolBatchMs = millis();
+                    }
+                }
+                xSemaphoreGive(deviceMutex);
+            }
+            if (ok) {
+                Serial.printf("[GVOL] Set %s (%s) to %d on its own\n",
+                              name, IPAddress(ip).toString().c_str(), (int)cmd->value);
+            } else if (gone) {
+                Serial.printf("[GVOL] Set %s (%s) to %d failed (HTTP %d) - no answer, slider off"
+                              " until Rooms is reopened\n",
+                              name, IPAddress(ip).toString().c_str(), (int)cmd->value, code);
+            } else {
+                Serial.printf("[GVOL] Set %s (%s) to %d failed (HTTP %d) - reading it back\n",
+                              name, IPAddress(ip).toString().c_str(), (int)cmd->value, code);
+                queueRoomVolumeRead();
+            }
+            break;
+        }
+
+        case CMD_READ_ROOM_VOLUMES:
+            readNextRoomVolume();
+            break;
+
         case CMD_CLEAR_QUEUE:
             sendSOAP(transportTarget(), "AVTransport", "RemoveAllTracksFromQueue", "<InstanceID>0</InstanceID>");
             if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50))) {
@@ -1776,6 +2225,13 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
             // Same split as SetVolume above — muting a group needs SetGroupMute on the
             // coordinator, again with no <Channel>. This is the second half of #140:
             // "even muting doesn't do anything".
+            //
+            // The polling task now reads mute back (updateMute()), and must not
+            // undo this with a reading taken before the speaker had it. Stamped
+            // twice: here, in case the command sat in the queue past the stamp
+            // setMute() made at the tap, and again once the call has returned,
+            // so the hold-off runs from when the speaker actually has the value.
+            muteSetMs = millis();
             refreshGroupTopology();
             if (isInMultiSpeakerGroup(dev)) {
                 SonosDevice* coord = groupCoordinatorFor(dev);
@@ -1789,6 +2245,10 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
                     cmd->value);
                 sendSOAP("RenderingControl", "SetMute", args);
             }
+            // BEFORE the write below, not after it: updateMute() tests the stamp
+            // under deviceMutex, so whatever it does after this write, it does
+            // with the stamp already fresh.
+            muteSetMs = millis();
             if (xSemaphoreTake(deviceMutex, pdMS_TO_TICKS(50))) {
                 dev->isMuted = (cmd->value == 1);
                 xSemaphoreGive(deviceMutex);
@@ -2216,9 +2676,28 @@ void SonosController::pollingTaskFunction(void* param) {
                 ctrl->updateVolume();
             }
 
-            // Transport settings polling
+            // Transport settings and mute polling: ONE request per slot, taking
+            // turns, so reading mute adds no SOAP to the cycle - each of the two
+            // is read every other slot instead. Shuffle and repeat changed in the
+            // Sonos app therefore show up a slot later than they used to; the
+            // panel's own shuffle/repeat taps read back at once in
+            // processCommand() and are not affected.
+            //
+            // A flag moved on each slot actually reached, not tick parity: the
+            // guards above skip slots, and parity could then starve one of the two.
+            // While the panel's own mute command is settling the reading would
+            // be thrown away, so that slot goes to the transport settings rather
+            // than to a request whose answer nobody uses, and mute keeps its
+            // turn for the first slot after the hold-off. Never both in one slot.
             if (tick % POLL_TRANSPORT_MODULO == 0) {
-                ctrl->updateTransportSettings();
+                static bool mute_turn = false;
+                if (mute_turn && !ctrl->muteSettling()) {
+                    ctrl->updateMute();
+                    mute_turn = false;
+                } else {
+                    ctrl->updateTransportSettings();
+                    mute_turn = true;
+                }
             }
 
             // Background queue refresh every POLL_QUEUE_MODULO cycles (60s).
@@ -2570,7 +3049,178 @@ String SonosController::canonicalUuid(const String& uuid) {
 //   </ZoneGroup>
 //
 // so coordinator, membership and member count all come from one SOAP.
+//
+// Rooms from the same reply
+// ----------------------------------------------------------------------------
+// Every <ZoneGroupMember> also carries ZoneName and Location: the room's name
+// and where it lives. A fast boot knows only the remembered speaker, and the
+// others used to appear only after a ~20 s broadcast search that blocks the
+// screen. This reply is already in hand, so a member that is not in devices[]
+// is appended to it here - no extra request - and the Rooms list is whole the
+// first time it is opened.
+//
+// What is not a room is left out on the same signals discovery uses (#211):
+//   - <Satellite> children (sub, Sub Mini, surrounds) are never members at all;
+//   - a member with Invisible="1" is the second speaker of a stereo pair, a sub
+//     bonded to a non-theatre speaker, or a Boost / Bridge;
+//   - a member whose room name or address a known room already has is that
+//     room again - discovery's room-name dedup.
+// Stricter than discovery in ONE place, on purpose. Discovery never hides an id
+// the topology calls a coordinator, because a room wrongly hidden there is a
+// room nobody can pick. Here a room wrongly skipped still has "Find my other
+// speakers", while one wrongly added would turn up unasked in every household
+// with a Boost, which is exactly an invisible coordinator.
+//
+// devices[] is only ever APPENDED to. UI rows hold slot indexes, so nothing is
+// reordered or removed, and nothing is added while a search rebuilds the list.
+//
+// A learned room has no line-in answer. That comes from its device description,
+// which is deliberately not fetched here: hasLineIn stays at its safe default
+// (false) and lineInUnknownMask records that nobody asked.
+//
+// Nor a battery reading, for the same reason. batteryPollStep() walks devices[],
+// so without a gate every learned room would get its own GET from then on; it
+// skips a learned room (isRoomUnprobed) until that room is selected or a search
+// is run. Until then a learned Roam or Move shows no battery badge in Rooms.
 // ============================================================================
+namespace {
+
+// What refreshGroupTopology() made of one <ZoneGroupMember>. Kept per member so
+// the log lines can be written AFTER deviceMutex is given back.
+enum : uint8_t {
+    TOPO_KNOWN = 0,       // already in devices[], matched by RINCON
+    TOPO_LEARNED,         // appended to devices[] by this pass
+    TOPO_HIDDEN,          // Invisible="1" - not a room
+    TOPO_SAME_ROOM,       // a known room already has this name
+    TOPO_SAME_ADDRESS,    // a known room already has this address
+    TOPO_UNUSABLE,        // no id, no name or no IPv4 address to reach it at
+    TOPO_LIST_FULL,       // devices[] is at MAX_SONOS_DEVICES
+    TOPO_SCAN_RUNNING,    // discoverDevices() is rebuilding devices[]
+};
+
+const char* topoNoteText(uint8_t note) {
+    switch (note) {
+        case TOPO_SAME_ROOM:    return "a known room already has this name";
+        case TOPO_SAME_ADDRESS: return "a known room already has this address";
+        case TOPO_UNUSABLE:     return "no usable name or address in the topology";
+        case TOPO_LIST_FULL:    return "the room list is full";
+        case TOPO_SCAN_RUNNING: return "a speaker search is running";
+        default:                return "not placed";
+    }
+}
+
+// The parse output for one call. ~2.2KB, so it is taken from PSRAM for the
+// length of the call rather than kept as statics: the member record grew from a
+// bare UUID to UUID + name + address, and that much more .bss would come out of
+// the DMA-capable internal RAM the SDIO link lives on. Being per call it is
+// also private to the call - two tasks run this function - which is what lets
+// the logging happen outside deviceMutex.
+struct TopologyScratch {
+    sonos_topology::Group  groups[MAX_SONOS_DEVICES];
+    sonos_topology::Member members[MAX_SONOS_DEVICES * 2];
+    uint8_t                note[MAX_SONOS_DEVICES * 2];
+};
+
+}  // namespace
+
+static_assert(MAX_SONOS_DEVICES <= 32, "lineInUnknownMask holds one bit per devices[] slot");
+
+// CALLER HOLDS deviceMutex. Appends, never rewrites: an existing slot is not
+// touched whatever the topology says about it.
+uint8_t SonosController::learnRoomFromTopology(const sonos_topology::Member& m) {
+    if (m.invisible) return TOPO_HIDDEN;
+
+    // discoverDevices() empties devices[] and refills it by index from the UI
+    // task. It sets this before it touches the list, so a slot appended now
+    // would land in the middle of its scan.
+    if (discovering) return TOPO_SCAN_RUNNING;
+
+    // Bounded copies: the slices point into the response and are not
+    // null-terminated. A name or id too long for its buffer is refused whole
+    // rather than stored cut - a cut can land inside an entity or a UTF-8
+    // character.
+    uint8_t oct[4];
+    char    ubuf[64];
+    char    nbuf[96];
+    if (m.uuid.len == 0 || m.uuid.len >= sizeof(ubuf) ||
+        m.zoneName.len == 0 || m.zoneName.len >= sizeof(nbuf) ||
+        !sonos_topology::parseIPv4(m.host.ptr, m.host.len, oct) ||
+        (oct[0] | oct[1] | oct[2] | oct[3]) == 0) {
+        return TOPO_UNUSABLE;
+    }
+    memcpy(ubuf, m.uuid.ptr, m.uuid.len);
+    ubuf[m.uuid.len] = '\0';
+    memcpy(nbuf, m.zoneName.ptr, m.zoneName.len);
+    nbuf[m.zoneName.len] = '\0';
+
+    // The name is still entity-encoded once (a document inside a document).
+    // decodeHTML() is what getRoomName() runs on the description's <roomName>,
+    // so a room reads the same whichever way the panel learned it - which the
+    // name comparison below depends on.
+    String room = decodeHTML(String(nbuf));
+    if (sonos_topology::roomNameEquals(room.c_str(), room.length(), "", 0)) return TOPO_UNUSABLE;
+    const IPAddress ip(oct[0], oct[1], oct[2], oct[3]);
+
+    for (int i = 0; i < deviceCount; i++) {
+        // The same address under another id: a remembered speaker whose cached
+        // RINCON is empty or out of date, or the twin a search folded into its
+        // room and kept only as pairIP.
+        if (devices[i].ip == ip || devices[i].pairIP == ip) return TOPO_SAME_ADDRESS;
+        // The same room name: discovery keeps one entry per room name, and a
+        // second row called "Kitchen" is the leak #211 was about.
+        if (sonos_topology::roomNameEquals(devices[i].roomName.c_str(), devices[i].roomName.length(),
+                                           room.c_str(), room.length())) {
+            return TOPO_SAME_ROOM;
+        }
+    }
+    if (deviceCount >= MAX_SONOS_DEVICES) return TOPO_LIST_FULL;
+
+    // The slot may have held another speaker before a search shrank the list,
+    // so everything a row or the player can show is set, not just the identity.
+    // Filled completely BEFORE deviceCount moves: readers bound themselves by
+    // deviceCount, and not all of them take the lock to read it.
+    SonosDevice& d = devices[deviceCount];
+    d.ip = ip;
+    d.pairIP = IPAddress();
+    d.roomName = room;
+    d.rinconID = ubuf;                  // the speaker's own spelling: the reply is not lowercased
+    d.isPlaying = false;
+    d.volume = 50;                      // placeholder, as discovery; only the selected room is polled
+    d.isMuted = false;
+    d.shuffleMode = false;
+    d.repeatMode = "NONE";
+    d.currentTrack = "";
+    d.displayTrack = "";
+    d.currentArtist = "";
+    d.currentAlbum = "";
+    d.albumArtURL = "";
+    d.relTime = "";
+    d.trackDuration = "";
+    d.relTimeSeconds = 0;
+    d.durationSeconds = 0;
+    d.posReadMs = 0;
+    d.isRadioStation = false;
+    d.isLineIn = false;
+    d.hasLineIn = false;                // unknown, so the safe default: never offer a dead Line-In row
+    d.isTvAudio = false;
+    d.currentURI = "";
+    d.radioStationName = "";
+    d.radioStationArtURL = "";
+    d.streamContent = "";
+    d.currentTrackNumber = 0;
+    d.totalTracks = 0;
+    d.queueSize = 0;
+    d.connected = false;
+    d.errorCount = 0;
+    d.groupCoordinatorUUID = "";
+    d.isGroupCoordinator = true;        // standalone until the caller says otherwise
+    d.groupMemberCount = 1;
+
+    lineInUnknownMask |= (1UL << deviceCount);
+    deviceCount++;
+    return TOPO_LEARNED;
+}
+
 bool SonosController::refreshGroupTopology(bool force) {
     if (!devices || deviceCount == 0) return false;
 
@@ -2581,6 +3231,27 @@ bool SonosController::refreshGroupTopology(bool force) {
         (millis() - last_refresh_ms) < GROUP_TOPOLOGY_TTL_MS) {
         return true;   // cached state is still fresh enough
     }
+
+    // Parse output, not stack: this runs on the network task (SONOS_NET_TASK_STACK)
+    // and the UI task, and this project has a history of stack-pressure faults.
+    // See TopologyScratch for why it is no longer static. Taken BEFORE the request,
+    // so running out of memory costs no network traffic.
+    TopologyScratch* sc = (TopologyScratch*)heap_caps_malloc(
+        sizeof(TopologyScratch), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!sc) {
+        // As begin() does for devices[]: should never happen with 32MB of PSRAM.
+        sc = (TopologyScratch*)heap_caps_malloc(sizeof(TopologyScratch), MALLOC_CAP_8BIT);
+    }
+    if (!sc) {
+        Serial.println("[GROUP] Topology skipped - no memory for the member table");
+        return false;
+    }
+    // Freed on every return below, including the early ones.
+    struct ScratchFree {
+        TopologyScratch* p;
+        ~ScratchFree() { heap_caps_free(p); }
+    } scratch_free{sc};
+    memset(sc->note, TOPO_KNOWN, sizeof(sc->note));
 
     // Goes through sendSOAP so it inherits network_mutex and the SDIO cooldowns.
     // (fetchZoneTopology() in sonos_discovery.cpp issues its own raw HTTPClient
@@ -2593,10 +3264,14 @@ bool SonosController::refreshGroupTopology(bool force) {
     // this parsing - the case-sensitive comparison and the satellite miscount - so
     // it is the part that most needed to become testable off-device.
     //
-    // decodeInPlace() resolves the entity encoding and lowercases in ONE pass. The
-    // four String::replace() calls it replaces were order-dependent: &amp; had to
+    // decodeInPlace() resolves the entity encoding in ONE pass. The four
+    // String::replace() calls it replaces were order-dependent: &amp; had to
     // run last or "&amp;lt;" double-decoded into a tag the payload never contained.
-    size_t declen = sonos_topology::decodeInPlace(&resp[0], resp.length());
+    //
+    // NOT lowercased any more: a room name read out of this buffer has to keep the
+    // spelling the user gave it. Nothing below depends on case - the parser matches
+    // element and attribute names ignoring it, and every id goes through uuidEquals().
+    size_t declen = sonos_topology::decodeInPlace(&resp[0], resp.length(), /*lowercase=*/false);
 
     // Reset before parsing: a speaker that has left a group must not keep stale
     // membership from the previous scan.
@@ -2607,23 +3282,20 @@ bool SonosController::refreshGroupTopology(bool force) {
         devices[i].groupMemberCount    = 1;
     }
 
-    // static, not stack: this runs on the polling task (SONOS_POLL_TASK_STACK) and
-    // the network task, and this project has a history of stack-pressure faults.
-    // Safe because every access below is inside the deviceMutex we now hold.
-    static sonos_topology::Group  s_groups[MAX_SONOS_DEVICES];
-    static sonos_topology::Slice  s_members[MAX_SONOS_DEVICES * 2];
-
+    int learned = 0;
+    int hidden = 0;
     int unmatched = 0;
     int groups = sonos_topology::parseZoneGroups(
         resp.c_str(), declen,
-        s_groups,  MAX_SONOS_DEVICES,
-        s_members, MAX_SONOS_DEVICES * 2);
+        sc->groups,  MAX_SONOS_DEVICES,
+        sc->members, MAX_SONOS_DEVICES * 2);
 
     for (int g = 0; g < groups; g++) {
-        const sonos_topology::Slice& coord = s_groups[g].coordinator;
+        const sonos_topology::Slice& coord = sc->groups[g].coordinator;
 
-        // Canonical spelling to STORE; the parsed slice is lowercase and is only
-        // ever used for matching. See canonicalUuid() for why that matters.
+        // Canonical spelling to STORE; the parsed slice is whatever the payload
+        // sent and is only ever used for matching. See canonicalUuid() for why
+        // that matters.
         //
         // Copied through a bounded buffer, NOT String(coord.ptr): the slice points
         // into the response and is not null-terminated, so that would read to the
@@ -2634,39 +3306,49 @@ bool SonosController::refreshGroupTopology(bool force) {
         cbuf[clen] = '\0';
         String coordUuid = canonicalUuid(String(cbuf));
 
-        for (int m = 0; m < s_groups[g].memberCount; m++) {
-            const sonos_topology::Slice& mem = s_members[s_groups[g].firstMember + m];
+        for (int m = 0; m < sc->groups[g].memberCount; m++) {
+            const int mi = sc->groups[g].firstMember + m;
+            const sonos_topology::Member& mem = sc->members[mi];
+            const bool memIsCoord =
+                sonos_topology::uuidEquals(mem.uuid.ptr, mem.uuid.len, coord.ptr, coord.len);
             bool matched = false;
             for (int i = 0; i < deviceCount; i++) {
                 if (sonos_topology::uuidEquals(devices[i].rinconID.c_str(),
                                                devices[i].rinconID.length(),
-                                               mem.ptr, mem.len)) {
+                                               mem.uuid.ptr, mem.uuid.len)) {
                     devices[i].groupCoordinatorUUID = coordUuid;
-                    devices[i].isGroupCoordinator =
-                        sonos_topology::uuidEquals(mem.ptr, mem.len, coord.ptr, coord.len);
+                    devices[i].isGroupCoordinator = memIsCoord;
                     matched = true;
                     break;
                 }
             }
-            // A member we cannot place stays standalone by the reset above, so a
+            if (matched) continue;
+
+            // A member that is not in devices[]: a room the panel has not met
+            // (learned here), a bonded half (left out), or one that could not be
+            // placed. The last kind stays standalone by the reset above, so a
             // real group would render as N standalone speakers with nothing in
-            // the log to say why.
+            // the log to say why - it is logged as "Unmatched member" below,
+            // once the lock is given back.
             //
-            // Added while chasing #140, which turned out NOT to be this - the
-            // user had made a Sonos *saved group*, which is a preset and does
-            // not group anything until it is applied, so the panel was right to
-            // show them separate. Kept because ruling this out took a day and a
-            // half of log-reading that one line would have ended: it says
-            // outright whether the speaker was never discovered, or whether its
-            // RINCON is spelled differently from the one topology reports.
-            if (!matched) {
-                char mbuf[64];
-                size_t mlen = mem.len < sizeof(mbuf) - 1 ? mem.len : sizeof(mbuf) - 1;
-                memcpy(mbuf, mem.ptr, mlen);
-                mbuf[mlen] = '\0';
-                Serial.printf("[GROUP] Unmatched member %s (coordinator %s) - "
-                              "not in our %d discovered device(s)\n",
-                              mbuf, coordUuid.c_str(), deviceCount);
+            // That line was added while chasing #140, which turned out NOT to be
+            // this - the user had made a Sonos *saved group*, which is a preset
+            // and does not group anything until it is applied, so the panel was
+            // right to show them separate. Kept because ruling this out took a
+            // day and a half of log-reading that one line would have ended: it
+            // says outright whether the speaker was never discovered, or whether
+            // its RINCON is spelled differently from the one topology reports.
+            const uint8_t note = learnRoomFromTopology(mem);
+            sc->note[mi] = note;
+            if (note == TOPO_LEARNED) {
+                // Its group, the same two fields the match above writes.
+                SonosDevice& nd = devices[deviceCount - 1];
+                nd.groupCoordinatorUUID = coordUuid;
+                nd.isGroupCoordinator   = memIsCoord;
+                learned++;
+            } else if (note == TOPO_HIDDEN) {
+                hidden++;
+            } else {
                 unmatched++;
             }
         }
@@ -2676,17 +3358,74 @@ bool SonosController::refreshGroupTopology(bool force) {
             if (sonos_topology::uuidEquals(devices[i].rinconID.c_str(),
                                            devices[i].rinconID.length(),
                                            coord.ptr, coord.len)) {
-                devices[i].groupMemberCount = s_groups[g].memberCount;
+                devices[i].groupMemberCount = sc->groups[g].memberCount;
                 break;
             }
         }
     }
+    const int listed = deviceCount;
     xSemaphoreGive(deviceMutex);
 
     last_refresh_ms = millis();
+
+    // The per-member lines, outside the lock: they read only this call's scratch
+    // and response, and a serial write must not be what a 30 ms UI lock wait
+    // times out on. Names print as the payload spells them (entities and all).
+    //
+    // A learned room and an unmatched member always get a line. Bonded halves
+    // and satellites repeat on every read, so they are listed only when a user
+    // action asked for this read (force) or when it learned something - which is
+    // when someone is looking: open Rooms and the whole household is in the log.
+    const bool verbose = force || learned > 0;
+    for (int g = 0; g < groups; g++) {
+        const sonos_topology::Slice& coord = sc->groups[g].coordinator;
+        for (int m = 0; m < sc->groups[g].memberCount; m++) {
+            const int mi = sc->groups[g].firstMember + m;
+            const sonos_topology::Member& mem = sc->members[mi];
+            switch (sc->note[mi]) {
+                case TOPO_KNOWN:
+                    break;
+                case TOPO_LEARNED:
+                    Serial.printf("[GROUP] Learned room '%.*s' at %.*s (%.*s, coordinator %.*s)\n",
+                                  (int)mem.zoneName.len, mem.zoneName.ptr,
+                                  (int)mem.host.len, mem.host.ptr,
+                                  (int)mem.uuid.len, mem.uuid.ptr,
+                                  (int)coord.len, coord.ptr);
+                    break;
+                case TOPO_HIDDEN:
+                    if (verbose) {
+                        Serial.printf("[GROUP] Not a room: '%.*s' at %.*s (%.*s) is marked Invisible - "
+                                      "stereo half, bonded sub or bridge\n",
+                                      (int)mem.zoneName.len, mem.zoneName.ptr,
+                                      (int)mem.host.len, mem.host.ptr,
+                                      (int)mem.uuid.len, mem.uuid.ptr);
+                    }
+                    break;
+                default:
+                    Serial.printf("[GROUP] Unmatched member %.*s '%.*s' (coordinator %.*s) - "
+                                  "not in our %d known device(s): %s\n",
+                                  (int)mem.uuid.len, mem.uuid.ptr,
+                                  (int)mem.zoneName.len, mem.zoneName.ptr,
+                                  (int)coord.len, coord.ptr,
+                                  listed, topoNoteText(sc->note[mi]));
+                    break;
+            }
+            if (verbose && mem.satellites > 0) {
+                Serial.printf("[GROUP] '%.*s' has %d bonded satellite(s) (sub, surrounds) - "
+                              "not listed as rooms\n",
+                              (int)mem.zoneName.len, mem.zoneName.ptr, (int)mem.satellites);
+            }
+        }
+    }
+
     Serial.printf("[GROUP] Topology refreshed: %d group(s) across %d known device(s)%s\n",
-                  groups, deviceCount,
+                  groups, listed,
                   unmatched ? " - SOME MEMBERS UNMATCHED, see above" : "");
+    if (verbose) {
+        Serial.printf("[GROUP] Rooms from topology: %d learned, %d hidden, %d unmatched - "
+                      "%d room(s) in the list\n",
+                      learned, hidden, unmatched, listed);
+    }
     notifyUI(UPDATE_GROUPS);
     return groups > 0;
 }

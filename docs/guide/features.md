@@ -28,7 +28,12 @@ listed under [Limitations](#limitations).
   open **Rooms**. It lists every group with its rooms under it, so you can
   switch rooms and see which are playing. **+** adds a room to your group,
   **−** takes one out, and **Ungroup** splits it. Volume changes apply to the
-  whole group. **Settings → Speakers** has the same list.
+  whole group. When your room is in a group, Rooms also has a small slider for
+  each room under the group volume, so you can turn the Kitchen down without
+  moving the Living Room (see [Themes](/guide/themes#rooms-queue-and-sleep)).
+  **Settings → Speakers** has the same list, without those sliders. After a restart the
+  panel only knows the room you last used; opening Rooms reads the rooms your
+  speakers report, and the rest of your rooms appear in the list without a search.
 - **Speaker list.** A Sub, the surround speakers of
   a home-theatre setup and the hidden half of a stereo pair are left out of the
   list, so you only see real rooms.
@@ -43,7 +48,16 @@ listed under [Limitations](#limitations).
 - **The queue.** Tap the queue icon under the cover and it slides in over the
   player. Tap a track to play it, or shuffle or clear it. Clear asks
   **Sure?** first, because it empties the queue for everyone using that
-  speaker.
+  speaker. In the Library, playlists, albums and tracks have **Add to queue**
+  and **Play next** buttons, so you can build the queue without stopping the
+  music. See [Add to queue and Play next](/guide/sources#add-to-queue-and-play-next).
+- **Pinned favourites.** Star up to six favourites in **Library → Favorites**.
+  They show at the top of the Library and, on Aura when nothing is loaded, on
+  the player itself. See [Pinned favourites](/guide/sources#pinned-favourites).
+- **Swipe the cover to skip.** On the player, swipe left on the album cover for
+  the next track and right for the previous one. It does the same as the
+  buttons, and does nothing for radio, TV or line-in. See
+  [Themes](/guide/themes#swipe-the-cover-to-skip).
 - **Radio, TV and line-in.** Radio stations show the station and what is on air,
   and hide the skip buttons that do nothing for a live stream. A soundbar on its
   TV input shows **TV Audio**, with a TV mark where the cover would be and
@@ -87,10 +101,16 @@ listed under [Limitations](#limitations).
   Rooms and in **Settings → Speakers**.
   It is green at 50% and above (and while charging), yellow from 20% to 49%,
   and red and blinking below 20%. At 10% or less a warning symbol appears.
-- **Accented characters.** Text covers Western and Central European
-  accented letters, so Beyoncé and Björk look right. Cyrillic, Greek, Chinese,
-  Japanese, Korean and right-to-left scripts are not covered, and the menus
-  are in English only.
+- **Accented characters.** Titles, artists and albums show Western and Central
+  European accented letters, including Polish, Czech, Slovak, Hungarian,
+  Turkish, Romanian, Croatian, Slovenian, Latvian and Lithuanian (ł, ř, ő, ş,
+  ș, ž and so on), so Beyoncé, Björk and Łódź look right. Vietnamese, Cyrillic,
+  Greek, Chinese, Japanese, Korean and right-to-left scripts are not covered,
+  and the menus are in English only.
+- **Tidy song titles.** **Settings → Appearance → Tidy song titles** is on by
+  default. It hides release tags that streaming services add to the end of a
+  title, so "Here Comes the Sun - Remastered 2019" shows as "Here Comes the
+  Sun". See [Themes](/guide/themes#tidy-song-titles).
 
 ## Clock
 
@@ -151,10 +171,13 @@ listed under [Limitations](#limitations).
 
 - **OTA (over-the-air) updates.** The panel updates itself over Wi-Fi from
   **Settings → System**, and tells you when a new version is out with a small
-  *Version X is ready* popup. If a download
+  *Version X is ready* popup. You can also let it install Stable updates
+  overnight, with **Install updates automatically** (off by default). If a download
   is interrupted, it carries on from where it stopped. If a new version crashes
   or hangs in its first minute, the panel goes back to the previous one by
-  itself. See [Updating](/guide/updates).
+  itself, and **Settings → System → Recent restarts** says **Update rolled
+  back** if that happened because the new version could not start the display
+  or touch. See [Updating](/guide/updates).
 - **Build selection.** Each panel downloads the build made for
   its screen size and chip, so you never pick a file by hand after the first
   install.

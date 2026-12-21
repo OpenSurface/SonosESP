@@ -38,12 +38,15 @@ SonosESP is a dedicated Sonos remote that sits on a shelf, a desk or a bedside t
 - Browse everything your system offers in the **Library**: Favorites, Sonos Playlists, internet radio, your music library and shares, and Line-In. See [Music sources](#music-sources).
 - Favorites and playlists from Spotify, Apple Music and other services play straight from the panel, because your speakers already hold the logins.
 - A queue drawer: tap the queue icon at the end of the line under the cover. It has Shuffle and Clear, and Clear asks "Sure?" first.
+- **Add to queue** and **Play next** buttons on Library rows for playlists, albums and tracks. Play next shows only while the queue is playing and shuffle is off.
+- Pin up to six favourites with the star in **Library → Favorites**. They sit at the top of the Library and, on Aura with nothing loaded, on the player itself.
+- Swipe left or right on the album cover to skip to the next or previous track.
 - A sleep timer (the timer button under the volume) with 15, 30, 45, 60 and 90 minute presets. While it runs it shows the minutes left and when the music stops, with presets to change it and Turn off. It uses the speaker's own timer, so one you set by voice or in the Sonos app shows up here too.
 - TV audio from a soundbar and line-in get their own look, with the input named over the cover.
 
 **Rooms and speakers**
 
-- Tap the room name at the top of the player to open **Rooms**: switch rooms, and set the volume of the group you control.
+- Tap the room name at the top of the player to open **Rooms**: switch rooms, and set the volume of the group you control. When your room is in a group, the Aura Rooms drawer also has a slider for each room of the group.
 - Group speakers from the same list: **+** adds a room to your group, **−** takes it out, and **Ungroup** splits the group. **Settings → Speakers** has the same list.
 - Battery levels for portables such as Move and Roam: green from 50%, yellow from 20%, red and blinking below that.
 - Bonded Subs, surrounds and the hidden half of a stereo pair stay out of the speaker list, so you pick rooms rather than individual boxes.
@@ -55,11 +58,12 @@ SonosESP is a dedicated Sonos remote that sits on a shelf, a desk or a bedside t
 - Three player themes (Aura, Immersive and Amber). See [Player themes](#player-themes).
 - A clock with six faces (Aura, Sleeve, Almanac, Tuner, Orbit and Hairline) for when the panel is resting. Each face has its own **Now playing**, **Weather**, **Photo background** and **Low light at night** switches, and the clock can stay up when music starts. See [Clock faces](#clock-faces).
 - Auto-dim after a quiet spell, and a night mode that keeps the screen darker or off between two times.
-- Accented titles and artists display properly (Beyoncé, Björk, Sigur Rós).
+- Accented titles and artists display properly, including Polish, Czech, Hungarian, Turkish and Romanian letters (Beyoncé, Björk, Sigur Rós, Łódź).
+- **Tidy song titles** (on by default, in **Settings → Appearance**) hides tags such as "- Remastered 2011" at the end of a title.
 
 **Looking after itself**
 
-- OTA (over-the-air) updates from the panel, on a Stable or Nightly channel. Interrupted downloads pick up where they stopped, and a bad update rolls itself back.
+- OTA (over-the-air) updates from the panel, on a Stable or Nightly channel. Interrupted downloads pick up where they stopped, and a bad update rolls itself back. An optional **Install updates automatically** switch (off by default, Stable only) installs overnight.
 - A restart history in **Settings → System → Recent restarts** that lists the last eight restarts and why each happened. See [Troubleshooting](docs/TROUBLESHOOTING.md#the-panel-restarted-on-its-own).
 
 <table>
@@ -187,15 +191,15 @@ Do not leave out `boot_app0.bin`: without it, a board that was updated over the 
 
 ## First-time setup
 
-On a 7-inch you may see the colour-bar screen first (see [Hardware](#hardware)). After that, a boot screen checks **Display**, **Wi-Fi** and **Speakers**. On a fresh install Wi-Fi says *Not configured*, which is expected, and then the panel shows *No speakers found*, with **Search again** and **Wi-Fi settings** buttons.
+On a 7-inch you may see the colour-bar screen first (see [Hardware](#hardware)). After that, a boot screen checks **Display**, **Wi-Fi** and **Speakers**. On a fresh install Wi-Fi says *Not configured*, which is expected, and then the Aura player shows *Wi-Fi is not set up*, with **Set up Wi-Fi** and **Wi-Fi settings** buttons. (If a saved Wi-Fi is down it says *Wi-Fi is not connected* and the button reads **Choose Wi-Fi**.)
 
-1. **Join your Wi-Fi.** Tap **Wi-Fi settings** (or the **gear**, then **Network**). Tap **Change**, then **Scan**. Pick your network, type the password on the on-screen keyboard and tap **Connect**.
-2. **Find your speakers.** Tap **Search again**, on the *No speakers found* screen or in **Settings → Network**. The search takes about 20 seconds and fills its button as it goes. When it finds speakers, **Rooms** opens: tap the room you want to control.
-3. **Play something.** Tap **Open library** or **Favorites** on the player, pick something, and you are done.
+1. **Join your Wi-Fi.** Tap **Set up Wi-Fi**. The network list opens already scanning. Pick your network, type the password on the on-screen keyboard and tap **Connect**. On Immersive or Amber, use the **gear**, then **Network**, **Change**, then **Scan**.
+2. **Find your speakers.** After a join from **Set up Wi-Fi**, the panel searches by itself for about 20 seconds and opens **Rooms**: tap the room you want to control. If it finds none, tap **Search again**, on the *No speakers found* screen or in **Settings → Network**.
+3. **Play something.** Tap **Open library** or **Favorites** on the player (**Favorites** opens your Favorites list), pick something, and you are done.
 
 Two things worth setting while you are in there:
 
-- **Your time zone.** The clock starts on UTC. Change it in **Settings → Clock → Time zone**.
+- **Your time zone.** It is set to *Automatic*, which uses the weather lookup (Weather on, Location on *Where I am*) and shows UTC until it has a zone. Otherwise pick yours in **Settings → Clock → Time zone**.
 - **The clock.** It is off until you set **Settings → Clock → Show the clock** to *When music stops* or *Always* (the default is *Never*). For a panel that rests on the clock, choose *Always*.
 
 Your Wi-Fi details and settings are saved on the panel and survive restarts and updates. Next time it starts, it reconnects to the speaker you picked by itself.
@@ -215,7 +219,7 @@ The **Library** shows what your household actually has. Open it with the Library
 | **Music Shares** | The network (SMB/NAS) shares Sonos has indexed |
 | **Line-In** | The analogue input, on players that have one |
 
-Folders nest as deep as they go, with a back arrow so you can always step out. Long lists load in pages with **Load more**. The queue is not in the Library: it has its own drawer on the player.
+Folders nest as deep as they go, with a back arrow so you can always step out. Long lists load in pages with **Load more**. The queue is not in the Library: it has its own drawer on the player, though playlist, album and track rows have **Add to queue** and **Play next** buttons. In **Favorites**, the star on a row pins it (up to six).
 
 **Streaming services:** anything you have saved in the Sonos app plays from the panel, with no sign-in on the device. You cannot search a service's whole catalogue from the panel; add what you want in the Sonos app and it shows up here. More in the [music sources guide](https://opensurface.github.io/SonosESP/guide/sources).
 
@@ -302,6 +306,7 @@ Once SonosESP is installed you never need to plug the panel into a computer agai
 - **Channels:** choose **Stable** or **Nightly** in **Settings → System → Channel**. Nightly gets changes first and can break.
 - **The right build, automatically:** the panel downloads the build for its own screen size and chip revision. A build for the wrong chip revision is refused at the end of the download and never activated, so your panel keeps running its current version.
 - **Interrupted downloads resume** from where they stopped, so `Resuming from 47%…` means it is working. The finished download is checked against the SHA-256 checksum GitHub publishes for it.
+- **Automatic installs:** **Install updates automatically** in **Settings → System** is off by default. When on, it installs a Stable version between 03:00 and 05:00, once the release is at least three days old and nothing is playing. Each version is tried once.
 - **A safety net:** after an update the new version runs on trial for its first minute. If it crashes or hangs in that time, the panel goes back to the version it had.
 
 If an update fails, see [Troubleshooting](docs/TROUBLESHOOTING.md#updates-fail-or-stop-partway). More in the [updating guide](https://opensurface.github.io/SonosESP/guide/updates).
@@ -341,7 +346,7 @@ There are no alarms, no EQ (bass, treble, loudness), no soundbar Night Sound or 
 Yes. Every face can show the track and play controls. Set **Settings → Clock → Show the clock** to *Always*, and **After** to 1 minute for a panel that rests on the clock.
 
 **Is the screen in other languages?**
-The menus are in English. Song titles and artists with accented Western and Central European letters display correctly; Cyrillic, Greek, Chinese, Japanese, Korean and right-to-left scripts are not covered yet.
+The menus are in English. Song titles and artists with accented Western and Central European letters display correctly; Vietnamese, Cyrillic, Greek, Chinese, Japanese, Korean and right-to-left scripts are not covered yet.
 
 **Can I put it on a shelf or a wall?**
 Anywhere a USB-C cable can reach: the panel is powered over USB-C. For the 4-inch there is a 3D-printable desk stand in [`3D_Files/`](3D_Files/) (STL and 3MF).

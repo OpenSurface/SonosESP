@@ -84,11 +84,11 @@ back in.
 - **The start-up screen** shows three checks: **Display**, **Wi-Fi** and
   **Speakers**. On a fresh install Wi-Fi says **Not configured**. That's
   expected.
-- Then the panel shows **No speakers found**, with **Search again** and
-  **Wi-Fi settings** buttons.
+- Then, on the Aura player, the panel shows **Wi-Fi is not set up**, with
+  **Set up Wi-Fi** and **Wi-Fi settings** buttons.
 
-There is no Wi-Fi screen that pops up by itself. You connect to Wi-Fi and pick
-your speaker from the panel, which takes a couple of minutes:
+Tap **Set up Wi-Fi**, pick your network and type the password. The panel then
+looks for your speakers by itself. It takes a couple of minutes:
 **[First-time setup](/guide/setup)**.
 
 ## If the browser doesn't see the panel

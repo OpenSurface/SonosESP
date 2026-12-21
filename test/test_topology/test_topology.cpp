@@ -539,6 +539,404 @@ void test_scanner_real_capture(void) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Member details — rooms learned from the household reply
+// ---------------------------------------------------------------------------
+// The firmware turns a member it has never met into a row in the Rooms list,
+// so the name has to come back in the user's spelling and the address has to be
+// the member's own. Parsed from a buffer decoded WITHOUT lowercasing; the same
+// document lowercased must still give the same groups and members.
+
+// One member with its own address, and whatever else the case calls for.
+static std::string roomAt(const char* uuid, const char* zone, const char* ip,
+                          const char* extra = "", bool selfClosed = true) {
+    return std::string("<ZoneGroupMember UUID=\"") + uuid +
+           "\" Location=\"http://" + ip + ":1400/xml/device_description.xml\""
+           " ZoneName=\"" + zone + "\" Icon=\"\" Configuration=\"1\"" + extra +
+           (selfClosed ? "/>" : ">");
+}
+
+struct Detailed {
+    std::string buf;
+    Group groups[16];
+    Member members[64];
+    int count = 0;
+};
+
+static void parseDetailed(Detailed& p, const std::string& xml, bool lowercase = false) {
+    p.buf = xml;
+    size_t n = decodeInPlace(&p.buf[0], p.buf.size(), lowercase);
+    p.buf.resize(n);
+    p.count = parseZoneGroups(p.buf.c_str(), p.buf.size(),
+                              p.groups, 16, p.members, 64);
+}
+
+// Exact bytes, case included - uuidEquals would hide a lowercased name.
+static bool sliceIs(const Slice& s, const char* want) {
+    size_t n = strlen(want);
+    return s.len == n && memcmp(s.ptr, want, n) == 0;
+}
+
+static bool hostIs(const Member& m, int a, int b, int c, int d) {
+    uint8_t o[4] = { 0, 0, 0, 0 };
+    if (!parseIPv4(m.host.ptr, m.host.len, o)) return false;
+    return o[0] == a && o[1] == b && o[2] == c && o[3] == d;
+}
+
+void test_decode_can_keep_case(void) {
+    std::string buf("&lt;ZoneGroup ID=&quot;A&quot; Name=&quot;Kitchen &amp;amp; Bar&quot;&gt;");
+    size_t n = decodeInPlace(&buf[0], buf.size(), false);
+    buf.resize(n);
+    // One layer only: the name's own &amp; is still there for the caller.
+    TEST_ASSERT_EQUAL_STRING("<ZoneGroup ID=\"A\" Name=\"Kitchen &amp; Bar\">", buf.c_str());
+}
+
+// Two rooms on their own: each member carries its own name and address.
+void test_details_two_rooms(void) {
+    Detailed p;
+    parseDetailed(p, soap(wrap(group(LIVING, roomAt(LIVING, "Living Room", "192.168.1.21")) +
+                               group(KITCHEN, roomAt(KITCHEN, "Kitchen", "192.168.1.22")))));
+    TEST_ASSERT_EQUAL_INT(2, p.count);
+    TEST_ASSERT_EQUAL_INT(1, p.groups[0].memberCount);
+    TEST_ASSERT_EQUAL_INT(1, p.groups[1].memberCount);
+    TEST_ASSERT_EQUAL_INT(1, p.groups[1].firstMember);
+
+    TEST_ASSERT_TRUE(sliceIs(p.members[0].uuid, LIVING));          // the speaker's own spelling
+    TEST_ASSERT_TRUE(sliceIs(p.members[0].zoneName, "Living Room"));
+    TEST_ASSERT_TRUE(hostIs(p.members[0], 192, 168, 1, 21));
+    TEST_ASSERT_FALSE(p.members[0].invisible);
+    TEST_ASSERT_EQUAL_INT(0, p.members[0].satellites);
+
+    TEST_ASSERT_TRUE(sliceIs(p.members[1].uuid, KITCHEN));
+    TEST_ASSERT_TRUE(sliceIs(p.members[1].zoneName, "Kitchen"));
+    TEST_ASSERT_TRUE(hostIs(p.members[1], 192, 168, 1, 22));
+
+    // The coordinator slice keeps its case too, and still matches by uuidEquals.
+    TEST_ASSERT_TRUE(sliceIs(p.groups[0].coordinator, LIVING));
+    TEST_ASSERT_TRUE(uuidEquals(p.groups[1].coordinator.ptr, p.groups[1].coordinator.len,
+                                KITCHEN, cstrLen(KITCHEN)));
+}
+
+// The same document lowercased first - what every caller did before - still
+// yields the same structure. Only the spelling of the slices differs.
+void test_details_same_structure_when_lowercased(void) {
+    std::string xml = wrap(group(KITCHEN, roomAt(KITCHEN, "Kitchen", "10.0.0.5") +
+                                          roomAt(LOUNGE, "Lounge", "10.0.0.6")) +
+                           group(LIVING, roomAt(LIVING, "Living Room", "10.0.0.7")));
+    Detailed kept, lowered;
+    parseDetailed(kept, xml, false);
+    parseDetailed(lowered, xml, true);
+
+    TEST_ASSERT_EQUAL_INT(2, kept.count);
+    TEST_ASSERT_EQUAL_INT(kept.count, lowered.count);
+    for (int g = 0; g < kept.count; g++) {
+        TEST_ASSERT_EQUAL_INT(kept.groups[g].memberCount, lowered.groups[g].memberCount);
+        TEST_ASSERT_EQUAL_INT(kept.groups[g].firstMember, lowered.groups[g].firstMember);
+        TEST_ASSERT_TRUE(uuidEquals(kept.groups[g].coordinator.ptr, kept.groups[g].coordinator.len,
+                                    lowered.groups[g].coordinator.ptr, lowered.groups[g].coordinator.len));
+    }
+    for (int m = 0; m < 3; m++) {
+        TEST_ASSERT_TRUE(uuidEquals(kept.members[m].uuid.ptr, kept.members[m].uuid.len,
+                                    lowered.members[m].uuid.ptr, lowered.members[m].uuid.len));
+        TEST_ASSERT_EQUAL_INT(kept.members[m].zoneName.len, lowered.members[m].zoneName.len);
+        TEST_ASSERT_TRUE(hostIs(lowered.members[m], 10, 0, 0, 5 + m));
+        TEST_ASSERT_TRUE(hostIs(kept.members[m], 10, 0, 0, 5 + m));
+    }
+    TEST_ASSERT_TRUE(sliceIs(kept.members[2].zoneName, "Living Room"));
+    TEST_ASSERT_TRUE(sliceIs(lowered.members[2].zoneName, "living room"));
+
+    // And the UUID-only form reads the case-kept buffer exactly as it reads
+    // the lowercased one.
+    Group g[4];
+    Slice ids[8];
+    TEST_ASSERT_EQUAL_INT(2, parseZoneGroups(kept.buf.c_str(), kept.buf.size(), g, 4, ids, 8));
+    TEST_ASSERT_EQUAL_INT(2, g[0].memberCount);
+    TEST_ASSERT_TRUE(uuidEquals(ids[1].ptr, ids[1].len, LOUNGE, cstrLen(LOUNGE)));
+}
+
+// The real Five capture: Location comes BEFORE ZoneName there, among twenty-odd
+// other attributes, several of which end in "...Enabled", "...State" and so on.
+void test_details_real_capture(void) {
+    static const char kReal[] =
+        "<ZoneGroupState><ZoneGroups><ZoneGroup Coordinator=\"RINCON_C43875F1193A01400\" ID=\"RINCON_C43875F1193A"
+        "01400:1328590192\"><ZoneGroupMember UUID=\"RINCON_C43875F1193A01400\" Location=\"http://"
+        "192.168.2.36:1400/xml/device_description.xml\" ZoneName=\"Living Room\" Icon=\"\" Config"
+        "uration=\"1\" SoftwareVersion=\"96.1-79270\" SWGen=\"2\" MinCompatibleVersion=\"95.0-000"
+        "00\" LegacyCompatibleVersion=\"58.0-00000\" BootSeq=\"140\" TVConfigurationError=\"0\" H"
+        "dmiCecAvailable=\"0\" WirelessMode=\"1\" ConnectionType=\"5\" ChannelFreq=\"5785\" Behin"
+        "dWifiExtender=\"0\" WifiEnabled=\"1\" EthLink=\"0\" Orientation=\"0\" RoomCalibrationSta"
+        "te=\"1\" SecureRegState=\"3\" VoiceConfigState=\"0\" MicEnabled=\"0\" HeadphoneSwapActiv"
+        "e=\"0\" AirPlayEnabled=\"1\" IdleState=\"0\" MoreInfo=\"\" SSLPort=\"1443\" HHSSLPort=\""
+        "1843\"/></ZoneGroup></ZoneGroups><VanishedDevices></VanishedDevices></ZoneGroupState>";
+    Detailed p;
+    parseDetailed(p, soap(kReal));
+    TEST_ASSERT_EQUAL_INT(1, p.count);
+    TEST_ASSERT_EQUAL_INT(1, p.groups[0].memberCount);
+    TEST_ASSERT_TRUE(sliceIs(p.members[0].uuid, LIVING));
+    TEST_ASSERT_TRUE(sliceIs(p.members[0].zoneName, "Living Room"));
+    TEST_ASSERT_TRUE(hostIs(p.members[0], 192, 168, 2, 36));
+    TEST_ASSERT_FALSE(p.members[0].invisible);
+    TEST_ASSERT_EQUAL_INT(0, p.members[0].satellites);
+}
+
+// A stereo pair: two members with the SAME room name, the second one flagged.
+// The flag is what keeps it out of the Rooms list; each still has its address.
+void test_details_stereo_pair_marks_hidden_half(void) {
+    Detailed p;
+    parseDetailed(p, soap(wrap(group(PAIR_L,
+        roomAt(PAIR_L, "Kitchen", "192.168.1.30") +
+        roomAt(PAIR_R, "Kitchen", "192.168.1.31", " Invisible=\"1\"")))));
+    TEST_ASSERT_EQUAL_INT(1, p.count);
+    TEST_ASSERT_EQUAL_INT(2, p.groups[0].memberCount);
+    TEST_ASSERT_FALSE(p.members[0].invisible);
+    TEST_ASSERT_TRUE(p.members[1].invisible);
+    TEST_ASSERT_TRUE(sliceIs(p.members[1].zoneName, "Kitchen"));
+    TEST_ASSERT_TRUE(hostIs(p.members[0], 192, 168, 1, 30));
+    TEST_ASSERT_TRUE(hostIs(p.members[1], 192, 168, 1, 31));
+}
+
+// Only Invisible="1" hides. "0", an empty value and a longer value do not.
+void test_details_invisible_must_be_exactly_one(void) {
+    Detailed p;
+    parseDetailed(p, wrap(group(KITCHEN,
+        roomAt(KITCHEN, "Kitchen", "10.0.0.1", " Invisible=\"0\"") +
+        roomAt(LOUNGE, "Lounge", "10.0.0.2", " Invisible=\"\"") +
+        roomAt(LIVING, "Living Room", "10.0.0.3", " Invisible=\"10\""))));
+    TEST_ASSERT_EQUAL_INT(3, p.groups[0].memberCount);
+    TEST_ASSERT_FALSE(p.members[0].invisible);
+    TEST_ASSERT_FALSE(p.members[1].invisible);
+    TEST_ASSERT_FALSE(p.members[2].invisible);
+}
+
+// A home theatre next to a plain room. The sub and surrounds are <Satellite>
+// children: never members, and their Invisible="1", ZoneName and Location must
+// not leak onto the room that owns them - or onto the member that follows.
+void test_details_theatre_satellites_do_not_leak(void) {
+    std::string theatreXml =
+        roomAt(BEAM, "Living Room", "192.168.1.40", "", /*selfClosed=*/false) +
+        "<Satellite UUID=\"" + SUB + "\" Location=\"http://192.168.1.41:1400/xml/device_description.xml\""
+        " ZoneName=\"Sub\" Invisible=\"1\"/>"
+        "<Satellite UUID=\"" + SURR_L + "\" Location=\"http://192.168.1.42:1400/xml/device_description.xml\""
+        " ZoneName=\"Living Room\" Invisible=\"1\"/>"
+        "</ZoneGroupMember>";
+    Detailed p;
+    parseDetailed(p, soap(wrap(group(BEAM, theatreXml + roomAt(KITCHEN, "Kitchen", "192.168.1.43")))));
+
+    TEST_ASSERT_EQUAL_INT(1, p.count);
+    TEST_ASSERT_EQUAL_INT(2, p.groups[0].memberCount);          // Beam + Kitchen, no satellites
+
+    TEST_ASSERT_TRUE(sliceIs(p.members[0].uuid, BEAM));
+    TEST_ASSERT_TRUE(sliceIs(p.members[0].zoneName, "Living Room"));
+    TEST_ASSERT_TRUE(hostIs(p.members[0], 192, 168, 1, 40));
+    TEST_ASSERT_FALSE(p.members[0].invisible);
+    TEST_ASSERT_EQUAL_INT(2, p.members[0].satellites);
+
+    TEST_ASSERT_TRUE(sliceIs(p.members[1].uuid, KITCHEN));
+    TEST_ASSERT_TRUE(sliceIs(p.members[1].zoneName, "Kitchen"));
+    TEST_ASSERT_TRUE(hostIs(p.members[1], 192, 168, 1, 43));
+    TEST_ASSERT_FALSE(p.members[1].invisible);
+    TEST_ASSERT_EQUAL_INT(0, p.members[1].satellites);
+}
+
+// A theatre whose satellites belong to the FIRST of two theatre rooms must not
+// be counted again for the second.
+void test_details_satellites_counted_per_member(void) {
+    const char* livingSats[] = { SUB, SURR_L };
+    const char* denSats[]    = { SUBMIN };
+    Detailed p;
+    parseDetailed(p, soap(wrap(group(BEAM, theatre(BEAM, "Living Room", livingSats, 2) +
+                                           plainMember(KITCHEN, "Kitchen") +
+                                           theatre(LIVING, "Den", denSats, 1)))));
+    TEST_ASSERT_EQUAL_INT(3, p.groups[0].memberCount);
+    TEST_ASSERT_EQUAL_INT(2, p.members[0].satellites);
+    TEST_ASSERT_EQUAL_INT(0, p.members[1].satellites);
+    TEST_ASSERT_EQUAL_INT(1, p.members[2].satellites);
+    TEST_ASSERT_FALSE(p.members[0].invisible);
+    TEST_ASSERT_FALSE(p.members[2].invisible);
+}
+
+// The name is a document inside a document: one layer is decoded here, the
+// name's own entities are left for the firmware's decodeHTML().
+void test_details_name_keeps_inner_entities(void) {
+    Detailed p;
+    parseDetailed(p, soap(wrap(group(KITCHEN,
+        roomAt(KITCHEN, "Kitchen &amp; Bar", "10.0.0.5") +
+        roomAt(LOUNGE, "Raquel&apos;s Office", "10.0.0.6")))));
+    TEST_ASSERT_EQUAL_INT(2, p.groups[0].memberCount);
+    TEST_ASSERT_TRUE(sliceIs(p.members[0].zoneName, "Kitchen &amp; Bar"));
+    TEST_ASSERT_TRUE(sliceIs(p.members[1].zoneName, "Raquel&apos;s Office"));
+}
+
+// A raw '>' in a room name ends up literal after the outer decode. The UUID
+// search stops at the first '>' it sees; the attribute walk must not, and the
+// member after it must still be found.
+void test_details_gt_inside_name(void) {
+    Detailed p;
+    parseDetailed(p, soap(wrap(group(KITCHEN,
+        roomAt(KITCHEN, "Up > Down", "10.0.0.5", " Invisible=\"1\"") +
+        roomAt(LOUNGE, "Lounge", "10.0.0.6")))));
+    TEST_ASSERT_EQUAL_INT(2, p.groups[0].memberCount);
+    TEST_ASSERT_TRUE(sliceIs(p.members[0].zoneName, "Up > Down"));
+    TEST_ASSERT_TRUE(p.members[0].invisible);                    // the attribute after the name
+    TEST_ASSERT_TRUE(sliceIs(p.members[1].zoneName, "Lounge"));
+    TEST_ASSERT_FALSE(p.members[1].invisible);
+    TEST_ASSERT_TRUE(hostIs(p.members[1], 10, 0, 0, 6));
+}
+
+// Attribute NAMES are matched whole, and a value is never searched for a name:
+// "XZoneName", "GroupLocation" and a MoreInfo that spells out other attributes
+// must change nothing. Single quotes and spaces round '=' are read too.
+void test_details_attribute_names_are_exact(void) {
+    std::string m =
+        std::string("<ZoneGroupMember UUID=\"") + KITCHEN + "\""
+        " XZoneName=\"wrong\" GroupLocation=\"http://9.9.9.9:1400/x\""
+        " MoreInfo=\"ZoneName=wrong Invisible=1 Location=http://8.8.8.8:1400/\""
+        " zonename = 'Kitchen' LOCATION='http://10.1.2.3:1400/xml/device_description.xml'"
+        " NotInvisible=\"1\"/>";
+    Detailed p;
+    parseDetailed(p, wrap(group(KITCHEN, m)));
+    TEST_ASSERT_EQUAL_INT(1, p.groups[0].memberCount);
+    TEST_ASSERT_TRUE(sliceIs(p.members[0].zoneName, "Kitchen"));
+    TEST_ASSERT_TRUE(hostIs(p.members[0], 10, 1, 2, 3));
+    TEST_ASSERT_FALSE(p.members[0].invisible);
+}
+
+// Nothing to go on: the member is still a member (group counts must not
+// change), its name and host are simply empty and the firmware skips it.
+void test_details_missing_name_and_location(void) {
+    std::string m = std::string("<ZoneGroupMember UUID=\"") + KITCHEN + "\" Configuration=\"1\"/>";
+    Detailed p;
+    parseDetailed(p, wrap(group(KITCHEN, m)));
+    TEST_ASSERT_EQUAL_INT(1, p.count);
+    TEST_ASSERT_EQUAL_INT(1, p.groups[0].memberCount);
+    TEST_ASSERT_TRUE(sliceIs(p.members[0].uuid, KITCHEN));
+    TEST_ASSERT_EQUAL_INT(0, p.members[0].zoneName.len);
+    TEST_ASSERT_EQUAL_INT(0, p.members[0].host.len);
+    TEST_ASSERT_FALSE(p.members[0].invisible);
+    uint8_t o[4];
+    TEST_ASSERT_FALSE(parseIPv4(p.members[0].host.ptr, p.members[0].host.len, o));
+}
+
+// Cut short inside the second group: the first group's members are complete,
+// and nothing is read past the buffer.
+void test_details_truncated_response_is_safe(void) {
+    std::string xml = wrap(group(KITCHEN, roomAt(KITCHEN, "Kitchen", "10.0.0.5")) +
+                           group(LIVING, roomAt(LIVING, "Living Room", "10.0.0.6")));
+    Detailed p;
+    parseDetailed(p, xml.substr(0, xml.size() - 40));
+    TEST_ASSERT_EQUAL_INT(1, p.count);
+    TEST_ASSERT_TRUE(sliceIs(p.members[0].zoneName, "Kitchen"));
+    TEST_ASSERT_TRUE(hostIs(p.members[0], 10, 0, 0, 5));
+
+    // Cut inside a member's own attributes, with the group close still present
+    // further on: whatever was read before the cut stays, the rest is empty.
+    std::string broken = std::string("<ZoneGroups><ZoneGroup Coordinator=\"") + KITCHEN +
+                         "\" ID=\"x\"><ZoneGroupMember UUID=\"" + KITCHEN +
+                         "\" ZoneName=\"Kitchen\" Location=\"http://10.0.0.5:1400/xm</ZoneGroup></ZoneGroups>";
+    Detailed q;
+    parseDetailed(q, broken);
+    TEST_ASSERT_EQUAL_INT(1, q.count);
+    TEST_ASSERT_EQUAL_INT(1, q.groups[0].memberCount);
+    TEST_ASSERT_TRUE(sliceIs(q.members[0].zoneName, "Kitchen"));
+    TEST_ASSERT_EQUAL_INT(0, q.members[0].host.len);            // the value never closed
+}
+
+void test_details_respects_buffer_limits(void) {
+    std::string members;
+    char uuid[64], ip[32];
+    for (int i = 0; i < 40; i++) {
+        snprintf(uuid, sizeof(uuid), "RINCON_AAAA%02d01400", i);
+        snprintf(ip, sizeof(ip), "10.0.1.%d", i + 1);
+        members += roomAt(uuid, "Room", ip);
+    }
+    std::string buf = wrap(group("RINCON_AAAA0001400", members));
+    size_t n = decodeInPlace(&buf[0], buf.size(), false);
+
+    Group g[2];
+    Member m[9];
+    unsigned char canary[sizeof(Member)];
+    memset(&m[8], 0x5A, sizeof(m[8]));                          // a canary past the limit
+    memcpy(canary, &m[8], sizeof(canary));
+    int count = parseZoneGroups(buf.c_str(), n, g, 2, m, 8);
+    TEST_ASSERT_EQUAL_INT(1, count);
+    TEST_ASSERT_EQUAL_INT(8, g[0].memberCount);
+    TEST_ASSERT_TRUE(hostIs(m[7], 10, 0, 1, 8));
+    TEST_ASSERT_EQUAL_INT(0, memcmp(canary, &m[8], sizeof(canary)));
+
+    TEST_ASSERT_EQUAL_INT(0, parseZoneGroups(buf.c_str(), n, g, 2, (Member*)nullptr, 8));
+    TEST_ASSERT_EQUAL_INT(0, parseZoneGroups(buf.c_str(), n, g, 2, m, 0));
+}
+
+void test_parse_ipv4(void) {
+    uint8_t o[4] = { 9, 9, 9, 9 };
+    TEST_ASSERT_TRUE(parseIPv4("192.168.1.9", 11, o));
+    TEST_ASSERT_EQUAL_INT(192, o[0]);
+    TEST_ASSERT_EQUAL_INT(168, o[1]);
+    TEST_ASSERT_EQUAL_INT(1, o[2]);
+    TEST_ASSERT_EQUAL_INT(9, o[3]);
+    TEST_ASSERT_TRUE(parseIPv4("0.0.0.0", 7, o));
+    TEST_ASSERT_TRUE(parseIPv4("255.255.255.255", 15, o));
+    TEST_ASSERT_EQUAL_INT(255, o[3]);
+    // Length-bounded, not null-terminated: only the first 8 characters count.
+    TEST_ASSERT_TRUE(parseIPv4("10.0.0.7:1400", 8, o));
+    TEST_ASSERT_EQUAL_INT(7, o[3]);
+
+    TEST_ASSERT_FALSE(parseIPv4("", 0, o));
+    TEST_ASSERT_FALSE(parseIPv4("1.2.3", 5, o));
+    TEST_ASSERT_FALSE(parseIPv4("1.2.3.", 6, o));
+    TEST_ASSERT_FALSE(parseIPv4("1.2.3.4.5", 9, o));
+    TEST_ASSERT_FALSE(parseIPv4("1..3.4", 6, o));
+    TEST_ASSERT_FALSE(parseIPv4(".1.2.3", 6, o));
+    TEST_ASSERT_FALSE(parseIPv4("256.1.1.1", 9, o));
+    TEST_ASSERT_FALSE(parseIPv4("1.2.3.999", 9, o));
+    TEST_ASSERT_FALSE(parseIPv4("0001.2.3.4", 10, o));
+    TEST_ASSERT_FALSE(parseIPv4("1.2.3.4 ", 8, o));
+    TEST_ASSERT_FALSE(parseIPv4(" 1.2.3.4", 8, o));
+    TEST_ASSERT_FALSE(parseIPv4("10.0.0.7:1400", 13, o));
+    TEST_ASSERT_FALSE(parseIPv4("sonos.local", 11, o));
+    TEST_ASSERT_FALSE(parseIPv4("[fe80::1]", 9, o));
+    TEST_ASSERT_FALSE(parseIPv4(nullptr, 7, o));
+    TEST_ASSERT_FALSE(parseIPv4("1.2.3.4", 7, nullptr));
+}
+
+static bool hostOf(const char* url, const char* want) {
+    Slice h = locationHost(url, strlen(url));
+    return sliceIs(h, want);
+}
+
+void test_location_host(void) {
+    TEST_ASSERT_TRUE(hostOf("http://192.168.1.9:1400/xml/device_description.xml", "192.168.1.9"));
+    TEST_ASSERT_TRUE(hostOf("http://10.0.0.5/xml/device_description.xml", "10.0.0.5"));
+    TEST_ASSERT_TRUE(hostOf("https://10.0.0.5:1443", "10.0.0.5"));
+    TEST_ASSERT_TRUE(hostOf("http://10.0.0.5", "10.0.0.5"));
+    TEST_ASSERT_TRUE(hostOf("10.0.0.5:1400/xml", "10.0.0.5"));      // no scheme
+    TEST_ASSERT_TRUE(hostOf("http://", ""));
+    TEST_ASSERT_TRUE(hostOf("", ""));
+    Slice none = locationHost(nullptr, 5);
+    TEST_ASSERT_EQUAL_INT(0, none.len);
+}
+
+// The dedup the firmware applies before it adds a room: same name as a room it
+// already knows, the way discovery compares names.
+void test_room_name_equals(void) {
+    auto eq = [](const char* a, const char* b) {
+        return roomNameEquals(a, strlen(a), b, strlen(b));
+    };
+    TEST_ASSERT_TRUE(eq("Kitchen", "Kitchen"));
+    TEST_ASSERT_TRUE(eq("Kitchen", "kitchen"));
+    TEST_ASSERT_TRUE(eq("  Living Room ", "living room"));
+    TEST_ASSERT_TRUE(eq("Kitchen\t", "\r\nKITCHEN"));
+    TEST_ASSERT_TRUE(eq("", "   "));
+    TEST_ASSERT_FALSE(eq("Kitchen", "Kitchen 2"));
+    TEST_ASSERT_FALSE(eq("Living Room", "LivingRoom"));               // inner space is kept
+    TEST_ASSERT_FALSE(eq("Kitchen", ""));
+    TEST_ASSERT_FALSE(roomNameEquals(nullptr, 0, "Kitchen", 7));
+    // Bytes above ASCII are compared as they are: only A-Z folds, so an
+    // accented capital is a different name from its small letter.
+    TEST_ASSERT_TRUE(eq("K\xC3\xBC" "che", "k\xC3\xBC" "CHE"));
+    TEST_ASSERT_FALSE(eq("K\xC3\xBC" "che", "K\xC3\x9C" "CHE"));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
 
@@ -574,6 +972,24 @@ int main(int, char**) {
     RUN_TEST(test_scanner_empty_and_garbage);
     RUN_TEST(test_scanner_table_overflow);
     RUN_TEST(test_scanner_real_capture);
+
+    RUN_TEST(test_decode_can_keep_case);
+    RUN_TEST(test_details_two_rooms);
+    RUN_TEST(test_details_same_structure_when_lowercased);
+    RUN_TEST(test_details_real_capture);
+    RUN_TEST(test_details_stereo_pair_marks_hidden_half);
+    RUN_TEST(test_details_invisible_must_be_exactly_one);
+    RUN_TEST(test_details_theatre_satellites_do_not_leak);
+    RUN_TEST(test_details_satellites_counted_per_member);
+    RUN_TEST(test_details_name_keeps_inner_entities);
+    RUN_TEST(test_details_gt_inside_name);
+    RUN_TEST(test_details_attribute_names_are_exact);
+    RUN_TEST(test_details_missing_name_and_location);
+    RUN_TEST(test_details_truncated_response_is_safe);
+    RUN_TEST(test_details_respects_buffer_limits);
+    RUN_TEST(test_parse_ipv4);
+    RUN_TEST(test_location_host);
+    RUN_TEST(test_room_name_equals);
 
     return UNITY_END();
 }

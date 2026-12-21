@@ -39,6 +39,7 @@
 #include "clock_screen.h"
 #include "aura.h"
 #include "aura_ui.h"
+#include <esp_task_wdt.h>   // the first-run search runs straight after a 45 s join
 #include <string.h>
 
 // ── Grid ────────────────────────────────────────────────────────────────────
@@ -102,6 +103,14 @@
 #define AP_IDLE1_Y   214
 #define AP_IDLE2_Y   282
 #define AP_IDLE_H    56
+// Pinned favourites take the two idle pills' place when there are any: two to
+// a row ((AP_CW - 8) / 2), a lone last one across the row. Three rows end at
+// 348, clear of the volume row at 366.
+#define AP_PIN_Y     200
+#define AP_PIN_W     158
+#define AP_PIN_H     44
+#define AP_PIN_GAP   8
+#define AP_NOTICE_MS 4000         // a pin's result line, in place of "Pick something to start"
 #define AP_UTIL_Y    436
 #define AP_UTIL_W    48
 #define AP_UTIL_H    44
@@ -124,6 +133,9 @@
 #define NS_WIFI_X    408
 #define NS_NET_Y     388
 #define NS_NET_H     24
+// First run: between the Wi-Fi join and the speaker search that follows it by
+// itself, so the search goes out on a link that has had a moment to settle.
+#define NS_FIRSTRUN_SETTLE_MS 1000
 
 // The Wi-Fi-lost banner: mix(warn, ground, 0.84) is the warn tone at 16 %
 // over the ground, which keeps it right for every cover.
@@ -147,6 +159,10 @@ static lv_obj_t* s_banner = nullptr, *s_banner_ic = nullptr, *s_banner_txt = nul
 static lv_obj_t* s_live = nullptr, *s_live_rule = nullptr, *s_live_src = nullptr;
 static lv_obj_t* s_prev = nullptr, *s_play = nullptr, *s_next = nullptr;
 static lv_obj_t* s_idle_lib = nullptr, *s_idle_fav = nullptr;
+static lv_obj_t* s_pins = nullptr;            // pinned favourites' tiles (idle only)
+static uint32_t  s_pins_gen = 0xFFFFFFFFu;    // auraPinsGen() the tiles were built for
+static const char* s_notice = nullptr;        // a pin's result, shown until AP_NOTICE_MS
+static uint32_t  s_notice_ms = 0;
 static lv_obj_t* s_mute = nullptr, *s_vol_num = nullptr;
 
 enum { TG_SHUFFLE = 0, TG_REPEAT, TG_LYRICS, TG_TIMER, TG_COUNT };
@@ -165,6 +181,13 @@ static lv_obj_t* s_cap_icon = nullptr;
 // NoSpeakers layer
 static lv_obj_t* s_empty = nullptr, *s_empty_sub = nullptr, *s_empty_scan_txt = nullptr;
 static lv_obj_t* s_empty_net = nullptr;
+static lv_obj_t* s_empty_ic = nullptr, *s_empty_head = nullptr;
+static lv_obj_t* s_empty_scan = nullptr, *s_empty_scan_ic = nullptr;
+// What the layer says. Without Wi-Fi there are no speakers to find, so it names
+// that instead and its main button leads to the Wi-Fi list: never set up (a new
+// panel), or set up and down. -1 = as built, which is NS_SAY_SPEAKERS.
+enum { NS_SAY_SPEAKERS = 0, NS_SAY_WIFI_NEW, NS_SAY_WIFI_DOWN };
+static int8_t s_empty_say = -1;
 
 // ── Last-applied state, so a sync that changes nothing writes nothing ───────
 static int8_t   s_mode = -1;
@@ -303,6 +326,7 @@ static void onLyrics(lv_event_t*) {
 static void onTimer(lv_event_t*)    { auraShowSleep(); }
 static void onRooms(lv_event_t*)    { auraShowRooms(); }
 static void onLibrary(lv_event_t*)  { auraOpenLibrary(); }
+static void onFavorites(lv_event_t*) { auraOpenFavorites(); }
 static void onSettings(lv_event_t*) { auraOpenSettings(AURA_SET_APPEARANCE); }
 static void onWifiSettings(lv_event_t*) { auraOpenSettings(AURA_SET_NETWORK); }
 
@@ -323,6 +347,13 @@ static void onCaption(lv_event_t*) {
 // ~17 s and must run on the LVGL thread (it renders its own progress), so the
 // status is painted and flushed first, exactly as the Speakers screen does.
 static void onScan(lv_event_t* e) {
+    // Without Wi-Fi the pill reads "Set up Wi-Fi" / "Choose Wi-Fi" (see
+    // emptyFollowWifi) and does what it says: the Wi-Fi list, not a search
+    // that could only refuse.
+    if (s_empty_say > NS_SAY_SPEAKERS) {
+        auraOpenWifiSetup();
+        return;
+    }
     // The deferred cache load is a few seconds at most; if it finds the
     // speaker this layer goes away on its own.
     if (sonos.isDiscovering() || sonosDeferredLoadBusy()) return;
@@ -343,6 +374,49 @@ static void onScan(lv_event_t* e) {
     } else {
         setText(s_empty_sub, "Still nothing. The panel and your Sonos must be on the same network.");
     }
+}
+
+// First run: the Wi-Fi join this layer's "Set up Wi-Fi" led to has just
+// succeeded (aura_settings_network.cpp). Comes back to the layer and makes its
+// Search again tap for the owner, so the Rooms list is the next thing they see.
+// One search, never repeated by itself. It blocks the LVGL thread as onScan()
+// does, straight after the join that blocked it, so what is happening is
+// painted and flushed first.
+//
+// False, with nothing touched, when a search is not what this panel needs: a
+// speaker is chosen, or one is cached (main.cpp loads that by itself once
+// Wi-Fi is up, and writes the device table while it does), or a load or a
+// search is already running.
+bool auraPlayerFirstRunSearch(void) {
+    if (!auraPlayerBuilt() || sonos.getCurrentDevice()) return false;
+    if (WiFi.status() != WL_CONNECTED || SonosController::hasCachedDevice()) return false;
+    if (sonos.isDiscovering() || sonosDeferredLoadBusy()) return false;
+
+    lv_screen_load(s_scr);
+    auraPlayerSync();   // no speaker: the layer is up, and has seen Wi-Fi arrive
+    setText(s_empty_head, "Wi-Fi connected");
+    setText(s_empty_scan_txt, "Searching...");
+    setText(s_empty_sub, "Looking for Sonos speakers. This takes about 20 seconds.");
+    auraBusyPill(s_empty_scan);
+    lv_refr_now(NULL);
+    // Alone on the link: with no speaker there is no polling, art or lyrics,
+    // and the update check, the stats ping and the cached-speaker retry are
+    // all started from this thread, which is busy here.
+    Serial.println("[SCAN] First run: Wi-Fi joined - searching for speakers");
+    esp_task_wdt_reset();
+    vTaskDelay(pdMS_TO_TICKS(NS_FIRSTRUN_SETTLE_MS));
+    const int n = sonos.discoverDevices();
+    auraBusyPill(nullptr);
+    Serial.printf("[SCAN] First run: %d speaker(s) found\n", n);
+    // Found or not, the layer is the ordinary NoSpeakers one again.
+    setText(s_empty_head, "No speakers found");
+    setText(s_empty_scan_txt, "Search again");
+    setText(s_empty_sub, "The panel and your Sonos must be on the same network.");
+    // The join and the search were a minute without a touch: the result must
+    // not arrive on a screen that dims the moment it is drawn.
+    resetScreenTimeout();
+    if (n > 0) auraShowRooms();
+    return true;
 }
 
 // Sliders: ev_progress / ev_vol_slider clear their drag flags only on RELEASED.
@@ -378,12 +452,14 @@ static void onScreenDelete(lv_event_t* e) {
     s_banner = s_banner_ic = s_banner_txt = nullptr;
     s_live = s_live_rule = s_live_src = nullptr;
     s_prev = s_play = s_next = s_idle_lib = s_idle_fav = s_mute = s_vol_num = nullptr;
+    s_pins = nullptr;
     for (int i = 0; i < TG_COUNT; i++) { s_tg[i] = nullptr; s_tg_dot[i] = nullptr; }
     s_tg_min = nullptr;
     s_cap = s_cap_head = s_cap_title = s_cap_artist = nullptr;
     s_clk_time = s_clk_ampm = s_clk_date = nullptr;
     s_cap_bat_ic = s_cap_bat_txt = s_wx_ic = s_wx_temp = s_cap_icon = nullptr;
     s_empty = s_empty_sub = s_empty_scan_txt = s_empty_net = nullptr;
+    s_empty_ic = s_empty_head = s_empty_scan = s_empty_scan_ic = nullptr;
 }
 
 // ── Track labels ────────────────────────────────────────────────────────────
@@ -633,7 +709,70 @@ static void buildTransport(void) {
     // Nothing playing: one clear way forward instead of a dead transport.
     s_idle_lib = idlePill(AP_IDLE1_Y, AU_FILL_ACCENT, AU_IC_LIBRARY, AU_ON_ACCENT, "Open library", AU_ON_ACCENT,
                           onLibrary);
-    s_idle_fav = idlePill(AP_IDLE2_Y, AU_FILL_SURFACE, AU_IC_STAR, AU_TEXT2, "Favorites", AU_TEXT, onLibrary);
+    s_idle_fav = idlePill(AP_IDLE2_Y, AU_FILL_SURFACE, AU_IC_STAR, AU_TEXT2, "Favorites", AU_TEXT, onFavorites);
+
+    // Pinned favourites: an empty holder here, tiles built by syncPins().
+    // Not clickable itself, so a tap between tiles reaches nothing.
+    s_pins = auraBox(panel_right, AP_CX, AP_PIN_Y, AP_CW, 3 * AP_PIN_H + 2 * AP_PIN_GAP, AU_FILL_NONE, 0);
+    lv_obj_set_hidden(s_pins, true);
+}
+
+// A pinned tile. The lookup and the play block this thread for a few seconds,
+// as a Library tap does, so the tile and the line above it say so first.
+static void onPin(lv_event_t* e) {
+    if (wakeTap()) return;
+    // A pin was removed since these tiles were built (auraPinPlay() unpins one
+    // that is gone): the indexes are stale until the next sync rebuilds them.
+    if (s_pins_gen != auraPinsGen()) return;
+    lv_obj_t* t = (lv_obj_t*)lv_event_get_current_target(e);
+    const int i = (int)(intptr_t)lv_event_get_user_data(e);
+    auraSetFill(t, AU_FILL_RAISED);
+    auraSetInk(lv_obj_get_child(t, 0), AU_ACCENT);
+    s_notice = "Starting playback";
+    s_notice_ms = millis();
+    setText(lbl_album, s_notice);
+    vis(lbl_album, true);
+    lv_refr_now(NULL);
+
+    const char* msg = auraPinPlay(i);
+
+    if (lv_obj_is_valid(t)) {
+        auraSetFill(t, AU_FILL_SURFACE);
+        auraSetInk(lv_obj_get_child(t, 0), AU_TEXT);
+    }
+    // Started: "Starting playback" stays until the track shows. The next
+    // sync writes the line; nothing is rebuilt under this handler.
+    if (msg) s_notice = msg;
+    s_notice_ms = millis();
+    setText(lbl_album, s_notice);
+}
+
+// Rebuilds the tiles when the pinned list changed. True when there are any.
+// Everything comes from memory: no request.
+static bool syncPins(void) {
+    const uint32_t gen = auraPinsGen();
+    if (gen != s_pins_gen) {
+        s_pins_gen = gen;
+        lv_obj_clean(s_pins);
+        const int n = auraPinCount();
+        for (int i = 0; i < n; i++) {
+            const int w = (i == n - 1 && (n % 2)) ? AP_CW : AP_PIN_W;
+            const int x = (i % 2) * (AP_PIN_W + AP_PIN_GAP);
+            const int y = (i / 2) * (AP_PIN_H + AP_PIN_GAP);
+            lv_obj_t* t = auraTap(s_pins, x, y, w, AP_PIN_H, AU_FILL_SURFACE, 999, onPin, (void*)(intptr_t)i);
+            lv_obj_t* l = auraLabel(t, &font_text_16, AU_TEXT, auraPinName(i), w - 28);
+            lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+            lv_obj_center(l);
+        }
+    }
+    return auraPinCount() > 0;
+}
+
+// The idle player's third line: a pin's result for a few seconds, else the prompt.
+static const char* idleLine(void) {
+    if (s_notice && millis() - s_notice_ms < AP_NOTICE_MS) return s_notice;
+    s_notice = nullptr;
+    return "Pick something to start";
 }
 
 static void buildVolume(void) {
@@ -715,11 +854,13 @@ static void buildEmpty(void) {
     lv_obj_t* disc = auraBox(s_empty, -1, -1, -1, -1, AU_FILL_SURFACE, 999);
     lv_obj_set_size(disc, SMIN(NS_DISC_D), SMIN(NS_DISC_D));
     lv_obj_set_pos(disc, SX(NS_DISC_X), SY(NS_DISC_Y));
-    lv_obj_center(auraIcon(disc, &font_aura_40, AU_TEXT3, AU_IC_SPEAKER));
+    s_empty_ic = auraIcon(disc, &font_aura_40, AU_TEXT3, AU_IC_SPEAKER);
+    lv_obj_center(s_empty_ic);
 
     lv_obj_t* head = auraLabel(s_empty, &font_text_24, AU_TEXT, "No speakers found", 800);
     lv_obj_set_style_text_align(head, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_obj_set_pos(head, 0, rowY(NS_HEAD_Y, NS_HEAD_LH, &font_text_24));
+    s_empty_head = head;
     s_empty_sub = auraLabel(s_empty, &font_text_16, AU_TEXT2,
                             "The panel and your Sonos must be on the same network.", 800);
     lv_obj_set_style_text_align(s_empty_sub, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
@@ -729,7 +870,8 @@ static void buildEmpty(void) {
     lv_obj_set_flex_flow(scan, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(scan, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(scan, SX(8), LV_PART_MAIN);
-    auraIcon(scan, &font_aura_24, AU_ON_ACCENT, AU_IC_REFRESH);
+    s_empty_scan = scan;
+    s_empty_scan_ic = auraIcon(scan, &font_aura_24, AU_ON_ACCENT, AU_IC_REFRESH);
     s_empty_scan_txt = auraLabel(scan, &font_text_16, AU_ON_ACCENT, "Search again", 0);
 
     lv_obj_t* wifi = auraTap(s_empty, NS_WIFI_X, NS_BTN_Y, NS_BTN_W, NS_BTN_H, AU_FILL_RAISED, 999,
@@ -924,18 +1066,64 @@ bool auraPlayerBuilt(void) {
     return s_scr != nullptr && scr_main == s_scr;
 }
 
-static void showEmpty(bool show) {
-    if (show == !lv_obj_has_flag(s_empty, LV_OBJ_FLAG_HIDDEN)) return;
-    vis(s_empty, show);
-    if (!show) return;
-    // Which network the panel is on, read once per appearance (it does not
-    // change under a visible NoSpeakers screen, and WiFi.SSID() is not free).
-    if (WiFi.status() == WL_CONNECTED) {
+// The NoSpeakers layer follows Wi-Fi. `appeared` = it has just come up; false =
+// one more sync while it shows, which costs the cached link state and a compare
+// and writes only when Wi-Fi came or went. With Wi-Fi up it says what it always
+// has; without, it names that and the main pill leads to the Wi-Fi list
+// (onScan).
+static void emptyFollowWifi(bool appeared) {
+    const bool up = (WiFi.status() == WL_CONNECTED);
+    int say = NS_SAY_SPEAKERS;
+    if (!up) {
+        // Saved or not is an NVS read, so once per change rather than per
+        // sync: a network is only ever saved while Wi-Fi is up, so it cannot
+        // flip under a layer that already says Wi-Fi is down.
+        if (!appeared && s_empty_say > NS_SAY_SPEAKERS) say = s_empty_say;
+        else say = wifiPrefs.getString(NVS_KEY_SSID, "").length() ? NS_SAY_WIFI_DOWN : NS_SAY_WIFI_NEW;
+    }
+    const int was = s_empty_say;
+    if (say == was && !appeared) return;
+    s_empty_say = (int8_t)say;
+
+    // Which network the panel is on, read once per appearance and when Wi-Fi
+    // comes or goes (WiFi.SSID() is not free).
+    if (up) {
         String line = WiFi.SSID() + " · " + WiFi.localIP().toString();
         setText(s_empty_net, line.c_str());
     } else {
         setText(s_empty_net, "Wi-Fi not connected");
     }
+
+    if (say == was) return;
+    // Wi-Fi up on a layer that never said otherwise: it reads as built, and
+    // the line under the heading keeps whatever the last search left there.
+    if (say == NS_SAY_SPEAKERS && was < 0) return;
+    const bool wifi = (say != NS_SAY_SPEAKERS);
+    setText(s_empty_ic, wifi ? AU_IC_WIFI_OFF : AU_IC_SPEAKER);
+    setText(s_empty_scan_ic, wifi ? AU_IC_WIFI : AU_IC_REFRESH);
+    if (say == NS_SAY_WIFI_NEW) {
+        setText(s_empty_head, "Wi-Fi is not set up");
+        setText(s_empty_sub, "Connect the panel to the same Wi-Fi as your Sonos speakers.");
+        setText(s_empty_scan_txt, "Set up Wi-Fi");
+    } else if (say == NS_SAY_WIFI_DOWN) {
+        setText(s_empty_head, "Wi-Fi is not connected");
+        setText(s_empty_sub, "Trying to reconnect. If your network changed, choose it again.");
+        setText(s_empty_scan_txt, "Choose Wi-Fi");
+    } else {
+        setText(s_empty_head, "No speakers found");
+        setText(s_empty_sub, "The panel and your Sonos must be on the same network.");
+        setText(s_empty_scan_txt, "Search again");
+    }
+}
+
+static void showEmpty(bool show) {
+    if (show == !lv_obj_has_flag(s_empty, LV_OBJ_FLAG_HIDDEN)) {
+        if (show) emptyFollowWifi(false);   // already up: only Wi-Fi coming or going changes it
+        return;
+    }
+    vis(s_empty, show);
+    if (!show) return;
+    emptyFollowWifi(true);
 }
 
 static void paintToggle(int i, AuraInk k, bool dot, bool tap) {
@@ -959,7 +1147,7 @@ void auraPlayerSync(void) {
     // Strings only under deviceMutex, copied out, LVGL afterwards (rule 6).
     Snap s;
     if (!xSemaphoreTake(sonos.getDeviceMutex(), pdMS_TO_TICKS(30))) return;   // retried next call
-    s.track   = d->currentTrack;
+    s.track   = d->displayTrack;   // shown only; empty exactly when currentTrack is
     s.artist  = d->currentArtist;
     s.album   = d->currentAlbum;
     s.room    = d->roomName;
@@ -1005,8 +1193,12 @@ void auraPlayerSync(void) {
     // Transport: live for music and radio (radio cannot skip), dimmed disc for
     // TV / line-in / offline, replaced by the two pills when nothing plays.
     const bool idle_pills = idle && !offline;
-    vis(s_idle_lib, idle_pills);
-    vis(s_idle_fav, idle_pills);
+    // Pinned favourites take the pills' place when there are any. Looked at
+    // only while idle; read from memory, no request.
+    const bool pins = idle_pills && syncPins();
+    vis(s_idle_lib, idle_pills && !pins);
+    vis(s_idle_fav, idle_pills && !pins);
+    vis(s_pins, pins);
     vis(s_prev, !idle_pills);
     vis(s_play, !idle_pills);
     vis(s_next, !idle_pills);
@@ -1037,7 +1229,7 @@ void auraPlayerSync(void) {
         case AP_IDLE:
             setText(lbl_title, offline ? "Not connected" : "Nothing playing");
             setText(lbl_artist, s.room.c_str());
-            setText(lbl_album, offline ? "" : "Pick something to start");
+            setText(lbl_album, offline ? "" : idleLine());
             break;
         case AP_TV:
             setText(lbl_title, "TV Audio");
@@ -1153,11 +1345,18 @@ void buildAuraPlayer(void) {
     s_wx_key = -1;
     s_bat_key = -2;
     s_tick = 0;
+    s_empty_say = -1;
+    s_pins_gen = 0xFFFFFFFFu;
+    s_notice = nullptr;
 
     s_scr = auraScreen();
     scr_main = s_scr;
     lv_obj_add_event_cb(s_scr, onScreenDelete, LV_EVENT_DELETE, nullptr);
     lv_obj_add_event_cb(s_scr, onScreenLoad, LV_EVENT_SCREEN_LOAD_START, nullptr);
+    // Swipe on the cover to skip. Gated on this file's own transport, not the
+    // parked btn_prev / btn_next sinks, which the mode handlers unhide.
+    static CoverSwipeButtons swipe = { &s_prev, &s_next };
+    coverSwipeAttach(s_scr, &swipe);
 
     // Created for the contract (shared code hides/unhides it); never given a
     // source: nothing generates a blurred backdrop any more.

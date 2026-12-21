@@ -670,6 +670,17 @@ static DecodeResult decodeToRGB565(uint8_t* buf, size_t len, bool isJPEG, bool i
                 uint8_t* p   = buf;
                 uint8_t* end = buf + len;
                 uint8_t* dst = buf;
+                // Up to the first scan a JPEG is a chain of segments, and while
+                // in_header is set p only ever stands on a marker. A whole
+                // segment that is not a comment is kept as it is, so FF FE inside
+                // one is never mistaken for a comment: embedded photo data (EXIF,
+                // ICC, XMP, Photoshop) holds that byte pair often enough, and
+                // cutting "the comment" out of the middle of such a segment left
+                // its length pointing into the next one - no decoder could read
+                // the cover after that. Anything the walk does not recognise, and
+                // everything from the first scan on, is scanned byte by byte
+                // exactly as before (in scan data FF FE can only be a marker).
+                bool in_header = true;
                 while (p + 3 < end) {
                     if (p[0] == 0xFF && p[1] == 0xFE) {
                         uint16_t marker_len = ((uint16_t)p[2] << 8) | p[3];
@@ -687,6 +698,28 @@ static DecodeResult decodeToRGB565(uint8_t* buf, size_t len, bool isJPEG, bool i
                         }
                         p += 2 + marker_len;
                         continue;
+                    }
+                    if (in_header) {
+                        const uint8_t m = p[1];
+                        size_t keep = 0;   // bytes to keep whole; 0 = leave the walk
+                        if (p[0] != 0xFF) {
+                            keep = 0;                           // not a marker
+                        } else if (m == 0xFF) {
+                            keep = 1;                           // fill byte before a marker
+                        } else if (m == 0xD8 && p == buf) {
+                            keep = 2;                           // SOI: no length
+                        } else if (m >= 0xC0 && !(m >= 0xD0 && m <= 0xDA)) {
+                            // SOFn, DHT, DQT, DRI, APPn...: marker + length + payload.
+                            // Not RSTn/SOI/EOI (no length) and not SOS (the scan).
+                            keep = 2 + (((size_t)p[2] << 8) | p[3]);
+                            if (keep < 4 || keep > (size_t)(end - p)) keep = 0;
+                        }
+                        if (keep) {
+                            if (dst != p) memmove(dst, p, keep);
+                            dst += keep; p += keep;
+                            continue;
+                        }
+                        in_header = false;
                     }
                     if (dst != p) *dst = *p;
                     dst++; p++;
@@ -1025,6 +1058,32 @@ static bool isPrivateIP(const char* url) {
 // Create (or recreate) the album art task with a PSRAM-allocated stack.
 // PSRAM stack frees ~20KB of DMA-capable internal SRAM for WiFi/SDIO buffers.
 // The stack pointer is allocated once and reused across task recreations (OTA restart, clock screen).
+#if DEBUG_LEAK_HUNT
+// Bench only (leak_hunt.cpp). The cover request as it was last made, before
+// prepareAlbumArtURL(): asking again must start from this form, because
+// preparing a getaa URL twice escapes it twice. Written by the art task under
+// art_mutex, read below under the same lock.
+static char s_hunt_raw[512] = "";
+
+// Downloads the cover on screen once more, through the art task's own path.
+// Only when that cover is done and nothing newer has been asked for. The cache
+// is emptied so the request reaches the network; it refills with this cover.
+bool artLeakHuntAgain(void) {
+    bool ok = false;
+    if (xSemaphoreTake(art_mutex, pdMS_TO_TICKS(20))) {
+        if (s_hunt_raw[0] && last_art_url.length() > 0 && pending_art_url == last_art_url) {
+            art_cache[0].valid = false;
+            art_cache[1].valid = false;
+            last_art_url    = "";
+            pending_art_url = s_hunt_raw;
+            ok = true;
+        }
+        xSemaphoreGive(art_mutex);
+    }
+    return ok;
+}
+#endif
+
 void createArtTask() {
     if (!art_task_stack) {
         art_task_stack = (StackType_t*)heap_caps_malloc(ART_TASK_STACK_SIZE, MALLOC_CAP_SPIRAM);
@@ -1109,6 +1168,11 @@ void albumArtTask(void* param) {
     static char raw_url[512];   // url before prepareAlbumArtURL(); see the album key
     static char last_failed_url[512] = "";  // Track failed URLs to prevent infinite retry
     static int consecutive_failures = 0;
+    // The last URL taken up was marked done only because Wi-Fi was down (the
+    // Wi-Fi check below). raw_url still holds it: both are written at the same
+    // place, and taking up any other URL clears the flag.
+    static bool          wifi_skipped = false;
+    static unsigned long wifi_back_ms = 0;   // when Wi-Fi was first seen up again; 0 = not yet
 
     while (1) {
         // Check if shutdown requested (for OTA update)
@@ -1132,6 +1196,52 @@ void albumArtTask(void* param) {
             art_abort_download = false;
         }
 
+        // A cover skipped because Wi-Fi was down is asked for again once Wi-Fi
+        // is back. The skip records it in last_art_url as done, and nothing
+        // else ever asks for it again - the UI only re-requests when the
+        // speaker reports a different cover - so that track kept the
+        // placeholder until the next one, or for as long as the station played.
+        //
+        // Only this path changes: while Wi-Fi is down everything is as before
+        // (the memo stays, nothing retries, nothing touches the network).
+        // Once Wi-Fi has been up for kWifiBackSettleMs the memo is taken back
+        // and the request restored as it was made, and the loop below picks
+        // it up like any new cover, through every gate a new cover goes
+        // through. The wait is as long as the queue-poll cooldown the DMA
+        // recovery in main.cpp enforces on the first download after a
+        // reconnect; it also gives the poller time to report a track change,
+        // which clears last_art_url and makes this a no-op.
+        //
+        // The memo is only taken back if it is still the one the skip left
+        // (the UI clears last_art_url on a track change or when playback
+        // stops) and nothing newer has been asked for. pending_art_url must go
+        // back to the URL as requested: the loop below rewrites it to the
+        // prepared form once it matches last_art_url, and preparing a getaa
+        // URL twice escapes it twice.
+        if (wifi_skipped) {
+            const unsigned long kWifiBackSettleMs = SDIO_QUEUE_POLL_COOLDOWN_MS;
+            if (WiFi.status() != WL_CONNECTED) {
+                wifi_back_ms = 0;
+            } else if (wifi_back_ms == 0) {
+                wifi_back_ms = millis();
+                if (wifi_back_ms == 0) wifi_back_ms = 1;
+            } else if (millis() - wifi_back_ms >= kWifiBackSettleMs) {
+                if (xSemaphoreTake(art_mutex, pdMS_TO_TICKS(10))) {
+                    bool refetch = false;
+                    if (last_art_url.length() > 0 &&
+                        last_art_url == prepareAlbumArtURL(String(raw_url)) &&
+                        (pending_art_url == last_art_url || pending_art_url == raw_url)) {
+                        last_art_url    = "";
+                        pending_art_url = raw_url;
+                        refetch = true;
+                    }
+                    xSemaphoreGive(art_mutex);
+                    wifi_skipped = false;
+                    if (refetch) Serial.println("[ART] WiFi is back - fetching the cover skipped while it was down");
+                }
+            }
+        }
+
         url[0] = '\0';  // Clear URL
         if (xSemaphoreTake(art_mutex, pdMS_TO_TICKS(10))) {
             if (pending_art_url.length() > 0 && pending_art_url != last_art_url) {
@@ -1144,6 +1254,10 @@ void albumArtTask(void* param) {
                     // the album-key check below compares it with the speaker's own.
                     strncpy(raw_url, pending_art_url.c_str(), sizeof(raw_url) - 1);
                     raw_url[sizeof(raw_url) - 1] = '\0';
+#if DEBUG_LEAK_HUNT
+                    strlcpy(s_hunt_raw, raw_url, sizeof(s_hunt_raw));
+#endif
+                    wifi_skipped = false;   // raw_url moved on; set again if this one is skipped too
                     // Only reset failure tracking for genuinely new URLs.
                     // If this URL previously failed, keep the counter so it reaches
                     // ART_DECODE_MAX_FAILURES and shows the placeholder instead of
@@ -1259,6 +1373,10 @@ void albumArtTask(void* param) {
                     last_art_url = url;
                     xSemaphoreGive(art_mutex);
                 }
+                // ...and remember that it was only skipped, so the top of the
+                // loop can ask for it again when Wi-Fi returns.
+                wifi_skipped = true;
+                wifi_back_ms = 0;
                 vTaskDelay(pdMS_TO_TICKS(2000));  // Wait longer for WiFi recovery
                 continue;
             }

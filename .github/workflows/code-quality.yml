@@ -3,10 +3,10 @@ name: Code Quality
 on:
   push:
     branches: [ main, develop, 'feature/**', 'fix/**' ]
-    paths: [ 'src/**', 'include/**', 'lib/**', 'test/**', 'tools/**', 'platformio.ini', 'lv_conf.h' ]
+    paths: [ 'src/**', 'include/**', 'lib/**', 'test/**', 'tools/**', 'platformio.ini', 'lv_conf.h', 'version.json', 'scripts/changelog.py', 'docs/.vitepress/theme/changelog.json' ]
   pull_request:
     branches: [ main ]
-    paths: [ 'src/**', 'include/**', 'lib/**', 'test/**', 'tools/**', 'platformio.ini', 'lv_conf.h' ]
+    paths: [ 'src/**', 'include/**', 'lib/**', 'test/**', 'tools/**', 'platformio.ini', 'lv_conf.h', 'version.json', 'scripts/changelog.py', 'docs/.vitepress/theme/changelog.json' ]
 
 permissions:
   contents: read
@@ -132,6 +132,45 @@ jobs:
             echo
             echo '```'
             cat ui-lint.txt 2>/dev/null || echo "no output"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ============================================================
+  # Job 0c: the website's What's new page
+  # docs/.vitepress/theme/changelog.json must be well formed, and the version
+  # in version.json must have an entry in it. scripts/bump_version.py writes
+  # that entry on every stable bump; this catches a version edited by hand.
+  # auto-release.yml runs the same check before it publishes.
+  # ============================================================
+  changelog:
+    name: What's new page (changelog)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Check the changelog
+        shell: bash
+        run: |
+          set -o pipefail
+          python scripts/changelog.py check 2>&1 | tee changelog.txt
+
+      - name: Changelog summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## What's new page"
+            echo
+            echo '```'
+            cat changelog.txt 2>/dev/null || echo "no output"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 

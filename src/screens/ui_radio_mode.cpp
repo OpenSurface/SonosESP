@@ -114,7 +114,7 @@ void updateRadioModeUI() {
     String stationName, curTrack, curArtist;
     if (xSemaphoreTake(sonos.getDeviceMutex(), pdMS_TO_TICKS(30))) {
         stationName = dev->radioStationName;
-        curTrack    = dev->currentTrack;
+        curTrack    = dev->displayTrack;   // a prefix of currentTrack: the junk test below reads the same
         curArtist   = dev->currentArtist;
         xSemaphoreGive(sonos.getDeviceMutex());
     } else {

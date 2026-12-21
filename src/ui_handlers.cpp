@@ -59,14 +59,28 @@ static void brightness_anim_cb(void* var, int32_t v) {
 // album playing, Always never came. LVGL task only.
 uint32_t clock_activity_ms = 0;
 
+// True only on a boot that otaQuietBootApply() dimmed: the restarts of an
+// automatic overnight install, on a panel that was resting dimmed. False on
+// every other boot, where the two tests below read it and change nothing.
+// setup() writes it before the LVGL task exists; after that, LVGL task only.
+static bool s_ota_quiet_hold = false;
+
 void resetScreenTimeout() {
     clock_activity_ms = millis();
+    s_ota_quiet_hold = false;   // someone is at the panel: the quiet restart is over
     screenWake();
 }
 
 void screenWake() {
     last_touch_time = millis();
     if (!screen_dimmed) return;
+    // Quiet restart: the player asking for the cover of the track it finds at
+    // boot is not a new track, and must not light a dark room at 3 a.m. Held
+    // for OTA_QUIET_HOLD_MS of uptime only; a touch clears it at once (above).
+    if (s_ota_quiet_hold) {
+        if (millis() < OTA_QUIET_HOLD_MS) return;
+        s_ota_quiet_hold = false;
+    }
     screen_dimmed = false;
 
     // Stop the auto-dim fade first. It drives the same backlight through the same
@@ -289,6 +303,47 @@ static String assetSha256(JsonObject asset) {
         hex += (char)tolower((unsigned char)c);
     }
     return hex;
+}
+
+// ── What the last Stable check found, for the automatic install ─────────────
+// otaAutoInstallTick() may act only on a result that came from the Stable
+// channel, is still the one sitting in latest_version / download_url, and is
+// recent. Those globals cannot say so by themselves: a Nightly check, the
+// System page's reset on load and a check that returned half way all write
+// some of them. So the one place that publishes ota_update_available also
+// notes here exactly what it published, and the tick compares the two.
+// Written and read on the LVGL thread only (checkForUpdates runs there).
+static struct {
+    bool     valid = false;   // a Stable check found a newer release with a build for this panel
+    String   version;         // latest_version at that moment
+    String   url;             // download_url at that moment
+    uint32_t found_ms = 0;    // millis() of that check
+    time_t   published = 0;   // the release's published_at (UTC seconds), 0 = not readable
+} s_ota_auto_found;
+
+// "2026-12-17T09:41:07Z" (GitHub's published_at, always UTC) as seconds since
+// 1970, or 0 when the text is not that shape. Worked out by hand: mktime()
+// reads its input as local time, and the answer must not depend on the zone.
+static time_t otaParseUtc(const char* s) {
+    if (!s || strlen(s) < 19) return 0;
+    if (s[4] != '-' || s[7] != '-' || s[10] != 'T' || s[13] != ':' || s[16] != ':') return 0;
+    static const uint8_t digit_at[] = { 0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18 };
+    for (uint8_t i : digit_at) {
+        if (s[i] < '0' || s[i] > '9') return 0;
+    }
+    auto two = [s](int i) { return (s[i] - '0') * 10 + (s[i + 1] - '0'); };
+    const int Y = two(0) * 100 + two(2), M = two(5), D = two(8);
+    const int h = two(11), mi = two(14), sec = two(17);
+    if (Y < 2020 || Y > 2099 || M < 1 || M > 12 || D < 1 || D > 31 || h > 23 || mi > 59 || sec > 60) return 0;
+    // Days from 1970-01-01 to a Gregorian date, counting years from March so
+    // the leap day falls at the end (the usual days-from-civil arithmetic).
+    const int y   = Y - (M <= 2 ? 1 : 0);
+    const int era = y / 400;
+    const int yoe = y - era * 400;
+    const int doy = (153 * (M + (M > 2 ? -3 : 9)) + 2) / 5 + D - 1;
+    const int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    const long days = (long)era * 146097L + doe - 719468L;
+    return (time_t)days * 86400 + h * 3600 + mi * 60 + sec;
 }
 
 static void checkForUpdates() {
@@ -634,6 +689,17 @@ static void checkForUpdates() {
             // is not worth interrupting them about, so the no-download-url case
             // below deliberately leaves this false.
             ota_update_available = update_available && download_url.length() > 0;
+
+            // The same result, noted for the opt-in automatic install (see
+            // s_ota_auto_found). published_at is in the reply already parsed
+            // above; nothing is requested for it. Stable only: a Nightly
+            // result is recorded as "nothing to install".
+            s_ota_auto_found.valid     = (ota_channel == 0) && ota_update_available;
+            s_ota_auto_found.version   = s_ota_auto_found.valid ? latest_version : String();
+            s_ota_auto_found.url       = s_ota_auto_found.valid ? download_url : String();
+            s_ota_auto_found.found_ms  = millis();
+            s_ota_auto_found.published = s_ota_auto_found.valid
+                ? otaParseUtc(releaseObj["published_at"].as<const char*>()) : 0;
 
             if (update_available && download_url.length() == 0) {
                 // Newer release exists but carries no asset this build can install —
@@ -1750,6 +1816,233 @@ void ev_install_update(lv_event_t* e) {
     ESP.restart();
 }
 
+// ============================================================================
+// Automatic install (opt-in: Settings > System > Install updates automatically)
+// ============================================================================
+// Nothing here downloads or flashes. When every gate holds it calls
+// ev_install_update(), the Install button's own handler, so an automatic
+// install is that button pressed at a quiet moment and takes the same road:
+// URL and digest to NVS, restart, download at the start of the next boot, the
+// 60 s trial, the bootloader's rollback. No network request is made to decide.
+
+// The quiet-restart note is still in NVS after this boot took its share (set by
+// otaQuietBootApply()). Reaching normal operation means the install's restarts
+// are over, so otaAutoInstallTick() removes it. False on every ordinary boot.
+static bool s_ota_quiet_note_left = false;
+
+// Automatic time zone with nothing resolved yet: the clock runs on UTC, and
+// 03:00 UTC is the middle of the day for half the world, so the night window
+// cannot be told and no automatic install happens. This does not clear by
+// itself on a panel whose weather is off or set to a named city, so Settings >
+// System says so under the switch (aura_settings_system.cpp).
+bool otaAutoNeedsTimeZone(void) {
+    return clock_tz_auto && clockTzAutoName()[0] == '\0';
+}
+
+// Why an automatic install is not happening right now, or nullptr when every
+// gate holds. Lasting reasons first, so the logged reason does not flap.
+// `tried` is the version an automatic install already attempted (NVS).
+static const char* otaAutoBlockedBy(const String& tried) {
+    // Stable only. A Nightly is a test build someone chose to look at.
+    if (ota_channel != 0) return "the channel is Nightly";
+
+    // What the last check found, and still the very thing Install would take.
+    if (!s_ota_auto_found.valid || !ota_update_available) return "no newer Stable version found yet";
+    if (latest_version.length() == 0 || download_url.length() == 0 ||
+        latest_version != s_ota_auto_found.version || download_url != s_ota_auto_found.url)
+        return "the check result was cleared - waiting for the next check";
+    if (latest_version.indexOf("-nightly") >= 0 || !isSemverNewer(latest_version, FIRMWARE_VERSION))
+        return "the version found is not a newer Stable release";
+    if (millis() - s_ota_auto_found.found_ms > OTA_AUTO_INFO_MAX_MS)
+        return "the check result is old - waiting for the next check";
+
+    // One try per version, across restarts. A failed download, an image that
+    // would not activate and a build that rolled back all end here: the "is
+    // ready" popup and the Install button are what is left for that version.
+    if (tried == latest_version) return "already tried once - install it from Settings";
+
+    // A real clock, in a known zone. Before NTP syncs time() is 1970 plus
+    // uptime (see nightNow()).
+    const time_t now = time(nullptr);
+    if (now < 1600000000) return "the clock is not set";
+    if (otaAutoNeedsTimeZone()) return "the time zone is not known yet";
+
+    // Out for long enough (config.h). A date that could not be read counts as
+    // too new rather than as old enough.
+    if (s_ota_auto_found.published == 0) return "the release date could not be read";
+    if (now < s_ota_auto_found.published + (time_t)OTA_AUTO_MIN_AGE_S) return "the release is too new";
+
+    struct tm tm;
+    localtime_r(&now, &tm);
+    const int x = tm.tm_hour * 60 + tm.tm_min;
+    const bool in_window = (OTA_AUTO_FROM_MIN) < (OTA_AUTO_TO_MIN)
+        ? (x >= (OTA_AUTO_FROM_MIN) && x < (OTA_AUTO_TO_MIN))
+        : (x >= (OTA_AUTO_FROM_MIN) || x < (OTA_AUTO_TO_MIN));
+    if (!in_window) return "outside the night window";
+
+    // Nobody at the panel. Both stamps: clock_activity_ms is a touch (or
+    // leaving the clock), last_touch_time is also moved by a new track. The
+    // stamps are read before millis(), so a touch landing in between cannot
+    // make the subtraction wrap into "idle for 49 days".
+    const uint32_t used  = clock_activity_ms;
+    const uint32_t touch = last_touch_time;
+    const uint32_t ms    = millis();
+    if (ms - used < OTA_AUTO_IDLE_MS || ms - touch < OTA_AUTO_IDLE_MS) return "the panel was used recently";
+
+    if (WiFi.status() != WL_CONNECTED) return "Wi-Fi is not connected";
+
+    // Nothing on the radio. The first three are the background check's own
+    // gates; lyrics, a DMA recovery, a speaker search and any exchange holding
+    // the network mutex are the rest of what can be in flight.
+    if (ota_in_progress || art_download_in_progress || clock_photo_in_progress ||
+        lyrics_fetching || art_dma_recovery_requested)
+        return "a download is in flight";
+    if (sonos.isDiscovering() || sonosDeferredLoadBusy()) return "a speaker search is running";
+    if (network_mutex && xSemaphoreGetMutexHolder(network_mutex) != NULL) return "the network is busy";
+
+    // No music playing on the selected speaker. Read under the device lock like
+    // every other reader on this thread; a busy lock is "not now", never "no".
+    // The TV and line-in inputs do not count, the same rule as the clock's
+    // "When music stops" (musicOn(), ui_clock_screen.cpp): a soundbar left on
+    // its TV input reports PLAYING around the clock, TV on or off, and would
+    // keep this gate shut for good. The night window and the idle gate above
+    // still hold, and restarting the panel does not touch the speaker's sound.
+    SonosDevice* d = sonos.getCurrentDevice();
+    if (d) {
+        SemaphoreHandle_t dm = sonos.getDeviceMutex();
+        if (!dm || !xSemaphoreTake(dm, pdMS_TO_TICKS(30))) return "the speaker state is busy";
+        const bool music = d->isPlaying && !d->isTvAudio && !d->isLineIn;
+        xSemaphoreGive(dm);
+        if (music) return "something is playing";
+    }
+
+    // The Install button's own refusal, checked here so that a refusal does
+    // not use up this version's one try.
+    if (otaRunningImagePendingVerify()) return "this build is still on its trial run";
+
+    return nullptr;
+}
+
+void otaAutoInstallTick() {
+    if (s_ota_quiet_note_left) {
+        s_ota_quiet_note_left = false;
+        wifiPrefs.remove(NVS_KEY_OTA_QUIET);
+    }
+
+    if (!ota_auto_install) return;   // the setting is off: nothing else runs
+
+    // The gates are a few compares and one localtime_r, but they do not need
+    // to run every 3 ms. First look OTA_AUTO_EVAL_MS after boot.
+    static uint32_t last_eval_ms = 0;
+    if (millis() - last_eval_ms < OTA_AUTO_EVAL_MS) return;
+    last_eval_ms = millis();
+
+    static bool   tried_loaded = false;
+    static String tried;
+    if (!tried_loaded) {
+        tried_loaded = true;
+        if (wifiPrefs.isKey(NVS_KEY_OTA_AUTO_VER)) tried = wifiPrefs.getString(NVS_KEY_OTA_AUTO_VER, "");
+    }
+
+    // One line when the reason changes, so a log shows what it is waiting for
+    // without a line every 30 s.
+    static const char* last_wait = nullptr;
+    const char* wait = otaAutoBlockedBy(tried);
+    if (wait) {
+        if (wait != last_wait) {
+            last_wait = wait;
+            Serial.printf("[OTA] Auto-install (v%s) waiting: %s\n",
+                          s_ota_auto_found.valid ? s_ota_auto_found.version.c_str() : "-", wait);
+        }
+        return;
+    }
+    last_wait = nullptr;
+
+    Serial.printf("[OTA] Auto-install: every gate holds - installing v%s (checked %lu min ago)\n",
+                  latest_version.c_str(),
+                  (unsigned long)((millis() - s_ota_auto_found.found_ms) / 60000UL));
+
+    // Remember the try BEFORE the restart, and do not go without it: a version
+    // whose try could not be recorded would be tried again every night.
+    if (wifiPrefs.putString(NVS_KEY_OTA_AUTO_VER, latest_version.c_str()) == 0) {
+        Serial.println("[OTA] Auto-install: could not record the attempt - not installing");
+        tried = latest_version;   // not again this boot either
+        return;
+    }
+    tried = latest_version;
+
+    // A panel resting dimmed (or off, at night) stays at that level through
+    // the restarts that follow: see otaQuietBootApply(). The level is the one
+    // checkAutoDim() rests at now. A panel that is lit has nothing to keep.
+    const bool quiet = screen_dimmed;
+    if (quiet) {
+        const int rest = nightNow() ? constrain(night_level, 0, 100)
+                                    : constrain(brightness_dimmed, BRIGHTNESS_DIM_MIN, 100);
+        wifiPrefs.putInt(NVS_KEY_OTA_QUIET, OTA_QUIET_BOOTS * 1000 + rest);
+    }
+
+    ev_install_update(nullptr);   // restarts; the event is not used
+
+    // Only reached if it refused after all. The try stays used.
+    if (quiet) wifiPrefs.remove(NVS_KEY_OTA_QUIET);
+    Serial.println("[OTA] Auto-install: the install did not start");
+}
+
+// Keeps the backlight where an automatic install found it. Without this the
+// panel, resting dimmed or dark in the night, comes up at full brightness for
+// the install boot, the download and the boot of the new image.
+//
+// The note is "boots left * 1000 + backlight %", written by
+// otaAutoInstallTick() just before it restarts. It is honoured only on a boot
+// that belongs to that install:
+//   - the restart that led here was the update's own (the reboot log's cause),
+//   - and this is the install boot (the URL is still pending), or the image
+//     that install was for (its version is the one recorded as tried), or the
+//     same build back after the download failed.
+// It is spent one boot at a time and removed by anything else: a crash, a
+// power cut, the Restart button, a later install by hand, or the panel
+// reaching normal operation. The version test is what stops a note left
+// behind under a build without this code (which never spends it) from dimming
+// the boot after some later, unrelated update.
+//
+// Not covered: the fraction of a second between the panel driver's init, which
+// starts the backlight at 100%, and this call. That is in every restart today.
+void otaQuietBootApply() {
+    if (!wifiPrefs.isKey(NVS_KEY_OTA_QUIET)) return;   // every ordinary boot ends here
+
+    const int note  = wifiPrefs.getInt(NVS_KEY_OTA_QUIET, 0);
+    const int boots = note / 1000;
+    const int level = note % 1000;
+
+    const reboot_log::Entry* last = reboot_log::at(rebootLogHistory(), 0);
+    const bool sw_restart  = last && last->reason == reboot_log::RST_SW;
+    const bool failed      = sw_restart && last->cause == reboot_log::CAUSE_OTA_FAILED;
+    const bool from_update = failed || (sw_restart && last->cause == reboot_log::CAUSE_OTA);
+    const bool this_install =
+        failed ||
+        wifiPrefs.getBool(NVS_KEY_OTA_PENDING, false) ||
+        (wifiPrefs.isKey(NVS_KEY_OTA_AUTO_VER) &&
+         wifiPrefs.getString(NVS_KEY_OTA_AUTO_VER, "") == FIRMWARE_VERSION);
+    const bool ok = from_update && this_install && note > 0 && boots >= 1 &&
+                    boots <= OTA_QUIET_BOOTS && level >= 0 && level <= 100;
+
+    if (ok && boots > 1) {
+        wifiPrefs.putInt(NVS_KEY_OTA_QUIET, (boots - 1) * 1000 + level);
+        s_ota_quiet_note_left = true;
+    } else {
+        wifiPrefs.remove(NVS_KEY_OTA_QUIET);
+    }
+    if (!ok) return;
+
+    // display_set_brightness(), not setBrightness(): the saved brightness is
+    // untouched. screen_dimmed makes this the ordinary dimmed state, so the
+    // first touch wakes it the usual way and auto-dim does not fire again.
+    display_set_brightness((uint8_t)level);
+    screen_dimmed    = true;
+    s_ota_quiet_hold = true;
+    Serial.printf("[OTA] Quiet restart after an automatic install: backlight held at %d%%\n", level);
+}
+
 // Called from setup() if NVS_KEY_OTA_PENDING was saved before the previous reboot.
 // Uses the URL saved before reboot - skips checkForUpdates() entirely so no HTTPS session
 // consumes DMA before the OTA TLS handshake. This breaks the reboot loop.
@@ -2473,9 +2766,10 @@ void updateUI() {
     // below. The polling task reassigns these Strings under the same mutex; reading them
     // lock-free risked a torn/dangling pointer → crash. Scalars (ints/bools) are atomic
     // single-word reads and stay direct. No LVGL call is made while holding the lock.
-    String s_track, s_artist, s_album, s_room, s_relTime, s_repeat;
+    String s_track, s_title, s_artist, s_album, s_room, s_relTime, s_repeat;
     if (xSemaphoreTake(sonos.getDeviceMutex(), pdMS_TO_TICKS(30))) {
         s_track   = d->currentTrack;
+        s_title   = d->displayTrack;   // what the label shows; s_track keys lyrics and change logic
         s_artist  = d->currentArtist;
         s_album   = d->currentAlbum;
         s_room    = d->roomName;
@@ -2487,9 +2781,9 @@ void updateUI() {
     }
 
     // Title
-    if (s_track != ui_title) {
-        lv_label_set_text(lbl_title, s_track.length() > 0 ? s_track.c_str() : "Not Playing");
-        ui_title = s_track;
+    if (s_title != ui_title) {
+        lv_label_set_text(lbl_title, s_title.length() > 0 ? s_title.c_str() : "Not Playing");
+        ui_title = s_title;
     }
 
     // Artist

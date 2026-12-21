@@ -216,6 +216,7 @@ int wifiNetworkCount = 0;
 int  clock_show           = CLOCK_DEFAULT_SHOW;
 int  clock_timeout_min    = CLOCK_DEFAULT_TIMEOUT;
 int  clock_tz_idx         = CLOCK_DEFAULT_TZ_IDX;
+bool clock_tz_auto        = false;   // set by clockTzLoad() at boot
 int  clock_refresh_min    = CLOCK_DEFAULT_REFRESH;
 int  clock_bg_kw_idx      = CLOCK_DEFAULT_KW_IDX;
 bool clock_12h            = (bool)CLOCK_DEFAULT_12H;
@@ -289,5 +290,8 @@ String download_url = "";
 // carries no "digest" (releases published before GitHub added the field).
 String download_sha256 = "";
 int ota_channel = 0;  // 0=Stable, 1=Nightly
+// Settings > System > Install updates automatically. Off unless its owner turns
+// it on: a panel that restarts itself is something to ask for, not to wake up to.
+bool ota_auto_install = false;
 volatile bool ota_in_progress = false;  // Flag to skip non-essential tasks during OTA
 SemaphoreHandle_t ota_progress_mutex = NULL;  // Created in main.cpp

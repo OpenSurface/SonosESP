@@ -235,6 +235,8 @@ extern String latest_version;
 extern String download_url;
 extern String download_sha256;  // download_url's asset digest, 64 lowercase hex or ""
 extern int ota_channel;  // 0=Stable, 1=Nightly
+extern bool ota_auto_install;  // Settings > System > Install updates automatically (NVS_KEY_OTA_AUTO)
+bool otaAutoNeedsTimeZone(void);  // Automatic time zone, none found yet: no automatic install until there is one
 extern volatile bool ota_in_progress;  // Flag to skip non-essential tasks during OTA
 extern SemaphoreHandle_t ota_progress_mutex;  // Protects OTA progress updates and state
 
@@ -260,6 +262,13 @@ void playbackPositionInit(void);
 void ev_play(lv_event_t *e);
 void ev_prev(lv_event_t *e);
 void ev_next(lv_event_t *e);
+// Swipe left on the album cover = next, right = previous (ui_cover_swipe.cpp).
+// The swipe only skips while the theme's own skip button is shown and live, so
+// it follows the buttons for radio, TV and line-in. `buttons` holds the
+// addresses of the theme's VISIBLE prev / next buttons; nullptr means the
+// btn_prev / btn_next globals. Call once per player screen, from its builder.
+struct CoverSwipeButtons { lv_obj_t **prev; lv_obj_t **next; };
+void coverSwipeAttach(lv_obj_t *scr, CoverSwipeButtons *buttons);
 void ev_shuffle(lv_event_t *e);
 void ev_repeat(lv_event_t *e);
 void ev_progress(lv_event_t *e);
@@ -308,6 +317,14 @@ extern bool ota_skip_load_reset;
 // Periodic "is there a newer release" check. Call once per mainAppTask
 // iteration; a cheap no-op until its interval is due.
 void otaBackgroundCheckTick();
+// The opt-in automatic install (config.h, OTA_AUTO_*). Call once per
+// mainAppTask iteration, after otaBackgroundCheckTick(): two bool tests while
+// the setting is off. No network; it acts on what the last check found.
+void otaAutoInstallTick();
+// Once, in setup(), right after the initial setBrightness(): keeps a panel that
+// an automatic install restarted at the dimmed level it was resting at. Does
+// nothing on any other boot.
+void otaQuietBootApply();
 void checkAutoDim();
 void requestAlbumArt(const String &url);
 bool isAlbumArtPending();   // H-4: thread-safe `pending_art_url != last_art_url` (takes art_mutex)

@@ -86,6 +86,21 @@ static RoomsHost rm_host = { nullptr, nullptr, 0, false };
 static bool      rm_dirty = false;               // a refresh was skipped under a finger
 static int8_t    rm_members[MAX_SONOS_DEVICES];  // the selected group's other rooms
 static int       rm_member_n = 0;
+// Each room's own volume, under the group's - the drawer only, and only while
+// the selected room is grouped. A row's slider stays greyed out and untouchable
+// until its room's own level has been read (roomsOwnSync()); a room whose read
+// failed keeps it that way, with "--" for the level.
+typedef struct {
+    lv_obj_t* row;
+    lv_obj_t* slider;
+    lv_obj_t* lbl;
+    int       idx;    // devices[] index
+} RoomOwnVol;
+static RoomOwnVol rm_own[MAX_SONOS_DEVICES];
+static int        rm_own_n = 0;
+static uint32_t   rm_own_release_ms = 0;
+static uint32_t   rm_own_sig = 0;        // the group whose rooms were last asked for; 0 none
+static bool       rm_own_armed = false;  // roomsOpen() has made the first read
 
 // Queue
 enum { Q_SCROLL_KEEP = 0, Q_SCROLL_CURRENT, Q_SCROLL_TOP, Q_SCROLL_BOTTOM };
@@ -206,6 +221,11 @@ static void onRootDelete(lv_event_t* e) {
         rm_vol_slider = rm_vol_lbl = rm_scan_lbl = nullptr;
         rm_dragging = false;
         rm_dirty = false;
+        // Nothing is read for a drawer that is gone: drop what still waits.
+        if (rm_own_armed && rm_own_sig) sonos.readRoomVolumes(0, false);
+        rm_own_n = 0;
+        rm_own_sig = 0;
+        rm_own_armed = false;
     }
     q_shuffle_ico = q_clear_ico = q_clear_lbl = q_page_lbl = nullptr;
     q_clear_armed_ms = 0;
@@ -294,16 +314,23 @@ static lv_obj_t* bodyList(int h, int gap) {
 //
 // Volume: only the selected group has a slider. updateVolume() polls only the
 // selected device (the group volume while it is grouped), every other room's
-// `volume` is the placeholder 50 from discovery, and there is no per-member
-// volume at all - SetDeviceVolume on a grouped room moves the whole group. A
-// slider on any other row would show a level nobody measured and move rooms
-// nobody touched, so those rows show what they are doing instead.
+// `volume` is the placeholder 50 from discovery, and SetDeviceVolume on a
+// grouped room moves the whole group. A slider on any other row would show a
+// level nobody measured and move rooms nobody touched, so those rows show what
+// they are doing instead.
+//
+// Inside the selected group, the drawer also gives each room its own small
+// slider under the group's. Those levels are read for the purpose - one
+// GetVolume per room when the drawer opens, the group changes or the group
+// slider is let go (readRoomVolumes()) - and set with setRoomVolume(), which
+// moves that room alone. Not polled, and not in Settings > Speakers.
 enum { RM_ACT_NONE = 0, RM_ACT_JOIN, RM_ACT_LEAVE, RM_ACT_UNGROUP };
 #define RM_UD(idx, act) ((void*)(intptr_t)(((act) << 8) | ((idx) & 0xFF)))
 
 #define RM_HEAD_H    64
 #define RM_MEMBER_H  52
 #define RM_VOL_H     44
+#define RM_OWN_H     44     // a room's own volume: its name, the slider under it
 #define RM_DISC      40     // the heading's glyph disc, at x 12
 #define RM_GUIDE_X   31     // the tree line, under the disc's centre
 #define RM_NAME_X    64
@@ -368,6 +395,42 @@ static void onRoomSelect(lv_event_t* e) {
     else if (rm_host.list) roomsFill();   // Settings: stay, with the new room on top
 }
 
+// The selected group's rooms (its coordinator and rm_members, as the last
+// roomsFill() found them) as device-index bits. `sig` also covers their
+// addresses, so a search that re-indexes the list counts as a change. Both 0
+// when the selected room is on its own.
+static uint32_t roomsOwnMask(uint32_t* sig) {
+    *sig = 0;
+    if (rm_coord_idx < 0 || rm_coord_idx >= MAX_SONOS_DEVICES || rm_member_n == 0) return 0;
+    uint32_t mask = 1UL << rm_coord_idx;
+    for (int i = 0; i < rm_member_n; i++)
+        if (rm_members[i] >= 0) mask |= 1UL << rm_members[i];
+    uint32_t h = mask;
+    for (int i = 0; i < MAX_SONOS_DEVICES; i++) {
+        if (!(mask & (1UL << i))) continue;
+        SonosDevice* d = sonos.getDevice(i);
+        if (d) h = h * 31u + (uint32_t)d->ip;
+    }
+    *sig = h ? h : 1;
+    return mask;
+}
+
+// Ask for each room's own level, one GetVolume per room on the network task.
+// `forget`: show nothing older than this request (the drawer just opened).
+static void roomsOwnRead(bool forget) {
+    uint32_t sig;
+    const uint32_t mask = roomsOwnMask(&sig);
+    const uint32_t was = rm_own_sig;
+    rm_own_sig = sig;
+    if (mask) {
+        Serial.printf("[GVOL] Rooms drawer: group of %d - reading each room's own volume\n",
+                      __builtin_popcount(mask));
+        sonos.readRoomVolumes(mask, forget);
+    } else if (was) {
+        sonos.readRoomVolumes(0, false);   // no group any more: drop what still waits
+    }
+}
+
 static void onRoomVol(lv_event_t* e) {
     const lv_event_code_t code = lv_event_get_code(e);
     lv_obj_t* s = (lv_obj_t*)lv_event_get_target(e);
@@ -382,7 +445,12 @@ static void onRoomVol(lv_event_t* e) {
         rm_release_ms = millis();
         // setVolume() is group-aware: a grouped room gets SetGroupVolume on
         // its coordinator, which is what this slider is labelled as.
-        if (sonos.getCurrentDevice() && !justWoke()) sonos.setVolume(lv_slider_get_value(s));
+        if (sonos.getCurrentDevice() && !justWoke()) {
+            sonos.setVolume(lv_slider_get_value(s));
+            // The group level moves every room's own level with it, so read
+            // them again. Queued after the SetGroupVolume, so read after it.
+            if (rm_own_n) roomsOwnRead(false);
+        }
     } else if (code == LV_EVENT_PRESS_LOST || code == LV_EVENT_DELETE) {
         // A drag that ends any other way sends nothing; the tick puts the
         // slider back to the real level.
@@ -403,6 +471,7 @@ static void onRoomScan(lv_event_t* e) {
     const int found = sonos.discoverDevices();
     auraBusyPill(nullptr);
     if (!rm_host.list) return;
+    rm_own_sig = 0;   // a search drops reads still waiting; ask again (drawer only)
     roomsFill();
     if (found < 0)       roomsStatus("Search failed - check Wi-Fi");
     else if (found == 0) roomsStatus("No speakers found");
@@ -505,6 +574,94 @@ static void roomVolume(lv_obj_t* blk, int vol) {
     lv_obj_set_pos(rm_vol_lbl, SX(W - 16 - 40), SY(11));
 }
 
+// One room's own slider. As the group's: nothing is sent while it moves, one
+// command when it is let go, and a drag that ends any other way sends nothing.
+static void onRoomOwnVol(lv_event_t* e) {
+    const lv_event_code_t code = lv_event_get_code(e);
+    lv_obj_t* s = (lv_obj_t*)lv_event_get_target(e);
+    if (code == LV_EVENT_PRESSED) {
+        rm_dragging = true;
+    } else if (code == LV_EVENT_VALUE_CHANGED) {
+        for (int i = 0; i < rm_own_n; i++)
+            if (rm_own[i].slider == s && rm_own[i].lbl)
+                lv_label_set_text_fmt(rm_own[i].lbl, "%d", (int)lv_slider_get_value(s));
+    } else if (code == LV_EVENT_RELEASED) {
+        rm_dragging = false;
+        rm_own_release_ms = millis();
+        const int idx = (int)(intptr_t)lv_event_get_user_data(e);
+        // That room alone (RenderingControl::SetVolume), not the group.
+        if (sonos.getDevice(idx) && !justWoke()) sonos.setRoomVolume(idx, lv_slider_get_value(s));
+    } else if (code == LV_EVENT_PRESS_LOST || code == LV_EVENT_DELETE) {
+        rm_dragging = false;
+    }
+}
+
+// A room of the selected group: its name, and its own slider under it, built
+// from the group volume row's parts one size down. Greyed out until it has a level.
+static void roomOwnVolume(lv_obj_t* blk, int idx, bool* degraded) {
+    if (rm_own_n >= MAX_SONOS_DEVICES) return;
+    SonosDevice* d = sonos.getDevice(idx);
+    if (!d) return;
+    const int W = rm_host.w;
+    char name[48];
+    deviceName(d, name, sizeof(name), degraded, DR_LOCK_MS);
+
+    lv_obj_t* row = auraBox(blk, -1, -1, W, RM_OWN_H, AU_FILL_NONE, 0);
+    lv_obj_t* n = auraLabel(row, &font_text_14, AU_TEXT3, name, W - 56 - 64);
+    lv_obj_set_pos(n, SX(56), SY(2));
+    lv_obj_t* s = auraSlider(row, 56, 28, W - 56 - 64, 4, 16, AU_FILL_TEXT2);
+    lv_obj_remove_style(s, &aura_st_raised, LV_PART_MAIN);
+    lv_obj_add_style(s, &aura_st_line_fill, LV_PART_MAIN);
+    lv_slider_set_range(s, 0, 100);
+    lv_obj_add_event_cb(s, onRoomOwnVol, LV_EVENT_ALL, (void*)(intptr_t)idx);
+    lv_obj_t* v = auraLabel(row, &font_text_14, AU_TEXT2, "--", 40);
+    lv_obj_set_style_text_align(v, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
+    lv_obj_set_pos(v, SX(W - 16 - 40), SY(21));
+    // Drawn at full height from the start and greyed out until a level is
+    // read, so nothing below moves when it arrives (a row that appeared late
+    // pushed the rooms and "+" buttons down under a tap that was landing).
+    lv_obj_add_state(s, LV_STATE_DISABLED);
+    lv_obj_set_style_opa(s, LV_OPA_40, LV_PART_MAIN);
+    lv_obj_set_style_opa(v, LV_OPA_40, LV_PART_MAIN);
+    rm_own[rm_own_n++] = { row, s, v, idx };
+}
+
+// Greys a room's own slider out (no level known: it takes no touch) or back.
+// Same look as Settings > Clock's "After" slider when it means nothing.
+static void roomOwnEnable(RoomOwnVol& r, bool on) {
+    if (lv_obj_has_state(r.slider, LV_STATE_DISABLED) != on) return;
+    lv_obj_set_state(r.slider, LV_STATE_DISABLED, !on);
+    lv_obj_set_style_opa(r.slider, on ? LV_OPA_COVER : LV_OPA_40, LV_PART_MAIN);
+    lv_obj_set_style_opa(r.lbl, on ? LV_OPA_COVER : LV_OPA_40, LV_PART_MAIN);
+}
+
+// Shows each room's own level once it has been read, and greys out the slider
+// of a room that has none. Not while a slider is held, not under a finger, and
+// not for RM_VOL_HOLD_MS after a room slider is let go (its command is on the
+// way). `fresh`: rows just built, which have nothing to show but this.
+static void roomsOwnSync(bool fresh) {
+    if (!rm_own_n || !rm_own_armed || rm_dragging) return;
+    if (!fresh && (millis() - rm_own_release_ms < RM_VOL_HOLD_MS || fingerOn(rm_host.list))) return;
+    int v[MAX_SONOS_DEVICES];
+    SemaphoreHandle_t dm = sonos.getDeviceMutex();
+    if (!dm || xSemaphoreTake(dm, pdMS_TO_TICKS(fresh ? DR_LOCK_MS : 10)) != pdTRUE) return;
+    for (int i = 0; i < rm_own_n; i++) v[i] = sonos.roomVolume(rm_own[i].idx);
+    xSemaphoreGive(dm);
+    for (int i = 0; i < rm_own_n; i++) {
+        RoomOwnVol& r = rm_own[i];
+        if (v[i] < 0) {
+            setText(r.lbl, "--");
+            roomOwnEnable(r, false);
+            continue;
+        }
+        if (lv_slider_get_value(r.slider) != v[i]) lv_slider_set_value(r.slider, v[i], LV_ANIM_OFF);
+        char t[8];
+        snprintf(t, sizeof(t), "%d", v[i]);
+        setText(r.lbl, t);
+        roomOwnEnable(r, true);
+    }
+}
+
 // One room under its heading, on the tree line. `last` ends the line here.
 static void roomMember(lv_obj_t* blk, int idx, bool selGroup, bool last, bool isCur, bool* degraded) {
     const int W = rm_host.w;
@@ -548,6 +705,7 @@ static void roomsFill(void) {
     rm_vol_slider = rm_vol_lbl = rm_scan_lbl = nullptr;
     rm_dragging = false;
     rm_dirty = false;
+    rm_own_n = 0;
     lv_obj_clean(list);
 
     int cnt = sonos.getDeviceCount();
@@ -583,7 +741,7 @@ static void roomsFill(void) {
         if (cur) {
             playing = cur->isPlaying;
             vol = cur->volume;
-            strlcpy(track, cur->currentTrack.c_str(), sizeof(track));
+            strlcpy(track, cur->displayTrack.c_str(), sizeof(track));
         }
         xSemaphoreGive(dm);
     } else {
@@ -619,6 +777,11 @@ static void roomsFill(void) {
         for (int i = 0; i < cnt; i++) if (i != c && coordOf[i] == c) members++;
         roomHead(blk, c, sel, members, playing, c == curIdx, sel ? track : "", &degraded);
         if (sel && cur) roomVolume(blk, vol);
+        if (sel && cur && drawer && members > 0) {
+            roomOwnVolume(blk, c, &degraded);
+            for (int i = 0; i < cnt; i++)
+                if (i != c && coordOf[i] == c) roomOwnVolume(blk, i, &degraded);
+        }
         int seen = 0;
         for (int i = 0; i < cnt; i++) {
             if (i == c || coordOf[i] != c) continue;
@@ -669,9 +832,11 @@ static void roomsFill(void) {
         lv_obj_set_style_margin_top(l, SY(8), LV_PART_MAIN);
     }
 
-    // A fast boot knows one room; nothing finds the others until someone asks.
-    // With one room known (a fast boot loads only the cached speaker) it is the
-    // way to the rest, so it is the accent until it has found them.
+    // A fast boot knows one room. The others now arrive with the topology read
+    // roomsOpen() makes (refreshGroupTopology() learns every room the household
+    // reply names), so this search is the fallback: for a reply that could not
+    // be read, or a room it left out. Still one room after that read means it
+    // is the way to the rest, so it stays the accent until it has found them.
     lv_obj_t* scan_ic = nullptr;
     lv_obj_t* scan = pill(list, -1, -1, drawer ? W - 24 : W, 44, AU_IC_REFRESH, &font_text_14,
                           cnt <= 1 ? "Find my other speakers" : "Search again", onRoomScan, &scan_ic,
@@ -687,6 +852,16 @@ static void roomsFill(void) {
     }
 
     roomsSub(cnt, groups, cur != nullptr);
+    // Each room's own level: what is known now, and a read when the selected
+    // group is not the one last asked about (a room joined or left). Only
+    // after roomsOpen() has made the first read - until then the sliders stay
+    // greyed out, so a level left from an earlier opening is never drawn.
+    if (rm_own_armed) {
+        if (rm_own_n) roomsOwnSync(true);
+        uint32_t sig;
+        roomsOwnMask(&sig);
+        if (sig != rm_own_sig) roomsOwnRead(false);
+    }
     lv_obj_update_layout(list);
     lv_obj_scroll_to_y(list, sy, LV_ANIM_OFF);
 }
@@ -694,6 +869,7 @@ static void roomsFill(void) {
 static void roomsTick(void) {
     if (!rm_host.list) return;
     if (rm_dirty && !rm_dragging && !fingerOn(rm_host.list)) roomsFill();
+    roomsOwnSync(false);
     // Keep the level honest while the list is up: the volume moves from the
     // app and the buttons too. Not while it is held, and not until the poll
     // has had time to read back what was just sent.
@@ -707,8 +883,16 @@ static void roomsTick(void) {
 
 // Draw into a host, then read the topology and draw again: group topology is
 // not polled, so a group made in the Sonos app only shows after a read.
+//
+// The same read is what fills the list after a fast boot. The reply names every
+// room in the household and refreshGroupTopology() appends the ones it has not
+// met to the device list, so the second roomsFill() below draws them - no
+// search, no extra request. Appended only: the rows drawn by the first fill
+// keep their indexes.
 static void roomsOpen(lv_obj_t* list, lv_obj_t* sub, int w, bool drawer) {
     rm_host = { list, sub, w, drawer };
+    rm_own_armed = false;   // no per-room read until the topology below is in
+    rm_own_sig = 0;
     roomsFill();
     if (sonos.getCurrentDevice() && !sonos.isDiscovering()) {
         roomsStatus("Checking groups...");
@@ -730,6 +914,12 @@ static void roomsOpen(lv_obj_t* list, lv_obj_t* sub, int w, bool drawer) {
             lv_refr_now(NULL);
         }
         if (rm_host.list == list) roomsFill();
+    }
+    // Each room's own volume, when the selected room is grouped: read now,
+    // and again by roomsFill() whenever the group's rooms change.
+    if (drawer && rm_host.list == list) {
+        rm_own_armed = true;
+        roomsOwnRead(true);
     }
 }
 

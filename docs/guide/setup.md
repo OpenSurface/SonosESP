@@ -23,22 +23,35 @@ Here is what to expect:
 - **The start-up screen** shows a progress bar and three checks: **Display**,
   **Wi-Fi** and **Speakers**. On a fresh install, Wi-Fi says **Not configured**
   and Speakers says **Waiting for network**. That's normal.
-- Then the panel shows **No speakers found**, with two buttons:
-  **Search again** and **Wi-Fi settings**.
+- Then, on the Aura player, the panel shows **Wi-Fi is not set up** and
+  **Connect the panel to the same Wi-Fi as your Sonos speakers.** It no longer
+  waits about 20 seconds for a network that cannot be there, so this comes up
+  within a few seconds. Under it are **Set up Wi-Fi** and **Wi-Fi settings**.
 
-No Wi-Fi screen pops up by itself, so the next step is **Wi-Fi settings**.
+The next step is **Set up Wi-Fi**. If the panel has a Wi-Fi saved but cannot
+join it, the screen says **Wi-Fi is not connected** instead, and the main
+button reads **Choose Wi-Fi**. The panel keeps trying to reconnect by itself.
+If your network changed, choose it again. Immersive and Amber do not have this
+screen. Use **Settings → Network** there (see below).
 
 ## 2. Connect to Wi-Fi
 
-1. Tap **Wi-Fi settings**. (Later on, the same place is the **gear** at the
-   top right of the player, then **Network** in the menu down the left.)
-2. Next to the Wi-Fi card, tap **Change**. The **Wi-Fi networks** page opens.
-3. Tap **Scan** at the top. The button fills up as the scan runs.
-4. Tap your network in the list. A password box and an on-screen keyboard
+1. Tap **Set up Wi-Fi** (or **Choose Wi-Fi**). The **Wi-Fi networks** page
+   opens and starts scanning by itself. The button fills up as the scan runs.
+2. Tap your network in the list. A password box and an on-screen keyboard
    appear.
-5. Type your password and tap **Connect**.
+3. Type your password and tap **Connect**.
 
-When it works, you're back on **Network**. The Wi-Fi card shows your
+If you are on another player theme, or already past that screen, open the same
+page by hand: tap the **gear** at the top right of the player, then
+**Network** in the menu down the left. Next to the Wi-Fi card, tap **Change**,
+then tap **Scan** at the top. **Wi-Fi settings** on the first screen takes you
+to the same **Network** page.
+
+When it works on the first screen, the panel shows **Wi-Fi connected** and
+**Looking for Sonos speakers. This takes about 20 seconds.**, then finds your
+speakers and opens Rooms by itself. Carry on at step 3 below. If you joined
+from **Settings → Network**, you are back on **Network** instead. The Wi-Fi card shows your
 network's name and **Connected · good signal** (or fair, or weak), with the
 panel's **IP address** and its **Signal** in dBm underneath. That is handy when
 you're choosing where to put the panel.
@@ -68,6 +81,12 @@ to 45.
 
 ## 3. Find your Sonos speakers
 
+After **Set up Wi-Fi** the panel does this for you, so if Rooms has already
+opened, tap the room you want and skip to step 4. It does not do it when a
+speaker was already remembered from before, or when the join took longer than
+the 45 seconds the dialog waits (it carries on in the background). In those
+cases, or if nothing was found, search by hand:
+
 1. Tap **Search again**: on the **No speakers found** screen, or under
    **Speakers** on the same **Network** page.
 2. Give it about 20 seconds. The button fills up while it searches, and the
@@ -88,17 +107,26 @@ If the room is already playing, you'll see it straight away: artwork, title, and
 lyrics if the song has synced ones.
 
 If it's quiet, the player offers **Open library** and **Favorites**. (The
-Library button next to the room name at the top does the same.) **Favorites**
-is the quickest start, because it holds everything you have saved in the Sonos
-app, from any streaming service. Tap an item and it starts playing. More in
+Library button next to the room name at the top opens the Library.)
+**Favorites** opens your Favorites list straight away. It is the quickest
+start, because it holds everything you have saved in the Sonos app, from any
+streaming service. Tap an item and it starts playing.
+
+Once you have favourites you play a lot, you can pin up to six of them. On
+Aura, pinned favourites then show on this quiet player as buttons, so one tap
+starts them. See [Pinned favourites](/guide/sources#pinned-favourites). More in
 [Music sources](/guide/sources).
 
 That's it. You have a working Sonos touchscreen.
 
 ## 5. Set your time zone
 
-The panel's clock starts on **UTC**, so set your own: **Settings → Clock →
-Time zone**. While you're there, turn off **24-hour time** if you prefer a
+The clock's time zone is set to **Automatic**. It shows **UTC** until the
+weather lookup tells it where you are, and then it follows your location. This
+needs **Weather** on and Location on **Where I am**. If you use a preset city or
+typed coordinates, or have turned Weather off, pick your zone yourself: **Settings → Clock →
+Time zone**. Any named zone you pick stays, and Automatic only applies when you
+choose it again. While you're there, turn off **24-hour time** if you prefer a
 12-hour clock.
 
 ## Optional settings
@@ -123,6 +151,9 @@ A few things worth knowing about, all in Settings:
   and **Clock on the player**. On Aura both can be on: the lyrics run over the
   cover and the clock sits in the line under it. On Amber they share one shelf,
   so turning one on turns the other off.
+- **Updates.** By default you install updates yourself. **System → Install
+  updates automatically** can do it overnight instead. See
+  [Updating](/guide/updates#install-updates-automatically).
 - **Anonymous count.** By default the panel sends one anonymous "a panel started"
   message per start-up (and one more if an update ever rolls back), so the
   project knows roughly how many panels are in use. It carries only the firmware
@@ -151,8 +182,9 @@ A few things worth knowing about, all in Settings:
 The panel remembers your Wi-Fi and the room you picked, and reconnects to them on
 its own. If that speaker isn't reachable when the panel starts (switched off, for
 example), the start-up screen says so. Tap the room name on the player to open
-Rooms (or go to **Settings → Speakers**), tap **Find my other speakers** (it
-says **Search again** once several rooms are known), then tap the room.
+Rooms (or go to **Settings → Speakers**). The other rooms usually appear by
+themselves. If one is missing, tap **Find my other speakers** (it says
+**Search again** once several rooms are known), then tap the room.
 
 Your settings survive restarts and [updates](/guide/updates). Only an erase
 during a fresh install clears them.
