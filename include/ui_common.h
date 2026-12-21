@@ -236,6 +236,7 @@ extern String download_url;
 extern String download_sha256;  // download_url's asset digest, 64 lowercase hex or ""
 extern int ota_channel;  // 0=Stable, 1=Nightly
 extern bool ota_auto_install;  // Settings > System > Install updates automatically (NVS_KEY_OTA_AUTO)
+bool otaAutoNeedsTimeZone(void);  // Automatic time zone, none found yet: no automatic install until there is one
 extern volatile bool ota_in_progress;  // Flag to skip non-essential tasks during OTA
 extern SemaphoreHandle_t ota_progress_mutex;  // Protects OTA progress updates and state
 

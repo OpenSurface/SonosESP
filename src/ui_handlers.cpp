@@ -1830,6 +1830,15 @@ void ev_install_update(lv_event_t* e) {
 // are over, so otaAutoInstallTick() removes it. False on every ordinary boot.
 static bool s_ota_quiet_note_left = false;
 
+// Automatic time zone with nothing resolved yet: the clock runs on UTC, and
+// 03:00 UTC is the middle of the day for half the world, so the night window
+// cannot be told and no automatic install happens. This does not clear by
+// itself on a panel whose weather is off or set to a named city, so Settings >
+// System says so under the switch (aura_settings_system.cpp).
+bool otaAutoNeedsTimeZone(void) {
+    return clock_tz_auto && clockTzAutoName()[0] == '\0';
+}
+
 // Why an automatic install is not happening right now, or nullptr when every
 // gate holds. Lasting reasons first, so the logged reason does not flap.
 // `tried` is the version an automatic install already attempted (NVS).
@@ -1853,11 +1862,10 @@ static const char* otaAutoBlockedBy(const String& tried) {
     if (tried == latest_version) return "already tried once - install it from Settings";
 
     // A real clock, in a known zone. Before NTP syncs time() is 1970 plus
-    // uptime (see nightNow()); Automatic time zone with nothing resolved yet is
-    // UTC, and 03:00 UTC is the middle of the day for half the world.
+    // uptime (see nightNow()).
     const time_t now = time(nullptr);
     if (now < 1600000000) return "the clock is not set";
-    if (clock_tz_auto && clockTzAutoName()[0] == '\0') return "the time zone is not known yet";
+    if (otaAutoNeedsTimeZone()) return "the time zone is not known yet";
 
     // Out for long enough (config.h). A date that could not be read counts as
     // too new rather than as old enough.
@@ -1892,15 +1900,20 @@ static const char* otaAutoBlockedBy(const String& tried) {
     if (sonos.isDiscovering() || sonosDeferredLoadBusy()) return "a speaker search is running";
     if (network_mutex && xSemaphoreGetMutexHolder(network_mutex) != NULL) return "the network is busy";
 
-    // Nothing playing on the selected speaker. Read under the device lock like
+    // No music playing on the selected speaker. Read under the device lock like
     // every other reader on this thread; a busy lock is "not now", never "no".
+    // The TV and line-in inputs do not count, the same rule as the clock's
+    // "When music stops" (musicOn(), ui_clock_screen.cpp): a soundbar left on
+    // its TV input reports PLAYING around the clock, TV on or off, and would
+    // keep this gate shut for good. The night window and the idle gate above
+    // still hold, and restarting the panel does not touch the speaker's sound.
     SonosDevice* d = sonos.getCurrentDevice();
     if (d) {
         SemaphoreHandle_t dm = sonos.getDeviceMutex();
         if (!dm || !xSemaphoreTake(dm, pdMS_TO_TICKS(30))) return "the speaker state is busy";
-        const bool playing = d->isPlaying;
+        const bool music = d->isPlaying && !d->isTvAudio && !d->isLineIn;
         xSemaphoreGive(dm);
-        if (playing) return "something is playing";
+        if (music) return "something is playing";
     }
 
     // The Install button's own refusal, checked here so that a refusal does

@@ -42,6 +42,7 @@ static lv_obj_t*   s_avail_title = nullptr;
 static lv_obj_t*   s_avail_sub = nullptr;
 static lv_obj_t*   s_avail_status = nullptr;
 static lv_obj_t*   s_avail_power = nullptr;  // bolt + "Keep it plugged in"
+static lv_obj_t*   s_auto_desc = nullptr;    // the line under "Install updates automatically"
 static lv_obj_t*   s_restarts_val = nullptr;
 static lv_obj_t*   s_ovl = nullptr;          // install overlay
 static lv_obj_t*   s_ovl_title = nullptr;
@@ -293,7 +294,22 @@ static AsTone statusTone(void) {
     return AS_TONE_TEXT3;
 }
 
+// The line under "Install updates automatically". With the switch on and no
+// time zone known, the panel cannot tell the night window and never installs
+// by itself: say so here, where the switch is, instead of staying silent.
+#define SYS_AUTO_DESC    "Overnight, when nothing is playing. Stable only."
+#define SYS_AUTO_NEED_TZ "Needs a time zone: Settings > Clock > Time zone"
+static void sysAutoHint(void) {
+    if (!s_auto_desc) return;
+    const bool need = ota_auto_install && otaAutoNeedsTimeZone();
+    const char* want = need ? SYS_AUTO_NEED_TZ : SYS_AUTO_DESC;
+    if (strcmp(lv_label_get_text(s_auto_desc), want) == 0) return;
+    lv_label_set_text(s_auto_desc, want);
+    asSetTone(s_auto_desc, need ? AS_TONE_WARN : AS_TONE_TEXT3);
+}
+
 static void sysSync(void) {
+    sysAutoHint();
     if (!s_idle || !lbl_ota_status) return;
     const bool avail = btn_install_update && !lv_obj_has_flag(btn_install_update, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_hidden(s_idle, avail);
@@ -393,6 +409,7 @@ static void sysAutoInstall(lv_event_t* e) {
     ota_auto_install = lv_obj_has_state((lv_obj_t*)lv_event_get_current_target(e), LV_STATE_CHECKED);
     wifiPrefs.putBool(NVS_KEY_OTA_AUTO, ota_auto_install);
     Serial.printf("[OTA] Install updates automatically: %s\n", ota_auto_install ? "on" : "off");
+    sysAutoHint();
 }
 
 static void restartNow(lv_event_t* e) {
@@ -647,8 +664,9 @@ static void buildSoftwareCard(lv_obj_t* list) {
     asPick(card, "Channel", "Nightly carries the latest test builds", "Stable\nNightly", ota_channel, 200,
            sysChannel);
     // Off by default. What it waits for is in otaAutoInstallTick() (ui_handlers.cpp).
-    asToggle(card, "Install updates automatically", "Overnight, when nothing is playing. Stable only.",
-             ota_auto_install, sysAutoInstall, nullptr);
+    asToggle(card, "Install updates automatically", SYS_AUTO_DESC, ota_auto_install, sysAutoInstall,
+             &s_auto_desc);
+    sysAutoHint();
 }
 
 static void buildPanelCard(lv_obj_t* list) {

@@ -70,6 +70,16 @@
         "text": "About 60 KB of the scarce internal memory is handed back, which gives Wi-Fi and cover downloads more room."
       },
       {
+        "tag": "better",
+        "lead": "Automatic updates say when they need a time zone.",
+        "text": "If the panel does not know its time zone, it cannot tell when the night is and does not install by itself. The line under the switch in Settings > System now says so and points to Settings > Clock > Time zone."
+      },
+      {
+        "tag": "better",
+        "lead": "Automatic updates work with a soundbar on TV.",
+        "text": "A soundbar left on its TV input, or a speaker on line-in, no longer counts as music playing, so it does not hold back an overnight update."
+      },
+      {
         "tag": "fix",
         "lead": "Cover art.",
         "text": "A cover skipped while Wi-Fi was down is fetched when Wi-Fi returns, and JPEG covers that carry comment blocks keep their picture data whole."

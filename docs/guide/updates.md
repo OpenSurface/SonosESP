@@ -47,10 +47,10 @@ until all of these are true:
 - that release has been out for at least three days, so a release that was
   just published, or that keeps being replaced, is not installed yet;
 - the local time is between 03:00 and 05:00, which needs the clock's time zone
-  to be known (set it under **Settings → Clock → Time zone**, or wait for
-  **Automatic** to find it);
-- nothing is playing on the selected speaker, and nobody has touched the panel
-  for 10 minutes;
+  to be known (see below);
+- no music is playing on the selected speaker, and nobody has touched the
+  panel for 10 minutes. A soundbar on its TV input, or a speaker on line-in,
+  does not count as music, so it does not hold the update back;
 - Wi-Fi is up, and the panel is not busy with a download, a search or an
   earlier update's trial minute.
 
@@ -65,9 +65,12 @@ A panel that was dimmed, or dark at night, stays at that level through the
 restarts of the install instead of lighting the room. The first touch wakes it
 as usual.
 
-A speaker that always reports "playing", such as a soundbar left on its TV
-input, can keep the panel from ever installing automatically. In that case you
-only get the popup.
+If the line under the switch reads **Needs a time zone: Settings > Clock >
+Time zone**, the panel does not know where it is, so it cannot tell when the
+night is and will not install by itself. This happens when the time zone is
+**Automatic** and the weather is off or set to a named city. Pick your zone
+under **Settings → Clock → Time zone**, or turn the weather on with the
+location **Where I am**, and the line goes back to normal.
 
 ## Stable and Nightly
 
