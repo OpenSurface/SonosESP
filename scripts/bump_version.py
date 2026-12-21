@@ -194,6 +194,13 @@ def main():
         print(f"  3. git push origin main")
         print(f"  4. Auto-release workflow will trigger automatically")
         print(f"\n[NOTE] Pushing version.json without '-nightly' triggers stable release")
+        # The website's "What's new" page is drawn from this list. A warning,
+        # not a failure: the bump itself is done and correct.
+        changelog = Path('docs/.vitepress/theme/changelog.mts')
+        if changelog.exists() and f"version: '{new_version}'" not in changelog.read_text(encoding='utf-8'):
+            print(f"\n[WARN] {changelog.as_posix()} has no entry for {new_version}.")
+            print("       Give the 'version: null' entry this version and today's date,")
+            print("       or add an entry, so the website's What's new page shows this release.")
 
 if __name__ == '__main__':
     main()

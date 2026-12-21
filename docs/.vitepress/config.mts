@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitepress'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { RELEASES } from './theme/changelog.mts'
 
 // Absolute site root. Canonical links, the sitemap and the structured data all
 // need full URLs; relative ones are not resolved by most crawlers.
@@ -30,6 +31,7 @@ const SIDEBAR = [
       { text: 'Music sources', link: '/guide/sources' },
       { text: 'Themes and clock faces', link: '/guide/themes' },
       { text: 'Updating', link: '/guide/updates' },
+      { text: "What's new", link: '/changelog' },
     ]
   },
   {
@@ -88,9 +90,24 @@ function readPage(srcDir: string, rel: string): PageInfo {
   }
   // Site-relative links ("/guide/install", "/panel.webp") are relative to the
   // /SonosESP/ base, which a reader of the bare Markdown does not know.
-  const body = (fm ? raw.slice(fm[0].length) : raw).replace(/\]\(\/(?!\/)/g, `](${SITE_URL}`)
+  let body = (fm ? raw.slice(fm[0].length) : raw).replace(/\]\(\/(?!\/)/g, `](${SITE_URL}`)
+  // The changelog page is drawn by a component from theme/changelog.mts, so its
+  // Markdown holds no entries. Write them out for the plain-text copies.
+  if (rel === 'changelog.md') body = body.replace(/^<Changelog \/>\s*$/m, changelogMarkdown())
   const h1 = body.match(/^#\s+(.+)$/m)?.[1] ?? rel
   return { rel, title: field('title') || h1, description: field('description'), body }
+}
+
+function changelogMarkdown() {
+  const tag = { new: 'New', better: 'Better', fix: 'Fixed' }
+  return RELEASES.map((r) => [
+    r.version === null ? '## Next release (in testing)' : `## ${r.version} (${r.date})`,
+    '',
+    r.title,
+    '',
+    ...r.items.map((i) => `- ${tag[i.tag]}: **${i.lead}** ${i.text}`),
+    ...(r.note ? ['', r.note] : []),
+  ].join('\n')).join('\n\n')
 }
 
 const pageUrl = (rel: string) => SITE_URL + rel.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')
@@ -290,7 +307,7 @@ export default defineConfig({
       { text: 'Hardware', link: '/guide/hardware' },
       { text: 'FAQ', link: '/guide/faq' },
       { text: 'Troubleshooting', link: '/TROUBLESHOOTING' },
-      { text: 'Releases', link: 'https://github.com/OpenSurface/SonosESP/releases' },
+      { text: "What's new", link: '/changelog' },
     ],
 
     // Defined at the top: llms.txt lists the pages in this same order.
