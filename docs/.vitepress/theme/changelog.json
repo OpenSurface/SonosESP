@@ -37,7 +37,7 @@
       {
         "tag": "new",
         "lead": "Install updates automatically.",
-        "text": "Off by default. When on, a Stable release that is at least three days old installs between 03:00 and 05:00 while nothing is playing."
+        "text": "Off by default, in Settings → System. When on, a Stable release that is at least three days old installs between 03:00 and 05:00 while nothing is playing. A soundbar on its TV input or a speaker on line-in does not count as playing. It needs the panel's time zone (Settings → Clock → Time zone); the line under the switch says so when it is missing."
       },
       {
         "tag": "new",
@@ -68,16 +68,6 @@
         "tag": "better",
         "lead": "More free memory.",
         "text": "About 60 KB of the scarce internal memory is handed back, which gives Wi-Fi and cover downloads more room."
-      },
-      {
-        "tag": "better",
-        "lead": "Automatic updates say when they need a time zone.",
-        "text": "If the panel does not know its time zone, it cannot tell when the night is and does not install by itself. The line under the switch in Settings > System now says so and points to Settings > Clock > Time zone."
-      },
-      {
-        "tag": "better",
-        "lead": "Automatic updates work with a soundbar on TV.",
-        "text": "A soundbar left on its TV input, or a speaker on line-in, no longer counts as music playing, so it does not hold back an overnight update."
       },
       {
         "tag": "fix",
