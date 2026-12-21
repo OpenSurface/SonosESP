@@ -1,7 +1,7 @@
 /**
- * Dev-only serial navigation, so every Aura screen can be screenshotted with
- * tools/screenshot.py without tapping through the UI. COMPILED OUT unless the
- * build sets -DAURA_DEV_NAV=1 (e.g. PLATFORMIO_BUILD_FLAGS="-DAURA_DEV_NAV=1"):
+ * Serial navigation, so every Aura screen can be screenshotted with
+ * tools/screenshot.py without tapping through the UI. Dev-tools builds only
+ * (pio run -e esp32_4inch_dev), where AURA_DEV_NAV is 1:
  * the project does not ship a remote-navigation surface (tools/capture_tour.py).
  *
  *   nav player | rooms | queue | sleep | library | update | set <0-5> | clock
@@ -21,7 +21,7 @@
  *       | fakephoto (a synthetic photo, no network)
  *       | clock (opens the clock; when it is already up, re-applies the face at once)
  *
- * Runs on the LVGL thread (screenshotPoll), so screen loads are legal here.
+ * Runs on the LVGL thread (devToolsPoll), so screen loads are legal here.
  */
 #include "aura_devnav.h"
 

@@ -1,10 +1,9 @@
-// Dev-only serial navigation (src/aura/aura_devnav.cpp). Off unless -DAURA_DEV_NAV=1.
+// Serial navigation for dev-tools builds (src/dev/devnav.cpp). AURA_DEV_NAV is
+// 0 in the normal firmware and follows SONOS_DEV_TOOLS otherwise (config.h).
 #ifndef AURA_DEVNAV_H
 #define AURA_DEVNAV_H
 
-#ifndef AURA_DEV_NAV
-#define AURA_DEV_NAV 0
-#endif
+#include "config.h"
 
 #if AURA_DEV_NAV
 // True when `cmd` was a "nav ..." command (handled).

@@ -2,7 +2,8 @@
 """Log a panel's serial output to a file for a fixed time, with the seconds since
 the start on every line. For bench measurements: frame times from a
 -DDISPLAY_PERF_TRACE=1 build, or a memory soak from a -DDEBUG_DMA_TELEMETRY=1
-build.
+build. Both switches go on a dev environment (esp32_4inch_dev or
+esp32_7inch_dev, see src/dev/README.md).
 
     python tools/serial_capture.py COM3 out.log 180        # three minutes
     python tools/serial_capture.py COM3 soak.log 10800     # three hours

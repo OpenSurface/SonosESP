@@ -264,6 +264,9 @@ SonosESP/
 │   │                            #   clock faces and the six Settings sections
 │   ├── screens/                 # Immersive and Amber players, boot screen,
 │   │                            #   panel wizard, clock host, update popup
+│   ├── dev/                     # Bench tools (serial screenshot, navigation,
+│   │                            #   memory traces). Dev builds only, never in
+│   │                            #   released firmware: see src/dev/README.md
 │   └── ...
 ├── include/
 │   ├── config.h                 # Build configuration

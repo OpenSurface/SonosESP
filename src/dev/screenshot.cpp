@@ -1,10 +1,52 @@
-#include "screenshot.h"
-#include "battery.h"
-#include "scanout_diag.h"
-#include "config.h"
-#include "aura_devnav.h"
+/**
+ * Serial frame grab, for documentation screenshots. Dev-tools builds only.
+ *
+ * Type "screenshot" into the serial monitor and the next completed frame is
+ * base64'd out of the port. tools/screenshot.py drives it and writes a PNG.
+ *
+ * The frame already exists: LVGL keeps one contiguous RGB565 buffer of the
+ * whole screen (RENDER_MODE_DIRECT on the 4" with partial render, FULL
+ * otherwise), and display_flush() hands it over complete on the last flush of
+ * a refresh. Nothing is re-rendered; we copy bytes that are already there.
+ *
+ * Cost when idle is one bool test per flush. The frame is copied ONLY after a
+ * request arrives. Copying every frame unconditionally would be ~768KB of
+ * memcpy at frame rate for a feature used a handful of times; keeping a bare
+ * pointer to px_map instead would be worse, because the draw buffers are
+ * double-buffered and the frame you kept a pointer to is being overwritten
+ * while you dump it.
+ *
+ * The dump blocks the calling task for a second or two, so the UI freezes for
+ * its duration. That is fine for a deliberate command and is why nothing calls
+ * it automatically.
+ *
+ * Not in the firmware people install after v2.6.1: it is a command that
+ * listens on the serial port, and its USB write timeout handling froze a panel
+ * (see USB_TX_TIMEOUT_NORMAL_MS below).
+ */
+#include "dev_tools.h"
+
+#if SONOS_DEV_TOOLS
+#include "dev_internal.h"
 #include <esp_heap_caps.h>
 #include <esp_task_wdt.h>
+
+// The Arduino core's own default for HWCDC (cores/esp32/HWCDC.cpp,
+// tx_timeout_ms), and what the port must go back to after a dump.
+//
+// NOT 0. This file used to end a dump with setTxTimeoutMs(0), meaning "never
+// wait". In the core this project is pinned to, HWCDC::write() counts its
+// retries down from that value in an unsigned and tests for zero after the
+// decrement, so 0 wraps to four billion: the write then waits for ever when a
+// computer is plugged in and nothing is reading the port. A panel that had
+// taken one screenshot froze at the next burst of log lines once the serial
+// program was closed with the cable still in, and the task watchdog restarted
+// it 30 s later (2026-12-21, 7", coredump: mainAppTask in HWCDC::write).
+// With 100 a write gives up after 100 ms and the port marks itself not
+// connected, which is what every boot has always run with.
+static const uint32_t USB_TX_TIMEOUT_NORMAL_MS = 100;
+// While a frame is going out, wait for buffer space instead of dropping lines.
+static const uint32_t USB_TX_TIMEOUT_DUMP_MS   = 1000;
 
 // ── State shared between the flush callback and the main task ───────────────
 // s_request is set by the serial command and cleared by the flush callback;
@@ -58,7 +100,7 @@ static void encodeLine(size_t byteOff, char* dst) {
     dst[col] = 0;
 }
 
-void screenshotCaptureHook(const uint8_t* px_map, const lv_area_t* area) {
+void devScreenshotCaptureHook(const uint8_t* px_map, const lv_area_t* area) {
     // The entire cost of this feature on the hot path.
     if (!s_request || s_ready) return;
 
@@ -111,7 +153,7 @@ static void dumpScreenshot(void) {
     // lines. Raising the TX timeout makes write() wait for space instead of
     // discarding; flushing periodically stops the buffer ever filling.
 #if ARDUINO_USB_CDC_ON_BOOT
-    Serial.setTxTimeoutMs(1000);
+    Serial.setTxTimeoutMs(USB_TX_TIMEOUT_DUMP_MS);
 #endif
 
     char payload[kLineLen + 1];
@@ -123,7 +165,7 @@ static void dumpScreenshot(void) {
         // then print into the middle of a line, and every such line costs a
         // retransmit. The watchdog needs the reset, not a yield.
         //
-        // Reset every line, not every 32. setTxTimeoutMs(1000) above means one
+        // Reset every line, not every 32. USB_TX_TIMEOUT_DUMP_MS above means one
         // emitLine() can block for a full second when the host stops draining,
         // so a 32-line cadence is up to 32s between feeds against a 30s
         // WATCHDOG_TIMEOUT_SEC - closing the terminal mid-dump was enough to
@@ -140,7 +182,7 @@ static void dumpScreenshot(void) {
     Serial.flush();
     esp_task_wdt_reset();
 #if ARDUINO_USB_CDC_ON_BOOT
-    Serial.setTxTimeoutMs(0);   // back to non-blocking so logging never stalls the UI
+    Serial.setTxTimeoutMs(USB_TX_TIMEOUT_NORMAL_MS);   // the boot value. Never 0: see the constant
 #endif
 
     s_ready = false;   // buffer deliberately kept, for "shotline" retransmits
@@ -159,47 +201,35 @@ static void resendLine(uint32_t idx) {
     Serial.flush();
 }
 
-void screenshotPoll(void) {
-    // A frame captured on a previous pass is ready — ship it.
-    if (s_ready) { dumpScreenshot(); return; }
-
-    static char cmd[32];
-    static uint8_t n = 0;
-
-    while (Serial.available()) {
-        char c = (char)Serial.read();
-        if (c == '\n' || c == '\r') {
-            cmd[n] = 0;
-            if (n) {
-                if (strcmp(cmd, "screenshot") == 0) {
-                    if (s_request) {
-                        Serial.println("[shot-busy] request already queued");
-                    } else {
-                        releaseBuffer();                    // drop any previous frame
-                        s_request = true;
-                        lv_obj_t* scr = lv_screen_active();
-                        if (scr) lv_obj_invalidate(scr);    // force a flush to capture
-                    }
-                } else if (strncmp(cmd, "shotline ", 9) == 0) {
-                    resendLine((uint32_t)strtoul(cmd + 9, nullptr, 16));
-                } else if (strcmp(cmd, "shotfree") == 0) {
-                    releaseBuffer();
-                } else if (batterySerialCommand(cmd)) {
-                    // "bat ..." - the battery simulator (issue #165); "bat help"
-                } else if (scanoutSerialCommand(cmd)) {
-                    // "scanout" / "scanout nvs" / "scanout erase" - display scan-out counters
-                }
-#if AURA_DEV_NAV
-                else if (auraDevNavCommand(cmd)) {
-                    // "nav ..." - dev builds only, see aura_devnav.cpp
-                }
-#endif
-            }
-            n = 0;
-        } else if (n < sizeof(cmd) - 1) {
-            cmd[n++] = c;
-        } else {
-            n = 0;   // overlong garbage — resync on the next newline
-        }
-    }
+// A frame captured on a previous pass is ready: ship it. True if it did.
+bool devScreenshotService(void) {
+    if (!s_ready) return false;
+    dumpScreenshot();
+    return true;
 }
+
+// "screenshot" | "shotline <hex>" | "shotfree". True if cmd was one of them.
+bool devScreenshotCommand(const char* cmd) {
+    if (strcmp(cmd, "screenshot") == 0) {
+        if (s_request) {
+            Serial.println("[shot-busy] request already queued");
+        } else {
+            releaseBuffer();                    // drop any previous frame
+            s_request = true;
+            lv_obj_t* scr = lv_screen_active();
+            if (scr) lv_obj_invalidate(scr);    // force a flush to capture
+        }
+        return true;
+    }
+    if (strncmp(cmd, "shotline ", 9) == 0) {
+        resendLine((uint32_t)strtoul(cmd + 9, nullptr, 16));
+        return true;
+    }
+    if (strcmp(cmd, "shotfree") == 0) {
+        releaseBuffer();
+        return true;
+    }
+    return false;
+}
+
+#endif // SONOS_DEV_TOOLS

@@ -41,14 +41,6 @@ constexpr int SLOTS = MAX_SONOS_DEVICES * 2;
 Slot     s_slots[SLOTS];
 uint32_t s_last_request_ms = 0;
 
-// Simulator - see batterySerialCommand().
-bool s_sim          = false;
-bool s_sim_demo     = false;
-int  s_sim_level    = 50;
-bool s_sim_charging = false;
-bool s_sim_stale    = false;
-int  s_sim_phase    = 0;
-int  s_sim_hold     = 0;
 
 uint32_t ipKey(const IPAddress& ip) {
     return ((uint32_t)ip[0] << 24) | ((uint32_t)ip[1] << 16) |
@@ -245,15 +237,12 @@ battery::View batteryViewFor(const SonosDevice* dev) {
     battery::View v = { false, -1, false, false };
     if (!dev) return v;
 
-    // The simulator stands in for the SELECTED speaker only, so every other row
-    // keeps showing what is really there.
-    if (s_sim && dev == sonos.getCurrentDevice()) {
-        v.present  = true;
-        v.level    = s_sim_level;
-        v.charging = s_sim_charging;
-        v.stale    = s_sim_stale;
-        return v;
-    }
+    // Dev-tools builds: the simulator (src/dev/battery_sim.cpp) stands in for
+    // the SELECTED speaker only, so every other row keeps showing what is
+    // really there. In the normal firmware batterySimView() is an inline
+    // `false`, so this line never returns: all it leaves is one lock-free
+    // read of the selected speaker.
+    if (dev == sonos.getCurrentDevice() && batterySimView(&v)) return v;
 
     const uint32_t now = millis();
     v = battery::merge(viewOf(findSlot(ipKey(dev->ip)), now),
@@ -264,31 +253,10 @@ battery::View batteryViewFor(const SonosDevice* dev) {
     return v;
 }
 
-// Demo: 100% down to 0 in 5% steps a second apart - through three bars, two,
-// one, the red blink under 20% and the warning glyph at 10% - then charging
-// back up, then three seconds asleep, and round again. About 35 s a loop.
-void batterySimTick() {
-    if (!s_sim || !s_sim_demo) return;
-    switch (s_sim_phase) {
-        case 0:   // draining
-            s_sim_charging = false;
-            s_sim_stale = false;
-            s_sim_level -= 5;
-            if (s_sim_level <= 0) { s_sim_level = 0; s_sim_phase = 1; }
-            break;
-        case 1:   // charging
-            s_sim_charging = true;
-            s_sim_level += 10;
-            if (s_sim_level >= 100) { s_sim_level = 100; s_sim_phase = 2; s_sim_hold = 3; }
-            break;
-        default:  // asleep
-            s_sim_charging = false;
-            s_sim_stale = true;
-            if (--s_sim_hold <= 0) { s_sim_stale = false; s_sim_phase = 0; }
-            break;
-    }
-}
-
+#if SONOS_DEV_TOOLS
+// "bat status" in dev-tools builds (src/dev/battery_sim.cpp): what has been
+// read from each speaker. It lives here, not in src/dev/, because it reads
+// this file's private slot table.
 static void printUnit(const char* label, const IPAddress& ip) {
     const uint32_t key = ipKey(ip);
     if (!key) return;
@@ -305,79 +273,25 @@ static void printUnit(const char* label, const IPAddress& ip) {
     }
 }
 
-// Type into the serial monitor. There is no battery on a mains speaker, so this
-// is how the badge, the levels and the low-battery blink get tested at all.
-bool batterySerialCommand(const char* cmd) {
-    if (strncmp(cmd, "bat", 3) != 0 || (cmd[3] != '\0' && cmd[3] != ' ')) return false;
-    const char* arg = cmd + 3;
-    while (*arg == ' ') arg++;
-
-    if (*arg == '\0' || strcmp(arg, "help") == 0) {
-        Serial.println("[BATT] bat <0-100> | bat chg | bat stale | bat demo | bat off | bat status");
-        Serial.println("[BATT]   Simulates a battery on the SELECTED speaker, to test the UI.");
-        return true;
-    }
-    if (strcmp(arg, "off") == 0) {
-        s_sim = s_sim_demo = false;
-        Serial.println("[BATT] Simulator off");
-        return true;
-    }
-    if (strcmp(arg, "demo") == 0) {
-        s_sim = s_sim_demo = true;
-        s_sim_level = 100;
-        s_sim_phase = 0;
-        s_sim_charging = s_sim_stale = false;
-        Serial.println("[BATT] Demo: draining, charging, asleep, repeat - 'bat off' to stop");
-        return true;
-    }
-    if (strcmp(arg, "chg") == 0) {
-        s_sim = true;
-        s_sim_demo = false;
-        s_sim_charging = !s_sim_charging;
-        Serial.printf("[BATT] Simulated charging %s\n", s_sim_charging ? "on" : "off");
-        return true;
-    }
-    if (strcmp(arg, "stale") == 0) {
-        s_sim = true;
-        s_sim_demo = false;
-        s_sim_stale = !s_sim_stale;
-        Serial.printf("[BATT] Simulated asleep %s\n", s_sim_stale ? "on" : "off");
-        return true;
-    }
-    if (strcmp(arg, "status") == 0) {
-        const int cnt = sonos.getDeviceCount();
-        for (int i = 0; i < cnt && i < MAX_SONOS_DEVICES; i++) {
-            SonosDevice* d = sonos.getDevice(i);
-            if (!d) continue;
-            char name[40] = "?";
-            bool unprobed = false;   // see the same test in batteryPollStep()
-            if (xSemaphoreTake(sonos.getDeviceMutex(), pdMS_TO_TICKS(50))) {
-                strlcpy(name, d->roomName.c_str(), sizeof(name));
-                unprobed = d != sonos.getCurrentDevice() && sonos.isRoomUnprobed(i);
-                xSemaphoreGive(sonos.getDeviceMutex());
-            }
-            printUnit(name, d->ip);
-            char twin[48];
-            snprintf(twin, sizeof(twin), "%s (pair)", name);
-            printUnit(twin, d->pairIP);
-            if (unprobed) {
-                Serial.println("[BATT]     ^ learned room: read only while selected, or after a search");
-            }
+void batteryDevPrintStatus(void) {
+    const int cnt = sonos.getDeviceCount();
+    for (int i = 0; i < cnt && i < MAX_SONOS_DEVICES; i++) {
+        SonosDevice* d = sonos.getDevice(i);
+        if (!d) continue;
+        char name[40] = "?";
+        bool unprobed = false;   // see the same test in batteryPollStep()
+        if (xSemaphoreTake(sonos.getDeviceMutex(), pdMS_TO_TICKS(50))) {
+            strlcpy(name, d->roomName.c_str(), sizeof(name));
+            unprobed = d != sonos.getCurrentDevice() && sonos.isRoomUnprobed(i);
+            xSemaphoreGive(sonos.getDeviceMutex());
         }
-        Serial.printf("[BATT]   simulator %s\n", s_sim ? (s_sim_demo ? "demo" : "on") : "off");
-        return true;
+        printUnit(name, d->ip);
+        char twin[48];
+        snprintf(twin, sizeof(twin), "%s (pair)", name);
+        printUnit(twin, d->pairIP);
+        if (unprobed) {
+            Serial.println("[BATT]     ^ learned room: read only while selected, or after a search");
+        }
     }
-
-    char* end = nullptr;
-    const long v = strtol(arg, &end, 10);
-    if (end != arg && *end == '\0' && v >= 0 && v <= 100) {
-        s_sim = true;
-        s_sim_demo = false;
-        s_sim_level = (int)v;
-        s_sim_stale = false;
-        Serial.printf("[BATT] Simulated level %ld%%\n", v);
-        return true;
-    }
-    Serial.printf("[BATT] Unknown: '%s' - try 'bat help'\n", arg);
-    return true;
 }
+#endif // SONOS_DEV_TOOLS

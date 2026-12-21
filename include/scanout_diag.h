@@ -13,14 +13,14 @@
 //   [SCANOUT] cache_safe_irqs=1 control_internal=1     once, after display init
 //   [SCANOUT] N new underrun(s) ...                    only when one happened
 //
-// Serial commands (typed into the monitor, handled from screenshotPoll()):
-//   scanout        counters, and the worst frame gap since the last "scanout"
-//   scanout nvs    bench test: a burst of NVS writes, then the same counters
-//   scanout erase  bench test: 4 x 64 KB block erases at the end of the
-//                  inactive OTA slot (past any image in it), then the counters
+// The bench commands ("scanout", "scanout nvs", "scanout erase") write to flash
+// on purpose and are in dev-tools builds only: src/dev/scanout_bench.cpp.
 
 void scanoutLogBoot(void);                    // after display_init()
 void scanoutCheck(void);                      // from logHeapStatus(); silent unless an underrun
+
+#if defined(SONOS_DEV_TOOLS) && SONOS_DEV_TOOLS
 bool scanoutSerialCommand(const char* cmd);   // true if cmd was a "scanout" command
+#endif
 
 #endif // SCANOUT_DIAG_H

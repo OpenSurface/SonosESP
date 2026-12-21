@@ -22,7 +22,7 @@
 #include <hal/efuse_hal.h>  // efuse_hal_chip_revision() - silicon rev log (#203)
 #include <esp_task_wdt.h>
 #include "ui_fonts.h"
-#include "screenshot.h"
+#include "dev_tools.h"        // screenshot, bench commands, memory trace: dev-tools builds only
 #include "scanout_diag.h"
 #include "analytics.h"
 #include "hosted_rx_stats.h"  // esp-hosted RX drop + pool counters (src/esp_hosted_sdio)
@@ -689,76 +689,7 @@ void setup() {
         Serial.println("\n[WIFI] Connection failed - will retry from settings");
     }
 
-    // === Memory map logged once at boot (post-WiFi, pre-LVGL) ===
-    // Used to diagnose DMA depletion: compare to runtime [ART/*/MEM] logs.
-    // DMA SRAM is the crash-critical pool — WiFi/TCP/JPEG all draw from it.
-    {
-        size_t dma_free    = heap_caps_get_free_size(MALLOC_CAP_DMA);
-        size_t dma_total   = heap_caps_get_total_size(MALLOC_CAP_DMA);
-        size_t psram_free  = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
-        size_t psram_total = heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
-        size_t int_free    = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
-        size_t int_total   = heap_caps_get_total_size(MALLOC_CAP_INTERNAL);
-        size_t wifi_used   = dma_total > dma_free ? dma_total - dma_free : 0;
-        Serial.println("\n=== MEMORY MAP (post-WiFi, pre-LVGL) ===");
-        Serial.printf("  DMA SRAM:   %4uKB free / %4uKB total  (WiFi permanent: %uKB)\n",
-                      dma_free/1024, dma_total/1024, wifi_used/1024);
-        Serial.printf("  PSRAM:      %4uKB free / %4uKB total\n",
-                      psram_free/1024, psram_total/1024);
-        Serial.printf("  IRAM/DRAM:  %4uKB free / %4uKB total\n",
-                      int_free/1024, int_total/1024);
-        Serial.println("  --- DMA SRAM consumer estimates ---");
-        Serial.printf("  WiFi/SDIO permanent:     ~%uKB (hosted RX pool, DMA descs, HMAC, LMAC)\n",
-                      wifi_used/1024);
-        Serial.printf("  lwIP TIME_WAIT PCBs:     0-??KB (variable; use [SOAP/DMA] logs)\n");
-        Serial.printf("  Art TCP SO_RCVBUF=%uKB:   ~9KB  (during art HTTP download only)\n",
-                      ART_TCP_RCVBUF/1024);
-        Serial.printf("  JPEG HW decode output:   ~??KB (log [ART/pre-decode vs post-decode] MEM)\n");
-        Serial.printf("  mbedTLS HTTPS session:   ~5KB  (during lyrics/clock HTTPS only)\n");
-        // ART_MIN_DMA_PRE_BURST is the gate a download must actually clear.
-        // ART_MIN_FREE_DMA (8KB) was printed here for years and is not a gate at
-        // all -- config.h says so in as many words -- which understated the real
-        // floor sevenfold to anyone diagnosing DMA depletion from a pasted log.
-        Serial.printf("  Download gate:           ~%uKB (ART_MIN_DMA_PRE_BURST)\n",
-                      ART_MIN_DMA_PRE_BURST/1024);
-        Serial.printf("  Abort floor:             ~%uKB (ART_TCP_RCVBUF_DL_SAFETY)\n",
-                      ART_TCP_RCVBUF_DL_SAFETY/1024);
-        Serial.println("  --- PSRAM consumer estimates ---");
-        // The 7" is native landscape and allocates two. The 4" allocates ONE with
-        // partial render (DIRECT mode, areas rotated straight into the panel FB),
-        // and three without it: buf1, buf2 and rotate_buf for the full-frame path.
-#if SCREEN_SIZE == 7
-        const unsigned fb_count = 2;
-#elif DISPLAY_PARTIAL_RENDER
-        const unsigned fb_count = 1;
-#else
-        const unsigned fb_count = 3;
-#endif
-        Serial.printf("  LVGL frame bufs: ~%uKB (%u x %ux%ux2)\n",
-                      fb_count*DISPLAY_WIDTH*DISPLAY_HEIGHT*2/1024,
-                      fb_count, DISPLAY_WIDTH, DISPLAY_HEIGHT);
-        // Derived, not remembered: this said "~230KB (2 slots x 240x240x2)" while
-        // art is decoded at ART_PX -- 420 on the 4", 525 on the 7" -- so the true
-        // figure was three to four times larger.
-        Serial.printf("  Art LRU cache:   ~%uKB (2 slots x %ux%ux2)\n",
-                      2*ART_PX*ART_PX*2/1024, ART_PX, ART_PX);
-        Serial.printf("  Art task stack:    %uKB\n", ART_TASK_STACK_SIZE/1024);
-        Serial.printf("  Art download buf:  %uKB max (alloc+free per download)\n",
-                      ART_MAX_DOWNLOAD_SIZE/1024);
-        // mainAppTask is the ONLY task on an internal stack, and deliberately so:
-        // NVS writes assert if the calling task's stack is in cache-mapped PSRAM.
-        // The other four are static PSRAM allocations, which is the whole reason
-        // there is DMA SRAM headroom for SDIO at all. Listing them under "Internal
-        // SRAM" implied five tasks competing for the crash-critical pool, which is
-        // the opposite of the truth.
-        Serial.println("  --- Task stacks ---");
-        Serial.printf("  mainAppTask: %uKB (internal SRAM — NVS-write safe)\n",
-                      MAIN_APP_TASK_STACK/1024);
-        Serial.printf("  PSRAM stacks: SonosPoll %uKB  SonosNet %uKB  Lyrics %uKB  ClockBG %uKB\n",
-                      SONOS_POLL_TASK_STACK/1024, SONOS_NET_TASK_STACK/1024,
-                      LYRICS_TASK_STACK/1024, CLOCK_BG_TASK_STACK/1024);
-        Serial.println("=========================================\n");
-    }
+    devLogMemoryMap();   // dev-tools builds: where the memory went. Empty otherwise
 
     // Wire the Latin-1 / Latin-Ext-A fallbacks onto the text fonts. Must run before
     // any screen is built, since builders capture &font_text_* at creation time —
@@ -1252,7 +1183,7 @@ static void mainAppTask(void* param) {
             checkWiFiReconnect();
             logHeapStatus();  // Periodic memory monitoring
             if (!booting) leakHuntTick();  // bench only; an empty inline unless -DDEBUG_LEAK_HUNT=1
-            screenshotPoll();  // serial "screenshot" command — no-op otherwise
+            devToolsPoll();  // dev-tools builds: serial commands (screenshot, nav, bench). Empty otherwise
 
             // ── DMA recovery handler ─────────────────────────────────────────────
             // Art task (PSRAM stack) cannot call esp_restart() or Preferences.begin()

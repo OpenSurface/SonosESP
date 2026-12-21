@@ -8,6 +8,9 @@ Sends "screenshot", collects the indexed base64 frame the firmware dumps between
 the [shot] and [/shot] markers, re-requests any line that arrived damaged, and
 writes a PNG.
 
+Needs a dev build on the panel (pio run -e esp32_4inch_dev -t upload, or
+esp32_7inch_dev): the firmware people install has no screenshot command.
+
 Requires: pyserial, Pillow.  (pip install pyserial pillow)
 """
 
@@ -162,8 +165,10 @@ def capture(port_name, baud, timeout, progress=True, retries=3, raw_path=None):
                     "reported 'already queued', an earlier request is still "
                     "waiting on a redraw - power-cycle the board and retry.")
             raise RuntimeError(
-                "no [shot] header seen - is the firmware built with screenshot "
-                "support, and is anything else holding the port open?")
+                "no [shot] header seen - is a dev build on the panel "
+                "(pio run -e esp32_4inch_dev or esp32_7inch_dev; release "
+                "firmware has no screenshot command), and is anything else "
+                "holding the port open?")
 
         w, h, expect, n_lines = (int(m.group(i)) for i in (1, 2, 3, 4))
 
