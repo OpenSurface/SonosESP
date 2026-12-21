@@ -9,7 +9,6 @@ No soldering and no code. Plug a GUITION 4-inch or 7-inch touchscreen into your 
 ### [Install in your browser](https://opensurface.github.io/SonosESP/) &nbsp;·&nbsp; [Read the guide](https://opensurface.github.io/SonosESP/guide/features) &nbsp;·&nbsp; [What's new](https://opensurface.github.io/SonosESP/changelog)
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![PlatformIO](https://img.shields.io/badge/PlatformIO-Ready-blue.svg)](https://platformio.org/)
 [![GitHub Downloads (all releases)](https://img.shields.io/github/downloads/OpenSurface/SonosESP/total?style=flat-square&logo=github&label=Downloads)](https://github.com/OpenSurface/SonosESP/releases)
 [![GitHub Release](https://img.shields.io/github/v/release/OpenSurface/SonosESP?style=flat-square&logo=github&label=Latest%20Release)](https://github.com/OpenSurface/SonosESP/releases/latest)
 [![GitHub Stars](https://img.shields.io/github/stars/OpenSurface/SonosESP?style=flat-square&logo=github&label=Stars)](https://github.com/OpenSurface/SonosESP/stargazers)
@@ -148,7 +147,7 @@ SonosESP runs on two GUITION touchscreen boards. Both run it from the same code,
 | **Part number to search for** | **JC4880P443C** (sold as 4.3"; you may also see JC4880P443C_I_W) | **JC1060P470C** (also listed as JC1060P470C_I_W_Y) |
 | **Screen** | 800×480 | 1024×600 |
 | **Size** | The compact one | A bigger screen |
-| **Builds** | Revision v1.x or older, and Revision v3.x | Board V1 or V2, and Board V3 (P4V3X) |
+| **Choices in the installer** | Revision v1.x or older, or Revision v3.x | Board V1 or V2, or Board V3 (P4V3X) |
 | **Desk stand to print** | In [`3D_Files/`](3D_Files/) (STL and 3MF) | None in this repository |
 
 You also need:
@@ -192,23 +191,6 @@ More on choosing a board: [Hardware guide](https://opensurface.github.io/SonosES
 4. Plug the board in with your USB-C data cable. **If no port shows up, try the board's other USB-C port**: it has two and only one talks to a computer.
 5. Click **Connect and install**, pick the port, then choose **Install**. The installer offers to erase the board first. That is fine on a first install; if you are reinstalling and want to keep your settings, leave it unticked.
 6. Writing takes about a minute. Then the panel restarts (unplug it and plug it back in if it does not). The first boot can take up to 30 seconds before anything appears.
-
-<details>
-<summary><b>Flashing by hand with esptool</b></summary>
-
-The browser installer is the easy route, but you can also flash the files from the [latest release](https://github.com/OpenSurface/SonosESP/releases/latest). Rev 3.x boards use the `-r3` firmware **and** `bootloader-r3.bin`; `partitions.bin` and `boot_app0.bin` are shared.
-
-```bash
-esptool.py --chip esp32p4 --port <PORT> write_flash \
-  0x2000 bootloader.bin \
-  0x8000 partitions.bin \
-  0xe000 boot_app0.bin \
-  0x10000 firmware-4inch.bin      # or firmware-7inch.bin, or the -r3 versions
-```
-
-Do not leave out `boot_app0.bin`: without it, a board that was updated over the air keeps booting the old version. Releases up to v2.4.0 did not include it, so for those take it from <https://opensurface.github.io/SonosESP/boot_app0.bin>. The [install guide](https://opensurface.github.io/SonosESP/guide/install) has more.
-
-</details>
 
 ## First-time setup
 
@@ -345,32 +327,68 @@ Everything else the panel fetches (lyrics, weather, clock photos, album art and 
 
 ## FAQ
 
-**Do I need to solder or write code?**
+<details>
+<summary><b>Do I need to solder or write code?</b></summary>
+
 No. The GUITION boards are complete touchscreens with a USB-C port. You install SonosESP from your browser and set it up on the screen.
 
-**Does it need my Sonos or Spotify login?**
+</details>
+
+<details>
+<summary><b>Does it need my Sonos or Spotify login?</b></summary>
+
 No. It controls your speakers over your home network, and your Sonos Favorites and playlists play because the speakers already hold the logins. There is no catalogue search on the panel.
 
-**Which build do I pick?**
+</details>
+
+<details>
+<summary><b>Which build do I pick?</b></summary>
+
 On the 4-inch, *Revision v1.x or older* unless you know you have a v3.x chip. On the 7-inch, go by the board sticker: *Board V1 or V2*, or *Board V3 (P4V3X)* if it says "-V3". If the backlight never comes on, install the other build; nothing is harmed. After that, updates choose correctly by themselves.
 
-**Why can't it see my Wi-Fi or my speakers?**
+</details>
+
+<details>
+<summary><b>Why can't it see my Wi-Fi or my speakers?</b></summary>
+
 The panel only does 2.4 GHz, it cannot join hidden networks or ones with a sign-in page (captive portals), and it has to be on the same network as your Sonos. Guest networks and "client isolation" router settings block it from finding speakers.
 
-**Will updating wipe my settings?**
+</details>
+
+<details>
+<summary><b>Will updating wipe my settings?</b></summary>
+
 No. Wi-Fi, speakers and every setting survive updates and restarts. They are only cleared if you erase the board, for example by ticking the erase option when reinstalling from the browser.
 
-**What can't it do yet?**
+</details>
+
+<details>
+<summary><b>What can't it do yet?</b></summary>
+
 There are no alarms, no EQ (bass, treble, loudness), no soundbar Night Sound or speech enhancement, no crossfade and no catalogue search. The Ethernet port on the 7-inch board is not used, and the panel cannot yet show its own battery level.
 
-**Can the clock stay up while music plays?**
+</details>
+
+<details>
+<summary><b>Can the clock stay up while music plays?</b></summary>
+
 Yes. Every face can show the track and play controls. Set **Settings → Clock → Show the clock** to *Always*, and **After** to 1 minute for a panel that rests on the clock.
 
-**Is the screen in other languages?**
+</details>
+
+<details>
+<summary><b>Is the screen in other languages?</b></summary>
+
 The menus are in English. Song titles and artists with accented Western and Central European letters display correctly; Vietnamese, Cyrillic, Greek, Chinese, Japanese, Korean and right-to-left scripts are not covered yet.
 
-**Can I put it on a shelf or a wall?**
+</details>
+
+<details>
+<summary><b>Can I put it on a shelf or a wall?</b></summary>
+
 Anywhere a USB-C cable can reach: the panel is powered over USB-C. For the 4-inch there is a 3D-printable desk stand in [`3D_Files/`](3D_Files/) (STL and 3MF).
+
+</details>
 
 ## Troubleshooting
 
@@ -384,25 +402,9 @@ The ones that catch people out most often:
 
 Still stuck? [Open an issue](https://github.com/OpenSurface/SonosESP/issues) and say which panel you have and which version it runs (it is shown at the top of **Settings → System**, and **About** there shows the screen size).
 
-## Building from source
+## Under the hood
 
-You only need this if you want to change the code. SonosESP is a [PlatformIO](https://platformio.org/) project with one build per board:
-
-| Board | PlatformIO environment |
-|---|---|
-| 4-inch, ESP32-P4 v1.x | `esp32_4inch` |
-| 4-inch, ESP32-P4 v3.x | `esp32_4inch_r3` |
-| 7-inch, Board V1 or V2 | `esp32_7inch` |
-| 7-inch, Board V3 (P4V3X) | `esp32_7inch_r3` |
-
-```bash
-git clone https://github.com/OpenSurface/SonosESP.git
-cd SonosESP
-pio run -e esp32_4inch -t upload      # pick the environment for your board
-pio device monitor -b 115200          # serial log
-```
-
-The firmware you install does not read the serial port. The screenshot command and the other bench commands are only in development builds, `esp32_4inch_dev` and `esp32_7inch_dev`, which are never released. See [docs/SCREENSHOT.md](docs/SCREENSHOT.md).
+SonosESP is open-source firmware that runs entirely on the panel. It finds and controls your speakers on your own network, and nothing sits between the two.
 
 <details>
 <summary><b>How it works</b></summary>
@@ -413,8 +415,6 @@ The firmware you install does not read the serial port. The screenshot command a
 - **Images:** the ESP32-P4's hardware JPEG decoder, with software PNG and progressive-JPEG fallback and fixed-point bilinear scaling.
 - **Memory:** PSRAM holds artwork, lyrics and photo buffers; internal RAM is kept for Wi-Fi and TLS.
 - **Reliability:** network access is serialised behind layered defences for SDIO, the link between the main chip and the Wi-Fi chip, and updates run a trial boot with automatic rollback.
-
-Release process: [RELEASE.md](RELEASE.md).
 
 </details>
 
