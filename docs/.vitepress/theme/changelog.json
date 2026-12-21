@@ -93,6 +93,11 @@
         "tag": "fix",
         "lead": "Lyrics no longer use up memory over a long session.",
         "text": "Every song that came with lyrics left a little memory in use. Over many hours of music that could end in a missing cover or a short Wi-Fi reconnect. The memory is now given back after each song."
+      },
+      {
+        "tag": "fix",
+        "lead": "A panel waiting for its speaker no longer uses up memory.",
+        "text": "While the remembered speaker was switched off or out of reach, the panel used a little more memory every ten seconds. It now stays level until the speaker is back."
       }
     ]
   },

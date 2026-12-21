@@ -1047,9 +1047,21 @@ void checkWiFiReconnect() {
 // startTasks() may touch flash, both of which assert if the calling stack is in PSRAM.
 // Self-deletes when done; deferred_discovery_running gates re-entry.
 static void deferredDiscoveryTask(void* /*param*/) {
-    // (Re)start NTP sync now that we have connectivity
-    configTime(0, 0, "pool.ntp.org", "time.nist.gov");
-    clockTzApply();
+    // Start NTP sync now that we have connectivity: once per boot, not on every
+    // run. This task is spawned again every WIFI_CHECK_INTERVAL_MS for as long
+    // as no speaker is loaded (speaker off, unreachable, or no room chosen
+    // yet), and each configTime() + clockTzApply() pair leaves a TZ string
+    // behind: configTime() sets "UTC0DST0", clockTzApply() then sets the real
+    // zone, and newlib's setenv() allocates a new block whenever the new value
+    // is longer than the one in place and never frees the old one. That was a
+    // few dozen bytes of internal RAM every 10 s, with no end. SNTP keeps
+    // polling by itself once started, so starting it again bought nothing.
+    static bool ntp_started = false;
+    if (!ntp_started) {
+        ntp_started = true;
+        configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+        clockTzApply();
+    }
     // A room picked in Rooms on this boot (the first-run flow, or a search after
     // Wi-Fi was down at boot) has already selected a speaker and started the
     // Sonos tasks, but only this task ever set sonos_started. Loading the cache
