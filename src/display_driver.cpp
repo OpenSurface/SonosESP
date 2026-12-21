@@ -1,6 +1,6 @@
 #include "display_driver.h"
 #include "config.h"
-#include "screenshot.h"
+#include "dev_tools.h"
 
 // Defined in ui_globals.cpp, loaded from NVS in setup() before display_init().
 // Declared here rather than pulling in ui_common.h, which would drag the whole
@@ -440,7 +440,7 @@ void display_flush(lv_display_t *disp_drv, const lv_area_t *area, uint8_t *px_ma
     // drawn, so a pending screenshot takes all of it.
     if (lv_display_flush_is_last(disp_drv)) {
         const lv_area_t full = {0, 0, DISPLAY_WIDTH - 1, DISPLAY_HEIGHT - 1};
-        screenshotCaptureHook(px_map, &full);
+        devScreenshotCaptureHook(px_map, &full);
     }
     lv_display_flush_ready(disp_drv);
 }
@@ -454,7 +454,7 @@ void display_flush(lv_display_t *disp_drv, const lv_area_t *area, uint8_t *px_ma
     // Grab the frame for a pending screenshot before it is rotated: px_map is
     // the landscape frame LVGL drew, rotate_buf is the portrait panel version
     // which would come out sideways. No-op unless one has been requested.
-    screenshotCaptureHook(px_map, area);
+    devScreenshotCaptureHook(px_map, area);
 
     // Rotate the entire frame from landscape 800x480 to portrait 480x800 for panel
     // Panel DPI is now configured for 480×800 portrait
@@ -561,7 +561,7 @@ void display_flush(lv_display_t *disp_drv, const lv_area_t *area, uint8_t *px_ma
         return;
     }
 
-    screenshotCaptureHook(px_map, area);
+    devScreenshotCaptureHook(px_map, area);
 
 #if DISPLAY_PERF_TRACE
     const int64_t t0 = esp_timer_get_time();

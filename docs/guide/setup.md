@@ -24,9 +24,9 @@ Here is what to expect:
   **Wi-Fi** and **Speakers**. On a fresh install, Wi-Fi says **Not configured**
   and Speakers says **Waiting for network**. That's normal.
 - Then, on the Aura player, the panel shows **Wi-Fi is not set up** and
-  **Connect the panel to the same Wi-Fi as your Sonos speakers.** It no longer
-  waits about 20 seconds for a network that cannot be there, so this comes up
-  within a few seconds. Under it are **Set up Wi-Fi** and **Wi-Fi settings**.
+  **Connect the panel to the same Wi-Fi as your Sonos speakers.** The panel
+  does not wait for a network that cannot be there, so this comes up within a
+  few seconds. Under it are **Set up Wi-Fi** and **Wi-Fi settings**.
 
 The next step is **Set up Wi-Fi**. If the panel has a Wi-Fi saved but cannot
 join it, the screen says **Wi-Fi is not connected** instead, and the main

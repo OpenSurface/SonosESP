@@ -10,6 +10,15 @@ next: false
 Real screenshots for the README and the docs site, instead of photographing the
 panel with a phone.
 
+The screenshot command is in development builds only. The firmware people
+install does not read the serial port, so flash a dev build first:
+
+```
+pio run -e esp32_4inch_dev -t upload      # or esp32_7inch_dev
+```
+
+Then:
+
 ```
 pip install pyserial pillow
 python tools/screenshot.py COM9 docs/public/shots/player.png
@@ -37,22 +46,16 @@ assemble a GIF:
 python tools/capture_tour.py COM9 --gif tour.gif
 ```
 
-On release firmware it prompts before each shot so you can navigate there:
-Enter to capture, `s` to skip, `r` to retake the last one. `--only
-player,queue,rooms` captures a subset. On a development build (below), `--nav`
-makes it drive the panel itself with the `nav` commands, with no prompts.
+It prompts before each shot so you can navigate there: Enter to capture, `s` to
+skip, `r` to retake the last one. `--only player,queue,rooms` captures a
+subset. With `--nav` it drives the panel itself with the `nav` commands
+(below), with no prompts.
 
-## Driving the panel from serial (development builds)
+## Driving the panel from serial
 
-Since 2.5.0 there is a `nav` command for development builds only, so every
-Aura screen can be captured without tapping through the UI. It is compiled out
-of release firmware. Build with `AURA_DEV_NAV` set:
-
-```
-PLATFORMIO_BUILD_FLAGS="-DAURA_DEV_NAV=1" pio run -e esp32_4inch -t upload
-```
-
-Then type a command on the serial port before `screenshot`:
+A development build also has a `nav` command, so every Aura screen can be
+captured without tapping through the UI. Type a command on the serial port
+before `screenshot`:
 
 | Command | Shows |
 |---|---|
@@ -75,6 +78,8 @@ Then type a command on the serial port before `screenshot`:
 | `nav toast` | The *Version 2.5.0 is ready* popup |
 | `nav bar rooms N` · `nav bar check N` | A search or update-check button frozen at N% |
 | `nav scan` · `nav do wifiscan` · `nav do check` | Run the real speaker search, Wi-Fi scan or update check |
+| `nav tap X Y` | A click on whatever is at that point of the screen, drawers and popups first. For the pages no other command reaches |
+| `nav scroll X Y DY` | Scroll the page or list under that point down by DY pixels (negative goes back up) |
 
 Every `nav` setting lives in memory only. Opening the serial port resets the
 panel on some boards, and the settings go with it, so send a batch's commands

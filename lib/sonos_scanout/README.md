@@ -127,7 +127,9 @@ gate-checked in CI but has not run on rev3 hardware.
   Before dispatching a nightly from a branch whose workflows predate that,
   run it by hand on all four ELFs.
 - Boot log: `[SCANOUT] cache_safe_irqs=1 control_internal=1`.
-- Serial `scanout` prints the counters; `scanout nvs` runs an NVS write burst
+- In a dev build (`pio run -e esp32_4inch_dev` or `esp32_7inch_dev`, see
+  `src/dev/README.md`; the firmware people install has no serial commands):
+  serial `scanout` prints the counters; `scanout nvs` runs an NVS write burst
   and reports underruns and the worst frame gap during it; `scanout erase`
   erases 4 x 64 KB blocks at the end of the inactive OTA slot (refusing if a
   valid image there reaches that far, or during an OTA) and reports the same,

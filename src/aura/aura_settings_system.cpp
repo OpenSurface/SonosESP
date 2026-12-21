@@ -723,14 +723,14 @@ void auraOpenUpdate(void) {
 }
 
 #if AURA_DEV_NAV
-// `nav do check` (aura_devnav.cpp): the Check now button, pressed from serial.
+// `nav do check` (src/dev/devnav.cpp): the Check now button, pressed from serial.
 void auraSysDevCheck(void) {
     if (lv_screen_active() != s_scr) asLoad(s_scr);
     lv_refr_now(NULL);
     sysCheck(nullptr);
 }
 
-// `nav about` (aura_devnav.cpp): System > About, for a capture.
+// `nav about` (src/dev/devnav.cpp): System > About, for a capture.
 void auraSysDevAbout(void) {
     asLoad(s_ab_scr);
 }

@@ -14,6 +14,7 @@
 #include "ui_theme.h"
 #include "ui_network_guard.h"
 #include "clock_screen.h"   // clock_state - see requestAlbumArt()
+#include "dev_tools.h"      // devTraceArt*, DEV_TRACE: memory trace, dev-tools builds only
 #include <lwip/sockets.h>   // lwip_setsockopt / SO_RCVBUF
 #include <lwip/netdb.h>     // getaddrinfo / freeaddrinfo (for artPreConnectHTTP)
 #include <PNGdec.h>
@@ -175,26 +176,6 @@ static WiFiClient artPreConnectHTTP(const char* url, int timeout_ms) {
     lwip_setsockopt(sockfd, SOL_SOCKET, SO_RCVBUF, &rcvbuf, sizeof(rcvbuf));
 
     return WiFiClient(sockfd);  // NetworkClient(int fd) — marks as _connected=true
-}
-// ─────────────────────────────────────────────────────────────────────────────
-
-// ── Diagnostic logging helpers ────────────────────────────────────────────────
-static void artLogSDIO(const char* tag) {
-    unsigned long now = millis();
-    Serial.printf("[ART/%s] SDIO: 500=%ldms net=%ldms https=%ldms q=%ldms art_end=%ldms adlp=%d\n", tag,
-        last_transient_500_ms    ? (long)(now - last_transient_500_ms)    : -1L,
-        last_network_end_ms      ? (long)(now - last_network_end_ms)      : -1L,
-        last_https_end_ms        ? (long)(now - last_https_end_ms)        : -1L,
-        last_queue_fetch_time    ? (long)(now - last_queue_fetch_time)    : -1L,
-        last_art_download_end_ms ? (long)(now - last_art_download_end_ms) : -1L,
-        (int)art_download_in_progress);
-}
-static void artLogMem(const char* tag) {
-    Serial.printf("[ART/%s] MEM: heap=%u dma=%u psram=%u stk=%u\n", tag,
-        heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
-        heap_caps_get_free_size(MALLOC_CAP_DMA),
-        heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
-        uxTaskGetStackHighWaterMark(NULL));
 }
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -1419,8 +1400,8 @@ void albumArtTask(void* param) {
                 art_download_in_progress = true;
                 // Read DMA ONCE: same value used for the log and the check (TOCTOU fix).
                 size_t dma_snap = heap_caps_get_free_size(MALLOC_CAP_DMA);
-                artLogSDIO("flag-set");
-                Serial.printf("[ART/flag-set] MEM: heap=%u dma=%u psram=%u stk=%u\n",
+                devTraceArtSdio("flag-set");
+                DEV_TRACE("[ART/flag-set] MEM: heap=%u dma=%u psram=%u stk=%u\n",
                     heap_caps_get_free_size(MALLOC_CAP_DEFAULT), (unsigned)dma_snap,
                     heap_caps_get_free_size(MALLOC_CAP_SPIRAM), uxTaskGetStackHighWaterMark(NULL));
                 // Count consecutive DMA-too-low aborts across ANY URL.
@@ -1491,16 +1472,18 @@ void albumArtTask(void* param) {
                 dma_fail_count = 0;  // DMA healthy — reset consecutive failure counter
 
                 // Acquire network mutex (all network activity serialized)
-                uint32_t t_mutex_start = millis();
+#if SONOS_DEV_TOOLS
+                uint32_t t_mutex_start = millis();   // for the [ART/mutex] trace only
+#endif
                 mutex_acquired = xSemaphoreTake(network_mutex, pdMS_TO_TICKS(NETWORK_MUTEX_TIMEOUT_ART_MS));
                 if (!mutex_acquired) {
                     Serial.println("[ART] Failed to acquire network mutex - skipping download");
                 }
 
                 if (mutex_acquired) {
-                    Serial.printf("[ART/mutex] acquired after %lums\n", millis() - t_mutex_start);
-                    artLogMem("mutex");
-                    artLogSDIO("mutex");
+                    DEV_TRACE("[ART/mutex] acquired after %lums\n", millis() - t_mutex_start);
+                    devTraceArtMem("mutex");
+                    devTraceArtSdio("mutex");
                     // ABORT CHECK: If track changed while waiting for mutex, bail out immediately
                     if (art_abort_download) {
                         Serial.println("[ART] Track changed while waiting for mutex - skipping");
@@ -1641,9 +1624,11 @@ void albumArtTask(void* param) {
                     // plus ART_READ_STALL_MS again in the main loop.
                     uint32_t t_last_data = millis();
                     if (!jpgBuf) Serial.println("[ART] art_jpgbuf unavailable — full drain disabled");
-                    size_t dma_pre_get = heap_caps_get_free_size(MALLOC_CAP_DMA);
-                    artLogMem("pre-GET");
-                    artLogSDIO("pre-GET");
+#if SONOS_DEV_TOOLS
+                    size_t dma_pre_get = heap_caps_get_free_size(MALLOC_CAP_DMA);   // for the [ART/burst] trace only
+#endif
+                    devTraceArtMem("pre-GET");
+                    devTraceArtSdio("pre-GET");
                     uint32_t t_get = millis();
                     int code = http.GET();
                     t_last_data = millis();  // the stall clock starts with the response, not the request
@@ -1726,13 +1711,13 @@ void albumArtTask(void* param) {
                     } else {
                         Serial.println("[ART] Downloading album art: unknown length");
                     }
-                    artLogMem("dl-start");
+                    devTraceArtMem("dl-start");
                     // DL-start DMA check — after pre-drain, burst pbufs should be freed.
                     // If DMA still low (pre-drain insufficient or alloc failed), abort.
                     size_t dma_dl_start = heap_caps_get_free_size(MALLOC_CAP_DMA);
-                    Serial.printf("[ART/burst] pre-GET=%u dl-start=%u burst=%u bytes\n",
-                                  (unsigned)dma_pre_get, (unsigned)dma_dl_start,
-                                  dma_pre_get > dma_dl_start ? (unsigned)(dma_pre_get - dma_dl_start) : 0u);
+                    DEV_TRACE("[ART/burst] pre-GET=%u dl-start=%u burst=%u bytes\n",
+                              (unsigned)dma_pre_get, (unsigned)dma_dl_start,
+                              dma_pre_get > dma_dl_start ? (unsigned)(dma_pre_get - dma_dl_start) : 0u);
                     if (dma_dl_start < ART_TCP_RCVBUF_DL_SAFETY || !jpgBuf) {
                         if (!jpgBuf)
                             Serial.println("[ART] art_jpgbuf unavailable — aborting");
@@ -2016,7 +2001,7 @@ void albumArtTask(void* param) {
                             // lwIP auto-ACKs server FIN → we enter CLOSE_WAIT. After decode/scale, http.end()
                             // sends our FIN → LAST_ACK → CLOSED. Server enters TIME_WAIT, not us → zero DMA
                             // cost on P4 side per art download.
-                            artLogMem("post-close");
+                            devTraceArtMem("post-close");
 
                             // ── Dechunk if needed ─────────────────────────────
                             // Sonos getaa at :1400 returns chunked encoding for
@@ -2039,10 +2024,10 @@ void albumArtTask(void* param) {
                                               jpgBuf[4],  jpgBuf[5],  jpgBuf[6],  jpgBuf[7],
                                               jpgBuf[8],  jpgBuf[9],  jpgBuf[10], jpgBuf[11]);
                             }
-                            artLogMem("pre-decode");  // DMA before HW JPEG alloc (expect ~90KB)
+                            devTraceArtMem("pre-decode");  // DMA before HW JPEG alloc (expect ~90KB)
                             DecodeResult dec = decodeToRGB565(jpgBuf, (size_t)read,
                                                               isJPEG, isPNG);
-                            artLogMem("post-decode");  // DMA after decode — delta shows JPEG DMA cost
+                            devTraceArtMem("post-decode");  // DMA after decode — delta shows JPEG DMA cost
                             if (dec.ok) {
                                 displayArt(dec, url);
                                 heap_caps_free(dec.pixels);
@@ -2161,7 +2146,7 @@ void albumArtTask(void* param) {
                         // For HTTPS: also stop secure_client to free TLS DMA session buffers.
                         http.end();
                         if (use_https) secure_client.stop();
-                        artLogMem("post-close");
+                        devTraceArtMem("post-close");
 
                         // Drain delay: local HTTP needs 200ms for final ACK exchange, HTTPS needs 500ms.
                         vTaskDelay(pdMS_TO_TICKS(use_https ? SDIO_HTTPS_TCP_CLOSE_MS : SDIO_TCP_CLOSE_MS));

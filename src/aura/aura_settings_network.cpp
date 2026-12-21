@@ -417,7 +417,7 @@ void auraOpenWifiSetup(void) {
 }
 
 #if AURA_DEV_NAV
-// `nav do wifiscan` (aura_devnav.cpp): open Wi-Fi networks and run a real scan,
+// `nav do wifiscan` (src/dev/devnav.cpp): open Wi-Fi networks and run a real scan,
 // so the bar can be checked on the bench without a finger.
 void auraNetDevScan(void) {
     asLoad(s_wl_scr);

@@ -1157,7 +1157,7 @@ void createClockScreen() {
 }
 
 #if AURA_DEV_NAV
-// `nav fakephoto` (aura_devnav.cpp): a synthetic dusk photo, no network, so the
+// `nav fakephoto` (src/dev/devnav.cpp): a synthetic dusk photo, no network, so the
 // photo states of every face can be captured deterministically. A dark sky, a
 // bright band across the middle (y 160-240 in design rows: the hard case for a
 // scrim) and a dark lower third. CLOCK_ACTIVE picks it up like a real photo.

@@ -63,7 +63,7 @@ Paste serial logs here
 ```
 
 ## Screenshots
-<!-- If applicable. tools/screenshot.py grabs a real screenshot over serial; see docs/SCREENSHOT.md -->
+<!-- If applicable. tools/screenshot.py grabs a real screenshot over serial from a dev build; see docs/SCREENSHOT.md -->
 
 ## Memory Impact
 <!-- If you modified code that affects memory usage. `pio run` prints RAM and Flash usage at the end of a build. -->

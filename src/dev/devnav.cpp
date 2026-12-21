@@ -1,7 +1,7 @@
 /**
- * Dev-only serial navigation, so every Aura screen can be screenshotted with
- * tools/screenshot.py without tapping through the UI. COMPILED OUT unless the
- * build sets -DAURA_DEV_NAV=1 (e.g. PLATFORMIO_BUILD_FLAGS="-DAURA_DEV_NAV=1"):
+ * Serial navigation, so every Aura screen can be screenshotted with
+ * tools/screenshot.py without tapping through the UI. Dev-tools builds only
+ * (pio run -e esp32_4inch_dev), where AURA_DEV_NAV is 1:
  * the project does not ship a remote-navigation surface (tools/capture_tour.py).
  *
  *   nav player | rooms | queue | sleep | library | update | set <0-5> | clock
@@ -10,6 +10,8 @@
  *       | toast (the "new version" popup, as a background check would raise it)
  *       | do wifiscan | do check (run the real Wi-Fi scan / update check)
  *       | lyr 0|1 (lyrics over the cover, not saved)
+ *       | tap X Y (a click on whatever is at that point, drawers first)
+ *       | scroll X Y DY (the page or list under that point, down by DY px)
  *   Clock faces (nothing below writes NVS):
  *       | face <id or N> (the clock face, rebuilt in place when the clock is up)
  *       | clockopt <id> <player 0|1> <weather 0|1> <photo 0|1> <low 0|1>
@@ -19,7 +21,7 @@
  *       | fakephoto (a synthetic photo, no network)
  *       | clock (opens the clock; when it is already up, re-applies the face at once)
  *
- * Runs on the LVGL thread (screenshotPoll), so screen loads are legal here.
+ * Runs on the LVGL thread (devToolsPoll), so screen loads are legal here.
  */
 #include "aura_devnav.h"
 
@@ -159,6 +161,36 @@ bool auraDevNavCommand(const char* cmd) {
     else if (!strcmp(a, "toast"))   { updateToastHide(); updateToastShow(FIRMWARE_VERSION); }
     else if (!strncmp(a, "bar check ", 10)) {
         if (btn_check_update) auraPillProgress(btn_check_update, atoi(a + 10));
+    }
+    else if (!strncmp(a, "tap ", 4)) {
+        // A click on whatever is under (x, y), for the screens no other
+        // command reaches (a sub-page, a row's own button). Drawers and
+        // popups sit on the top layer, so that is searched first. It sends
+        // the click only: no press, drag or swipe.
+        int x = 0, y = 0;
+        if (sscanf(a + 4, "%d %d", &x, &y) == 2) {
+            lv_point_t p = { (int32_t)x, (int32_t)y };
+            lv_obj_t* o = lv_indev_search_obj(lv_layer_top(), &p);
+            if (!o) o = lv_indev_search_obj(lv_screen_active(), &p);
+            if (o) lv_obj_send_event(o, LV_EVENT_CLICKED, NULL);
+            Serial.printf("[nav] tap %d,%d: %s\n", x, y, o ? "clicked" : "nothing there");
+        }
+    }
+    else if (!strncmp(a, "scroll ", 7)) {
+        // Scroll the list or page under (x, y) down by dy pixels (negative =
+        // back up), for the rows below the fold.
+        int x = 0, y = 0, dy = 0;
+        if (sscanf(a + 7, "%d %d %d", &x, &y, &dy) == 3) {
+            lv_point_t p = { (int32_t)x, (int32_t)y };
+            lv_obj_t* o = lv_indev_search_obj(lv_layer_top(), &p);
+            if (!o) o = lv_indev_search_obj(lv_screen_active(), &p);
+            while (o && !(lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) &&
+                          (lv_obj_get_scroll_top(o) > 0 || lv_obj_get_scroll_bottom(o) > 0))) {
+                o = lv_obj_get_parent(o);
+            }
+            if (o) lv_obj_scroll_by_bounded(o, 0, -dy, LV_ANIM_OFF);
+            Serial.printf("[nav] scroll %d: %s\n", dy, o ? "moved" : "nothing scrolls there");
+        }
     }
     else if (!strncmp(a, "theme ", 6)) {
         int t = atoi(a + 6);

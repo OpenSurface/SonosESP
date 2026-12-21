@@ -64,7 +64,7 @@ You can pin up to six of your favourites, so the ones you play most are one tap
 away.
 
 1. Open **Library**, then **Favorites**.
-2. Each favourite that plays has a star just left of its play button. Tap the
+2. Each favourite that plays has a star near the right end of its row. Tap the
    star to pin it. It turns the accent colour. Tap it again to unpin. Favourites
    that open a folder have no star.
 3. A seventh pin is refused with **Up to 6 pins. Unpin one first.**
@@ -81,12 +81,13 @@ Pins show in two places:
 Tap a pin and the panel reads your Favorites list from the speaker, finds that
 favourite and starts it. It shows **Starting playback** meanwhile.
 
-A pin keeps only the favourite's name, and it finds the favourite again by
-name each time. If you rename or delete it in the Sonos app, the panel says
-**No longer in your favorites. Unpinned.** and plays nothing. If the favourite
-has dropped too far down a very long list, you get **Too far down your
-favorites** and the pin stays. If the speaker does not answer, the pin stays
-too. Pins are kept through restarts and updates.
+A pin keeps only the favourite's name and its place in the list, and it finds
+the favourite again by name each time. If you rename or delete it in the Sonos
+app, the panel says **No longer in your favorites. Unpinned.** and plays
+nothing. If the favourite has dropped past the first 200 in a very long list,
+you get **Too far down your favorites** and the pin stays. If the speaker does
+not answer, you get **The speaker did not answer** and the pin stays too. Pins
+are kept through restarts and updates.
 
 ## Add to queue and Play next
 

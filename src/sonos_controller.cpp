@@ -10,6 +10,7 @@
 #include "title_tidy.h"       // displayTrack rules under host test (test/test_title_tidy)
 #include "config.h"
 #include "ui_network_guard.h"
+#include "dev_tools.h"      // DEV_TRACE: dev-tools builds only
 #include <HTTPClient.h>
 #include <esp_task_wdt.h>   // waitForQueueToFill() feeds the UI task watchdog
 #include "lvgl.h"
@@ -2292,8 +2293,8 @@ void SonosController::processCommand(CommandRequest_t* cmd) {
         }
 
         case CMD_PLAY_QUEUE_ITEM: {
-            Serial.printf("[CMD] PLAY_QUEUE_ITEM: track=%d | heap=%u dma=%u\n",
-                cmd->value,
+            Serial.printf("[CMD] PLAY_QUEUE_ITEM: track=%d\n", cmd->value);
+            DEV_TRACE("[CMD] PLAY_QUEUE_ITEM MEM: heap=%u dma=%u\n",
                 heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
                 heap_caps_get_free_size(MALLOC_CAP_DMA));
             art_download_in_progress = true;  // same race fix: suppress polling during Seek+Play+settle
@@ -2520,17 +2521,19 @@ void SonosController::pollingTaskFunction(void* param) {
                 // Art downloading (or post-download residue): skip ALL SOAPs, short sleep.
                 if (art_download_in_progress || clock_photo_in_progress ||
                     post_download || track_settling) {
+#if SONOS_DEV_TOOLS
                     static unsigned long last_poll_skip_log = 0;
                     if (millis() - last_poll_skip_log > 2000) {
                         // photo= is in this log deliberately: the last two
                         // suppression bugs were diagnosed from this line, and
                         // without it a bench log cannot say which flag is
                         // holding polling down.
-                        Serial.printf("[POLL] Skip: art_dl=%d photo=%d post_dl=%d settling=%d\n",
+                        DEV_TRACE("[POLL] Skip: art_dl=%d photo=%d post_dl=%d settling=%d\n",
                             (int)art_download_in_progress, (int)clock_photo_in_progress,
                             (int)post_download, (int)track_settling);
                         last_poll_skip_log = millis();
                     }
+#endif
                     vTaskDelay(pdMS_TO_TICKS(track_settling ? 1000 : POLL_BASE_INTERVAL_MS));
                     continue;
                 }

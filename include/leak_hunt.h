@@ -1,4 +1,5 @@
-// Bench-only memory leak hunt (src/leak_hunt.cpp). Off unless -DDEBUG_LEAK_HUNT=1.
+// Bench-only memory leak hunt (src/dev/leak_hunt.cpp). Off unless a dev-tools
+// build also sets -DDEBUG_LEAK_HUNT=1 (config.h).
 #ifndef LEAK_HUNT_H
 #define LEAK_HUNT_H
 

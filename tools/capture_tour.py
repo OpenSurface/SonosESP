@@ -4,17 +4,18 @@
     python tools/capture_tour.py COM9
     python tools/capture_tour.py COM9 --gif tour.gif
     python tools/capture_tour.py COM9 --only player,queue,rooms
-    python tools/capture_tour.py COM9 --nav          # AURA_DEV_NAV builds only
+    python tools/capture_tour.py COM9 --nav          # drives the panel itself
+
+Needs a dev build on the panel: the screenshot and `nav` commands are left out
+of the firmware people install (src/dev/README.md).
+    pio run -e esp32_4inch_dev -t upload             # or esp32_7inch_dev
 
 Prompts for each screen, waits for you to navigate there, then captures it over
 the serial port using the same protocol as tools/screenshot.py. Press Enter to
 shoot, 's' to skip a screen, 'r' to retake the last one.
 
 With --nav the tour drives itself: before each shot it sends the screen's
-`nav ...` command (src/aura/aura_devnav.cpp) and waits for it to settle. That
-command is COMPILED OUT of release firmware, so --nav needs a dev build:
-    PLATFORMIO_BUILD_FLAGS="-DAURA_DEV_NAV=1" pio run -e esp32_4inch
-On a release build, leave --nav off and tap through the prompts.
+`nav ...` command (src/dev/devnav.cpp) and waits for it to settle.
 
 Requires: pyserial, Pillow.  (pip install pyserial pillow)
 """
@@ -166,7 +167,7 @@ def main():
                     help="comma-separated screen names to capture, e.g. player,queue")
     ap.add_argument("--nav", action="store_true",
                     help="drive the panel with `nav` commands instead of prompting "
-                         "(AURA_DEV_NAV builds only)")
+                         "(a dev build has them, as it has the screenshot command)")
     args = ap.parse_args()
 
     tour = TOUR

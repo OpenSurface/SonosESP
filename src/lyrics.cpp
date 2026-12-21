@@ -8,6 +8,7 @@
 #include "ui_common.h"
 #include "config.h"
 #include "ui_network_guard.h"
+#include "dev_tools.h"   // DEV_TRACE: step-by-step memory trace, dev-tools builds only
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <ArduinoJson.h>
@@ -185,8 +186,10 @@ static void lyricsFetch(void) {
 
         // Wait for art download to finish before HTTP fetch (concurrent art + lyrics overflows pkt_rxbuff)
         {
+#if SONOS_DEV_TOOLS
             unsigned long _now = millis();
-            Serial.printf("[LYRICS] PRE: art_dl=%d 500=%ldms net=%ldms art_end=%ldms heap=%u dma=%u stk=%u\n",
+#endif
+            DEV_TRACE("[LYRICS] PRE: art_dl=%d 500=%ldms net=%ldms art_end=%ldms heap=%u dma=%u stk=%u\n",
                 (int)art_download_in_progress,
                 last_transient_500_ms    ? (long)(_now - last_transient_500_ms)    : -1L,
                 last_network_end_ms      ? (long)(_now - last_network_end_ms)      : -1L,
@@ -234,14 +237,16 @@ static void lyricsFetch(void) {
         }
 
         // Acquire mutex (3s timeout — short so SOAP commands aren't blocked for long)
-        uint32_t t_lyr_mutex = millis();
+#if SONOS_DEV_TOOLS
+        uint32_t t_lyr_mutex = millis();   // for the trace line below only
+#endif
         if (!xSemaphoreTake(network_mutex, pdMS_TO_TICKS(3000))) {
             Serial.println("[LYRICS] Network busy, skipping fetch");
             lyrics_fetching = false;
             return;  // lyricsTaskFunc() ends the task
         }
 
-        Serial.printf("[LYRICS] Mutex acquired after %lums | heap=%u dma=%u\n",
+        DEV_TRACE("[LYRICS] Mutex acquired after %lums | heap=%u dma=%u\n",
             millis() - t_lyr_mutex,
             heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
             heap_caps_get_free_size(MALLOC_CAP_DMA));
@@ -289,7 +294,7 @@ static void lyricsFetch(void) {
         // vs ~32KB if kept static. Critical: with static + setReuse the TLS record buffers are
         // never released → session DMA floor drops ~32KB extra → Song 2+ pre-GET too low → crash.
         {
-            Serial.printf("[LYRICS] HTTPS open → lrclib.net | heap=%u dma=%u\n",
+            DEV_TRACE("[LYRICS] HTTPS open → lrclib.net | heap=%u dma=%u\n",
                 heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
                 heap_caps_get_free_size(MALLOC_CAP_DMA));
             WiFiClientSecure client;
@@ -370,7 +375,7 @@ static void lyricsFetch(void) {
             client.stop();  // Explicitly free mbedTLS record buffers (~32KB DMA) before destructor.
                             // Without this, TLS in/out record buffers linger until scope exit but
                             // destructor ordering is non-deterministic vs. HTTPClient destruction.
-            Serial.printf("[LYRICS] HTTPS closed | heap=%u dma=%u\n",
+            DEV_TRACE("[LYRICS] HTTPS closed | heap=%u dma=%u\n",
                 heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
                 heap_caps_get_free_size(MALLOC_CAP_DMA));
         }  // WiFiClientSecure and HTTPClient destroyed here; TLS buffers already freed by stop()
@@ -379,7 +384,7 @@ static void lyricsFetch(void) {
         vTaskDelay(pdMS_TO_TICKS(SDIO_HTTPS_TCP_CLOSE_MS));  // drain TLS FIN-ACK
         last_network_end_ms = millis();
         last_https_end_ms   = millis();
-        Serial.printf("[LYRICS] Mutex releasing | heap=%u dma=%u\n",
+        DEV_TRACE("[LYRICS] Mutex releasing | heap=%u dma=%u\n",
             heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
             heap_caps_get_free_size(MALLOC_CAP_DMA));
         xSemaphoreGive(network_mutex);

@@ -1,6 +1,6 @@
 /**
- * Bench-only memory leak hunt. COMPILED OUT unless the build sets
- * -DDEBUG_LEAK_HUNT=1 (e.g. PLATFORMIO_BUILD_FLAGS="-DDEBUG_LEAK_HUNT=1").
+ * Bench-only memory leak hunt. Dev-tools builds only, and only when the build also sets
+ * -DDEBUG_LEAK_HUNT=1 (PLATFORMIO_BUILD_FLAGS="-DDEBUG_LEAK_HUNT=1" pio run -e esp32_4inch_dev).
  *
  * A track change does two network jobs: the cover download and the lyrics
  * fetch. A three-hour soak showed about 0.8 KB of internal memory gone per

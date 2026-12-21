@@ -1397,7 +1397,7 @@ void auraDrawersNotify(uint32_t what) {
 }
 
 #if AURA_DEV_NAV
-// `nav bar rooms N` (aura_devnav.cpp): freeze the search pill at N% so it can
+// `nav bar rooms N` (src/dev/devnav.cpp): freeze the search pill at N% so it can
 // be screenshotted; the real search blocks the thread the capture runs on.
 void auraRoomsDevBar(int pct) {
     if (rm_scan_lbl) auraPillProgress(lv_obj_get_parent(rm_scan_lbl), pct);

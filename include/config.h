@@ -11,6 +11,23 @@
 // =============================================================================
 #define SERIAL_BAUD_RATE        115200
 
+// Developer tools (src/dev/): the serial screenshot command, serial
+// navigation, the bench commands, the battery simulator and the memory trace
+// lines. NOT part of the firmware people install: the normal environments do
+// not compile src/dev/ at all (platformio.ini, build_src_filter), and every
+// call into it is an empty inline or macro (include/dev_tools.h).
+//
+// Build one of the dev environments to get them:
+//     pio run -e esp32_4inch_dev -t upload
+// They set SONOS_DEV_TOOLS=1 and add src/dev/ back. See src/dev/README.md.
+#ifndef SONOS_DEV_TOOLS
+#define SONOS_DEV_TOOLS         0
+#endif
+
+// Serial navigation (src/dev/devnav.cpp). On in every dev-tools build.
+#ifndef AURA_DEV_NAV
+#define AURA_DEV_NAV            SONOS_DEV_TOOLS
+#endif
 
 // Periodic DMA/heap telemetry: [HEAP], [STACK], [SOAP/DMA], [POLL/DMA],
 // [QUEUE/DMA]. Every few seconds, forever, on every device.
@@ -24,12 +41,14 @@
 //
 // Turn it on when actually chasing a DMA or heap problem; the per-event logs
 // (discovery, art, OTA, SOAP errors) are unaffected and stay on.
-// -DDEBUG_DMA_TELEMETRY=1 on the command line turns it on for one bench build.
+// Dev-tools builds only: add -DDEBUG_DMA_TELEMETRY=1 to a dev environment,
+// e.g. PLATFORMIO_BUILD_FLAGS="-DDEBUG_DMA_TELEMETRY=1" pio run -e esp32_4inch_dev
 #ifndef DEBUG_DMA_TELEMETRY
 #define DEBUG_DMA_TELEMETRY     0
 #endif
 
-// Bench only: -DDEBUG_LEAK_HUNT=1 builds src/leak_hunt.cpp, which downloads the
+// Bench only, dev-tools builds only: -DDEBUG_LEAK_HUNT=1 on a dev environment
+// builds the body of src/dev/leak_hunt.cpp, which downloads the
 // cover on screen again and fetches the current song's lyrics again, each many
 // times in a row, and logs the settled free memory around every repeat
 // ([LEAK] lines). It finds which of the two steps of a track change keeps
@@ -861,5 +880,12 @@
 // =============================================================================
 #define WATCHDOG_TIMEOUT_SEC    30          // Watchdog timeout (device reboots if stuck)
 #define HEAP_LOG_INTERVAL_MS    60000       // Log heap status every 60 seconds
+
+// Every investigation switch needs a dev-tools build. This stops a stray -D on
+// a normal environment from putting bench code, or a command that listens on
+// the serial port, into firmware that could be released.
+#if !SONOS_DEV_TOOLS && (AURA_DEV_NAV || DEBUG_DMA_TELEMETRY || DEBUG_LEAK_HUNT || DISPLAY_PERF_TRACE)
+#error "AURA_DEV_NAV, DEBUG_DMA_TELEMETRY, DEBUG_LEAK_HUNT and DISPLAY_PERF_TRACE need a dev-tools build: use esp32_4inch_dev or esp32_7inch_dev (see src/dev/README.md)"
+#endif
 
 #endif // CONFIG_H

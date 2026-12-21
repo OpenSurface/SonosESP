@@ -166,11 +166,23 @@ struct SonosDevice;
 // small request, and only when a speaker is due. True if it used the network.
 bool batteryPollStep();
 
-// What the UI should show for a speaker, simulator included.
+// What the UI should show for a speaker.
 battery::View batteryViewFor(const SonosDevice* dev);
 
+// ── Simulator: dev-tools builds only (src/dev/battery_sim.cpp) ──────────────
+// The normal firmware gets the inline no-ops, so its call sites compile to
+// nothing. defined() because the host tests include this header without
+// config.h.
+#if defined(SONOS_DEV_TOOLS) && SONOS_DEV_TOOLS
+// True, with *out filled in, while the simulator stands in for the selected speaker.
+bool batterySimView(battery::View* out);
 // Advances the simulator's demo. Called once a second from the badge timer.
 void batterySimTick();
-
-// Serial "bat ..." commands - the simulator. True if cmd was one of them.
+// Serial "bat ..." commands. True if cmd was one of them.
 bool batterySerialCommand(const char* cmd);
+// "bat status": what has been read from each speaker (src/battery.cpp).
+void batteryDevPrintStatus(void);
+#else
+static inline bool batterySimView(battery::View*) { return false; }
+static inline void batterySimTick() {}
+#endif
