@@ -29,10 +29,23 @@ No soldering and no code. Plug a GUITION 4-inch or 7-inch touchscreen into your 
 
 ## Three steps to music
 
-| 1. Get a panel | 2. Install from your browser | 3. Set it up on the screen |
-|---|---|---|
-| A GUITION **JC4880P443C** (4-inch) or **JC1060P470C** (7-inch), and a USB-C cable that carries data. | Open the [web installer](https://opensurface.github.io/SonosESP/) in Chrome, Edge or Opera and click **Connect and install**. Writing takes about a minute. | Join your Wi-Fi, pick a room and press play. |
-| [Which panel?](#hardware) | [Step by step](#installation) | [First-time setup](#first-time-setup) |
+<table>
+  <tr>
+    <th width="33%">1. Get a panel</th>
+    <th width="33%">2. Install from your browser</th>
+    <th width="33%">3. Set it up on the screen</th>
+  </tr>
+  <tr>
+    <td valign="top">A GUITION <b>JC4880P443C</b> (4-inch) or <b>JC1060P470C</b> (7-inch), and a USB-C cable that carries data.</td>
+    <td valign="top">Open the <a href="https://opensurface.github.io/SonosESP/">web installer</a> in Chrome, Edge or Opera and click <b>Connect and install</b>. Writing takes about a minute.</td>
+    <td valign="top">Join your Wi-Fi, pick a room and press play.</td>
+  </tr>
+  <tr>
+    <td align="center"><a href="#hardware">Which panel?</a></td>
+    <td align="center"><a href="#installation">Step by step</a></td>
+    <td align="center"><a href="#first-time-setup">First-time setup</a></td>
+  </tr>
+</table>
 
 Everything after that, including updates, happens on the screen. There is no account, no app and nothing to sign in to.
 
