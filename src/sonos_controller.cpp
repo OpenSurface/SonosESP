@@ -849,6 +849,11 @@ int SonosController::queueTrackCount() {
     return extractXML(resp, "TotalMatches").toInt();
 }
 
+// The playlist DIDL built by playPlaylist() and enqueuePlaylist(). One buffer for
+// both: each copies it into a String straight away, and both are only ever
+// called from the UI task (the Library), never at the same time.
+static char s_playlist_meta[512];
+
 bool SonosController::playPlaylist(const char* playlistID, const char* title) {
     SonosDevice* dev = getCurrentDevice();
     if (!dev || !dev->connected) {
@@ -925,7 +930,7 @@ bool SonosController::playPlaylist(const char* playlistID, const char* title) {
 
     // Sonos requires DIDL-Lite metadata in EnqueuedURIMetaData for playlist URIs.
     // Without it, AddURIToQueue returns a SOAP Fault and the playlist never loads.
-    static char rawMeta[512];
+    char (&rawMeta)[512] = s_playlist_meta;
     snprintf(rawMeta, sizeof(rawMeta),
         "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\""
         " xmlns:dc=\"http://purl.org/dc/elements/1.1/\""
@@ -1280,7 +1285,7 @@ int SonosController::enqueuePlaylist(const char* playlistID, const char* title, 
              "file:///jffs/settings/savedqueues.rsq#%s", playlistNum.c_str());
 
     // Sonos requires DIDL-Lite metadata in EnqueuedURIMetaData for playlist URIs.
-    static char rawMeta[512];
+    char (&rawMeta)[512] = s_playlist_meta;
     snprintf(rawMeta, sizeof(rawMeta),
         "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\""
         " xmlns:dc=\"http://purl.org/dc/elements/1.1/\""
