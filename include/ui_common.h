@@ -21,7 +21,7 @@
 #define DEFAULT_WIFI_PASSWORD ""
 
 // Firmware version
-#define FIRMWARE_VERSION "2.6.2"
+#define FIRMWARE_VERSION "2.6.2-nightly.92818c1"
 #define GITHUB_REPO "OpenSurface/SonosESP"
 
 // Album art configuration

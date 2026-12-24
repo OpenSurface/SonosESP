@@ -1,5 +1,22 @@
 [
   {
+    "version": null,
+    "date": "",
+    "title": "Covers for Telmore Musik",
+    "items": [
+      {
+        "tag": "better",
+        "lead": "Covers that are redirected.",
+        "text": "A cover whose server points the panel to another plain web address now loads. Before, it ended in the placeholder."
+      },
+      {
+        "tag": "fix",
+        "lead": "Covers from Telmore Musik.",
+        "text": "Tracks from Telmore Musik now show their cover. The speaker has no cover to give for this service, so the panel asks Telmore's cover server for it."
+      }
+    ]
+  },
+  {
     "version": "2.6.2",
     "date": "2026-12-21",
     "title": "Pinned favourites, queue buttons, and a clock that finds its own time zone",
