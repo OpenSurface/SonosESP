@@ -15,6 +15,7 @@
 #include "ui_network_guard.h"
 #include "clock_screen.h"   // clock_state - see requestAlbumArt()
 #include "dev_tools.h"      // devTraceArt*, DEV_TRACE: memory trace, dev-tools builds only
+#include "art_url.h"        // a service the speaker has no covers for; which redirects to follow
 #include <lwip/sockets.h>   // lwip_setsockopt / SO_RCVBUF
 #include <lwip/netdb.h>     // getaddrinfo / freeaddrinfo (for artPreConnectHTTP)
 #include <PNGdec.h>
@@ -923,6 +924,14 @@ static void displayArt(const DecodeResult& dec, const char* url) {
 static String prepareAlbumArtURL(const String& rawUrl) {
     String fetchUrl = decodeHTMLEntities(rawUrl);
 
+    // A service whose covers the speaker cannot serve (Telmore Musik, #219): the
+    // speaker answers 404 to its own /getaa address for these tracks, so ask the
+    // service's cover server. Every other address falls through untouched.
+    char serviceCover[96];
+    if (art_url::serviceCoverURL(fetchUrl.c_str(), serviceCover, sizeof(serviceCover)) > 0) {
+        return String(serviceCover);
+    }
+
     // Sonos Radio fix: extract high-quality art from embedded mark parameter
     int markIndex = fetchUrl.indexOf("mark=http");
     if (markIndex == -1) {
@@ -975,7 +984,9 @@ static String prepareAlbumArtURL(const String& rawUrl) {
     // Removes ALL TLS overhead (handshake, encryption, DMA memory)
     // This is the KEY to SDIO stability - no TLS = no crashes!
     // If a server refuses HTTP, the request returns non-200 and we show placeholder.
-    // Redirect following is disabled in the downloader to prevent unexpected HTTPS loops.
+    // The downloader never follows a redirect to https: the HTTP library's own
+    // following is off, and the one hop the art task takes itself is http-only
+    // (art_url::redirectTarget).
     if (fetchUrl.startsWith("https://")) {
         fetchUrl.replace("https://", "http://");
     }
@@ -1113,6 +1124,16 @@ void albumArtTask(void* param) {
     if (!art_jpgbuf)
         Serial.println("[ART] art_jpgbuf PSRAM alloc failed — downloads will be disabled");
 
+    // Where a redirect pointed, for the one hop this task follows (see the loop).
+    // PSRAM, once, like the buffer above: it is read a few times per cover at
+    // most and costs no internal memory. Without it redirects are not followed.
+    static const size_t kRedirectMax = 512;
+    static char* redirect_to = nullptr;
+    if (!redirect_to) {
+        redirect_to = (char*)heap_caps_malloc(kRedirectMax, MALLOC_CAP_SPIRAM);
+        if (redirect_to) redirect_to[0] = '\0';
+    }
+
     // Initialize ESP32-P4 Hardware JPEG Decoder - ONCE, like the buffers above.
     //
     // This task is deleted and recreated on every screensaver exit and after an
@@ -1149,6 +1170,18 @@ void albumArtTask(void* param) {
     static char raw_url[512];   // url before prepareAlbumArtURL(); see the album key
     static char last_failed_url[512] = "";  // Track failed URLs to prevent infinite retry
     static int consecutive_failures = 0;
+    // One redirect is followed, to another plain-HTTP address only (art_url.h).
+    // A 30x answer stores where it pointed (redirect_to, above), which cover
+    // that was for and when; the next pass of the loop takes the same cover up
+    // again, as it would after any other unfinished attempt, and connects there
+    // instead. url itself never changes: it stays the cover's name for the
+    // cache, last_art_url and the failure count, so a redirect cannot make a
+    // shown cover look new. A stored redirect is good for one request, for that
+    // cover, for kRedirectFreshMs: a pass that never reaches the request (Wi-Fi
+    // down, memory low) keeps it, but not for long enough to go stale.
+    static const unsigned long kRedirectFreshMs = 60000;
+    static uint32_t      redirect_key = 0;
+    static unsigned long redirect_ms  = 0;
     // The last URL taken up was marked done only because Wi-Fi was down (the
     // Wi-Fi check below). raw_url still holds it: both are written at the same
     // place, and taking up any other URL clears the flag.
@@ -1280,6 +1313,19 @@ void albumArtTask(void* param) {
             art_download_in_progress = false;
             Serial.printf("[ART] URL: %s\n", url);
 
+            // Where this pass connects: url, or where its last answer redirected
+            // it. A stored redirect for some other cover is dropped here.
+            const char* conn_url = url;
+            bool redirected = false;
+            if (redirect_to && redirect_to[0] != '\0') {
+                if (redirect_key == art_url::key(url) && millis() - redirect_ms < kRedirectFreshMs) {
+                    conn_url = redirect_to;
+                    redirected = true;
+                } else {
+                    redirect_to[0] = '\0';   // another cover's, or too old: ask afresh
+                }
+            }
+
             // Album key for this request. Read here on purpose: the art task
             // holds NO lock at this point (art_mutex was taken and released
             // above, network_mutex is not acquired until later), so there is no
@@ -1364,9 +1410,9 @@ void albumArtTask(void* param) {
 
             // Detect if URL is from Sonos device itself (e.g., /getaa for YouTube Music)
             // These don't need per-chunk mutex since Sonos HTTP server serializes requests anyway
-            bool isFromSonosDevice = (strstr(url, ":1400/") != nullptr);
-            bool isLocalNetwork = isFromSonosDevice || isPrivateIP(url);
-            bool use_https = (strncmp(url, "https://", 8) == 0);
+            bool isFromSonosDevice = (strstr(conn_url, ":1400/") != nullptr);
+            bool isLocalNetwork = isFromSonosDevice || isPrivateIP(conn_url);
+            bool use_https = (strncmp(conn_url, "https://", 8) == 0);
 
             // Scoped HTTP/HTTPS download - ensures TLS session is freed after each download
             {
@@ -1568,27 +1614,30 @@ void albumArtTask(void* param) {
                     // Set up HTTP connection (inside mutex - all network activity serialized)
                     if (use_https) {
                         secure_client.setInsecure();
-                        http.begin(secure_client, url);
+                        http.begin(secure_client, conn_url);
                     } else {
                         // Pre-connect: note SO_RCVBUF set here may not take effect on the SYN
                         // (lwIP PCB doesn't exist until lwip_connect()). We set SO_RCVBUF again
                         // on the actual stream fd after GET returns — see below.
                         int pre_timeout = isLocalNetwork ? 3000 : 10000;
-                        preClient = artPreConnectHTTP(url, pre_timeout);
+                        preClient = artPreConnectHTTP(conn_url, pre_timeout);
                         if (preClient.connected()) {
                             Serial.printf("[ART] TCP pre-connect OK fd=%d SO_RCVBUF=%d\n", preClient.fd(), ART_TCP_RCVBUF);
-                            http.begin(preClient, url);
+                            http.begin(preClient, conn_url);
                         } else {
                             Serial.println("[ART] TCP pre-connect FAILED — fallback http.begin() (NO SO_RCVBUF!)");
-                            http.begin(url);
+                            http.begin(conn_url);
                         }
                     }
                     // Local network: 3s timeout (LAN responds in <1s, 3s catches slow devices)
                     // Internet: 10s timeout (CDN/remote servers can be slow)
                     http.setTimeout(isLocalNetwork ? 3000 : 10000);
-                    // Disable redirects: we downgrade https→http in prepareAlbumArtURL.
-                    // If a server redirects back to https, we must NOT follow it (would create
-                    // unexpected TLS session). Non-200 responses show placeholder instead.
+                    // The library never follows a redirect: we downgrade https→http in
+                    // prepareAlbumArtURL, and a server that redirects back to https must NOT
+                    // be followed (would create unexpected TLS session). A 30x to another
+                    // plain-HTTP address is followed once, by this task, as a second
+                    // ordinary request (see redirect_to); any other non-200 response ends
+                    // in the placeholder.
                     http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
                     // Force HTTP/1.0: prevents Transfer-Encoding: chunked responses.
                     // Plex Direct (plex.direct:32400) returns chunked with no Content-Length.
@@ -1632,6 +1681,9 @@ void albumArtTask(void* param) {
                     uint32_t t_get = millis();
                     int code = http.GET();
                     t_last_data = millis();  // the stall clock starts with the response, not the request
+                    // The stored redirect is spent now, whatever came back: http holds
+                    // its own copy of the address and conn_url is not read again.
+                    if (redirected) redirect_to[0] = '\0';
                     // Full body drain: read the ENTIRE content-length immediately after GET
                     // returns, before any other processing. Each readBytes() calls tcp_recved()
                     // which frees pbufs and opens the window for the next server window.
@@ -2095,6 +2147,18 @@ void albumArtTask(void* param) {
                     } else {
                         Serial.printf("[ART] Invalid album art size: %d bytes\n", len);
                     }
+                    } else if (!redirected && redirect_to && art_url::isRedirect(code) &&
+                               art_url::redirectTarget(url, http.getLocation().c_str(),
+                                                       redirect_to, kRedirectMax)) {
+                        // Not a failure and not a cover yet. The clean-up below closes
+                        // this connection and stamps the end-of-download times as for any
+                        // other response; the next pass asks redirect_to through every
+                        // gate a first request goes through. A second redirect in a row,
+                        // or one this panel must not follow (to HTTPS, or from the
+                        // internet into the home network), is an ordinary failure below.
+                        redirect_key = art_url::key(url);
+                        redirect_ms  = millis();
+                        Serial.printf("[ART] HTTP %d: redirected to %s\n", code, redirect_to);
                     } else {
                         // Translate HTTP error codes to human-readable messages
                         const char* error_msg = "Unknown error";
@@ -2202,8 +2266,12 @@ bool isAlbumArtPending() {
 
 void requestAlbumArt(const String& url) {
     if (url.length() == 0) return;
+    // Dev-tools builds only ("arttest"): a fixed test address in place of the
+    // speaker's. Always nullptr in the firmware people install.
+    const char* test_url = devArtTestURL();
     if (xSemaphoreTake(art_mutex, pdMS_TO_TICKS(10))) {
-        pending_art_url = url;
+        if (test_url) pending_art_url = test_url;
+        else          pending_art_url = url;
         xSemaphoreGive(art_mutex);
     }
     // Do NOT set art_download_in_progress here. Flag is set AFTER sdioPreWait in the

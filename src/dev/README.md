@@ -32,6 +32,7 @@ For rev3 silicon, copy one of the two environments in `platformio.ini` and add
 | Navigation | `devnav.cpp` | `nav ...` opens any screen, taps and scrolls, for captures. Command list in `docs/SCREENSHOT.md` |
 | Battery simulator | `battery_sim.cpp` | `bat <0-100>`, `bat chg`, `bat stale`, `bat demo`, `bat off`, `bat status`: a made-up battery on the selected speaker, to check the battery display without a portable speaker |
 | Scanout bench | `scanout_bench.cpp` | `scanout` prints the display counters; `scanout nvs` and `scanout erase` run a flash write or erase burst and report underruns. See `lib/sonos_scanout/README.md` |
+| Cover test addresses | `art_test.cpp` | `arttest 1`, `arttest 2`: swap the speaker's cover for a Telmore Musik track's, to run that service's cover path without an account. `arttest 3`: a server that redirects to https, which must end in the placeholder. `arttest 0`: off |
 | Memory traces | `mem_trace.cpp` | The memory map at boot, and per-step heap and Wi-Fi link figures around each cover download (`[ART/...] MEM` and `SDIO` lines) |
 
 The dev build also prints the lines the normal build drops through `DEV_TRACE`:

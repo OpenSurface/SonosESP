@@ -9,6 +9,7 @@
  *   bat ...                                     battery_sim.cpp
  *   scanout | scanout nvs | scanout erase       scanout_bench.cpp
  *   nav ...                                     devnav.cpp
+ *   arttest 0|1|2|3                             art_test.cpp
  *
  * See README.md in this folder.
  */
@@ -22,6 +23,7 @@
 
 static void dispatch(const char* cmd) {
     if (devScreenshotCommand(cmd)) return;
+    if (devArtTestCommand(cmd)) return;
     if (batterySerialCommand(cmd)) return;
     if (scanoutSerialCommand(cmd)) return;
 #if AURA_DEV_NAV

@@ -146,7 +146,7 @@ optional ones only happen while you have that feature switched on:
 | Open-Meteo | Weather on the clock screensaver, and on the player's clock (under the cover on Aura, on the shelf on Amber). It is sent the coordinates, rounded to two decimal places | About every 15 minutes while one of them is showing, if Weather is on |
 | ip-api.com | Approximate location for that weather lookup, from your IP, over **plain HTTP** | At the first weather fetch after start-up and after each screensaver session, only on Where I am |
 | Bing | Daily wallpaper photos for the clock screensaver background. It is sent a region code (the **Region** you picked, or a random one) | When the clock opens, then at the **New photo every** interval, if the clock face has **Photo background** on |
-| Album art hosts | Cover images, at whatever URL Sonos supplies, over plain HTTP | Per track |
+| Album art hosts | Cover images, at whatever URL Sonos supplies, over plain HTTP. For Telmore Musik, whose covers the speaker cannot supply, the panel asks that service's cover server (`artwork.cdn.247e.com`) and sends it the track's number | Per track |
 | GitHub | Checking for and downloading firmware updates. The check sends the firmware version in its User-Agent | When you check, 10 minutes after start-up, then once a day in the background. Downloads only when an update installs: when you tap **Install update**, or overnight if **Install updates automatically** is on (Settings → System, off by default) |
 | Time servers (pool.ntp.org, time.nist.gov) | Setting the clock. Standard time requests, with nothing about you or the panel | At start-up, then periodically |
 

@@ -38,6 +38,11 @@ void devLogMemoryMap(void);
 void devTraceArtMem(const char* tag);
 void devTraceArtSdio(const char* tag);
 
+// requestAlbumArt(), every request: the fixed test address the "arttest"
+// command set, or nullptr. Lets a bench without the right account run a
+// service's cover through the real download path.
+const char* devArtTestURL(void);
+
 // One trace line. For steps that are worth a line only while investigating.
 #define DEV_TRACE(fmt, ...) Serial.printf(fmt, ##__VA_ARGS__)
 
@@ -48,6 +53,7 @@ static inline void devScreenshotCaptureHook(const uint8_t*, const lv_area_t*) {}
 static inline void devLogMemoryMap(void) {}
 static inline void devTraceArtMem(const char*) {}
 static inline void devTraceArtSdio(const char*) {}
+static inline const char* devArtTestURL(void) { return nullptr; }
 #define DEV_TRACE(fmt, ...) ((void)0)
 
 #endif // SONOS_DEV_TOOLS
