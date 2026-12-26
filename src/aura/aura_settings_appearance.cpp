@@ -7,6 +7,7 @@
  * anything else a neutral one with the registry's own description.
  */
 #include "aura_settings_int.h"
+#include "i18n.h"
 #include "ui_common.h"
 #include "ui_theme.h"
 #include "lyrics.h"
@@ -101,9 +102,9 @@ static void previewGeneric(lv_obj_t* f) {
 }
 
 static const char* themeCaption(uint8_t i) {
-    if (themeIs(i, "Aura")) return "Colour from the cover";
-    if (themeIs(i, "Immersive")) return "The cover fills the room";
-    if (themeIs(i, "Amber")) return "Warm and flat";
+    if (themeIs(i, "Aura")) return tr("Colour from the cover");
+    if (themeIs(i, "Immersive")) return tr("The cover fills the room");
+    if (themeIs(i, "Amber")) return tr("Warm and flat");
     return THEMES[i].desc;
 }
 
@@ -126,10 +127,10 @@ static void clockRowRefresh(void) {
     lv_obj_set_hidden(s_clock_card_row, !(aura || amber));
     if (aura) {
         lv_obj_set_state(s_sw_clock, LV_STATE_CHECKED, aura_player_clock);
-        lv_label_set_text(s_clock_desc, "Shows the time under the cover instead of Next-up");
+        lv_label_set_text(s_clock_desc, tr("Shows the time under the cover instead of Next-up"));
     } else if (amber) {
         lv_obj_set_state(s_sw_clock, LV_STATE_CHECKED, amber_shelf_clock);
-        lv_label_set_text(s_clock_desc, "Takes the shelf under the artwork, instead of lyrics");
+        lv_label_set_text(s_clock_desc, tr("Takes the shelf under the artwork, instead of lyrics"));
     }
 }
 
@@ -232,22 +233,22 @@ static void buildThemes(lv_obj_t* list) {
 }
 
 void asBuildAppearance(void) {
-    lv_obj_t* scr = asScreen(AURA_SET_APPEARANCE, "Appearance", false, nullptr);
+    lv_obj_t* scr = asScreen(AURA_SET_APPEARANCE, tr("Appearance"), false, nullptr);
     lv_obj_t* list = asList(scr);
 
     buildThemes(list);
 
     lv_obj_t* colour = asCard(list);
-    asSegRow(colour, "Colour", "From the cover\nOne fixed colour", aura_colour_from_cover ? 0 : 1, colourChanged);
+    asSegRow(colour, tr("Colour"), tr("From the cover\nOne fixed colour"), aura_colour_from_cover ? 0 : 1, colourChanged);
 
     lv_obj_t* card = asCard(list);
-    s_sw_lyrics = asToggle(card, "Synced lyrics", "Line by line over the cover, when a song has them",
+    s_sw_lyrics = asToggle(card, tr("Synced lyrics"), tr("Line by line over the cover, when a song has them"),
                            lyrics_enabled, lyricsChanged, nullptr);
-    s_sw_clock = asToggle(card, "Clock on the player", "Shows the time under the cover instead of Next-up",
+    s_sw_clock = asToggle(card, tr("Clock on the player"), tr("Shows the time under the cover instead of Next-up"),
                           aura_player_clock, clockChanged, &s_clock_desc);
     s_clock_card_row = lv_obj_get_parent(s_sw_clock);
     clockRowRefresh();
-    asToggle(card, "Tidy song titles", "Hides tags like Remastered 2011 after the name",
+    asToggle(card, tr("Tidy song titles"), tr("Hides tags like Remastered 2011 after the name"),
              sonos.tidyTitlesOn(), tidyChanged, nullptr);
 
     lv_obj_add_event_cb(scr, appearanceLoadStart, LV_EVENT_SCREEN_LOAD_START, nullptr);

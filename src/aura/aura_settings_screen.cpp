@@ -8,6 +8,7 @@
  * The "Blurred album art" toggle is gone on purpose: no Aura theme blurs.
  */
 #include "aura_settings_int.h"
+#include "i18n.h"
 #include "ui_common.h"
 #include "clock_screen.h"
 #include "display_driver.h"
@@ -44,7 +45,7 @@ static void nightTimeText(char* out, size_t n, int minutes) {
 static void pct(lv_obj_t* l, int v) { lv_label_set_text_fmt(l, "%d%%", v); }
 
 static void nightLevelText(lv_obj_t* l, int v) {
-    if (v <= 0) lv_label_set_text(l, "Off");   // the backlight is off, and saying so is the point
+    if (v <= 0) lv_label_set_text(l, tr("Off"));   // the backlight is off, and saying so is the point
     else pct(l, v);
 }
 
@@ -114,7 +115,7 @@ static void slotPicked(int i, void* user) {
 
 static void chipClick(lv_event_t* e) {
     const bool from = lv_event_get_user_data(e) != nullptr;
-    asOptionDialog(from ? "Night mode starts" : "Night mode ends", nullptr, NIGHT_SLOTS,
+    asOptionDialog(from ? tr("Night mode starts") : tr("Night mode ends"), nullptr, NIGHT_SLOTS,
                    slotOf(from ? night_from_min : night_to_min), slotText, slotPicked, from ? (void*)1 : nullptr);
 }
 
@@ -130,12 +131,12 @@ static lv_obj_t* chip(lv_obj_t* row, int x, bool from) {
 }
 
 void asBuildScreen(void) {
-    lv_obj_t* scr = asScreen(AURA_SET_SCREEN, "Screen", false, nullptr);
+    lv_obj_t* scr = asScreen(AURA_SET_SCREEN, tr("Screen"), false, nullptr);
     lv_obj_t* list = asList(scr);
 
     // Brightness (legacy range 10-100; the value is clamped to MIN..MAX).
     lv_obj_t* c1 = asCard(list);
-    lv_obj_t* sl = asSlider(c1, "Brightness", 10, 100, brightness_level, &s_brightness_val);
+    lv_obj_t* sl = asSlider(c1, tr("Brightness"), 10, 100, brightness_level, &s_brightness_val);
     pct(s_brightness_val, brightness_level);
     lv_obj_add_event_cb(sl, brightnessChanged, LV_EVENT_VALUE_CHANGED, nullptr);
     static const AsPersist p_bright = { NVS_KEY_BRIGHTNESS, &brightness_level };
@@ -147,8 +148,8 @@ void asBuildScreen(void) {
     int sel = 0;
     for (int i = 1; i < AUTODIM_N; i++)
         if (abs(AUTODIM_SECS[i] - autodim_timeout) < abs(AUTODIM_SECS[sel] - autodim_timeout)) sel = i;
-    asSegRow(c2, "Auto-dim after", "Off\n15 s\n30 s\n1 min\n2 min\n5 min", sel, autodimChanged);
-    lv_obj_t* sd = asSlider(c2, "Dim to", BRIGHTNESS_DIM_MIN, 50, brightness_dimmed, &s_dim_val);
+    asSegRow(c2, tr("Auto-dim after"), tr("Off\n15 s\n30 s\n1 min\n2 min\n5 min"), sel, autodimChanged);
+    lv_obj_t* sd = asSlider(c2, tr("Dim to"), BRIGHTNESS_DIM_MIN, 50, brightness_dimmed, &s_dim_val);
     pct(s_dim_val, brightness_dimmed);
     lv_obj_add_event_cb(sd, dimChanged, LV_EVENT_VALUE_CHANGED, nullptr);
     static const AsPersist p_dim = { NVS_KEY_BRIGHTNESS_DIM, &brightness_dimmed };
@@ -156,17 +157,17 @@ void asBuildScreen(void) {
 
     // Night mode (#172).
     lv_obj_t* c3 = asCard(list);
-    asToggle(c3, "Night mode", "Dims the screen between two times", night_enabled, nightChanged, nullptr);
+    asToggle(c3, tr("Night mode"), tr("Dims the screen between two times"), night_enabled, nightChanged, nullptr);
     lv_obj_t* hours = asRow(c3, 64);
-    asRowText(hours, 64, "Hours", nullptr, 2 * CHIP_W + 28 + 16, nullptr);
+    asRowText(hours, 64, tr("Hours"), nullptr, 2 * CHIP_W + 28 + 16, nullptr);
     s_chip_from = chip(hours, AS_CW - AS_PAD - CHIP_W - 28 - CHIP_W, true);
-    lv_obj_t* to = auraLabel(hours, &font_text_14, AU_TEXT3, "to", 28);
+    lv_obj_t* to = auraLabel(hours, &font_text_14, AU_TEXT3, tr("to"), 28);
     lv_obj_set_style_text_align(to, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     asPos(to, AS_CW - AS_PAD - CHIP_W - 28, 22);
     s_chip_to = chip(hours, AS_CW - AS_PAD - CHIP_W, false);
     chipsRefresh();
 
-    lv_obj_t* sn = asSlider(c3, "Night brightness", 0, 20, night_level, &s_night_val);
+    lv_obj_t* sn = asSlider(c3, tr("Night brightness"), 0, 20, night_level, &s_night_val);
     nightLevelText(s_night_val, night_level);
     lv_obj_add_event_cb(sn, nightLevelChanged, LV_EVENT_VALUE_CHANGED, nullptr);
     static const AsPersist p_night = { NVS_KEY_NIGHT_LEVEL, &night_level };
@@ -174,13 +175,13 @@ void asBuildScreen(void) {
 
     // The design's "A touch at night opens Player / Clock" has no behaviour
     // behind it; the real setting is how bright that touch makes the screen.
-    lv_obj_t* st = asSlider(c3, "A touch at night wakes to", NIGHT_TOUCH_MIN, NIGHT_TOUCH_MAX, night_touch_level,
+    lv_obj_t* st = asSlider(c3, tr("A touch at night wakes to"), NIGHT_TOUCH_MIN, NIGHT_TOUCH_MAX, night_touch_level,
                             &s_touch_val);
     pct(s_touch_val, night_touch_level);
     lv_obj_add_event_cb(st, touchChanged, LV_EVENT_VALUE_CHANGED, nullptr);
     static const AsPersist p_touch = { NVS_KEY_NIGHT_TOUCH, &night_touch_level };
     asOnSliderEnd(st, persistCb, (void*)&p_touch);
-    lv_obj_t* note = auraLabel(list, &font_text_14, AU_TEXT3, "The clock stays up. Tap again for the player.",
+    lv_obj_t* note = auraLabel(list, &font_text_14, AU_TEXT3, tr("The clock stays up. Tap again for the player."),
                                AS_CW - 8);
     lv_obj_set_style_margin_left(note, SX(4), LV_PART_MAIN);
 

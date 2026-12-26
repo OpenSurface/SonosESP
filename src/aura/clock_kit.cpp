@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "clock_kit.h"
+#include "i18n.h"
 #include "ui_common.h"
 #include "ui_fonts.h"
 #include "clock_screen.h"
@@ -384,6 +385,9 @@ int ckLineH(CkTextSize s) {
 
 const lv_font_t* ckFontAscii(CkTextSize s) {
 #if defined(SCREEN_SIZE) && SCREEN_SIZE == 7
+    // Translated words carry accents ("søndag", "février") and the two bare
+    // faces below have none: 12 takes the 16 px face, 24 the 24 px one.
+    if (i18nLang() != 0) return s == CK_T24 ? &font_text_20 : ckFont(s);
     switch (s) {
         case CK_T12: return &lv_font_montserrat_14;   // font_text_12 is 16 here, as is 14
         case CK_T24: return &lv_font_montserrat_28;   // font_text_24 is 32 here, as is 32
@@ -431,12 +435,8 @@ void ckCaps(lv_obj_t* l) {
 
 void ckSetCaps(lv_obj_t* l, const char* s) {
     char buf[128];
-    size_t i = 0;
-    for (; s && s[i] && i < sizeof(buf) - 1; i++) {
-        const char c = s[i];
-        buf[i] = (c >= 'a' && c <= 'z') ? (char)(c - 'a' + 'A') : c;
-    }
-    buf[i] = 0;
+    strlcpy(buf, s ? s : "", sizeof(buf));
+    i18nUpper(buf);
     ckSetText(l, buf);
 }
 
@@ -473,25 +473,33 @@ void ckFmtDur(int secs, char* out, size_t n) {
     else              snprintf(out, n, "%d:%02d", secs / 60, secs % 60);
 }
 
-static const char* const CK_DAYS[] = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
-                                       "Saturday" };
-static const char* const CK_MONTHS[] = { "January", "February", "March", "April", "May", "June", "July",
-                                         "August", "September", "October", "November", "December" };
+static const char* const CK_DAYS[] = { TR_N("Sunday"), TR_N("Monday"), TR_N("Tuesday"), TR_N("Wednesday"), TR_N("Thursday"), TR_N("Friday"),
+                                       TR_N("Saturday") };
+static const char* const CK_MONTHS[] = { TR_N("January"), TR_N("February"), TR_N("March"), TR_N("April"), TR_N("May"), TR_N("June"), TR_N("July"),
+                                         TR_N("August"), TR_N("September"), TR_N("October"), TR_N("November"), TR_N("December") };
+static const char* const CK_DAYS3[] = { TR_N("Sun"), TR_N("Mon"), TR_N("Tue"), TR_N("Wed"), TR_N("Thu"), TR_N("Fri"), TR_N("Sat") };
+static const char* const CK_MONTHS3[] = { TR_N("Jan"), TR_N("Feb"), TR_N("Mar"), TR_N("Apr"), TR_N("May"), TR_N("Jun"),
+                                          TR_N("Jul"), TR_N("Aug"), TR_N("Sep"), TR_N("Oct"), TR_N("Nov"), TR_N("Dec") };
 
 void ckDateLong(const struct tm* t, char* out, size_t n) { auraDateText(t, out, n); }
 
 void ckDateShort(const struct tm* t, char* out, size_t n) {
     const int wd = (t->tm_wday >= 0 && t->tm_wday < 7) ? t->tm_wday : 0;
     const int mo = (t->tm_mon >= 0 && t->tm_mon < 12) ? t->tm_mon : 0;
-    snprintf(out, n, "%.3s %d %.3s", CK_DAYS[wd], t->tm_mday, CK_MONTHS[mo]);
+    snprintf(out, n, tr("%s %d %s"), tr(CK_DAYS3[wd]), t->tm_mday, tr(CK_MONTHS3[mo]));
 }
 
 void ckWeekday(const struct tm* t, char* out, size_t n) {
-    snprintf(out, n, "%s", CK_DAYS[(t->tm_wday >= 0 && t->tm_wday < 7) ? t->tm_wday : 0]);
+    snprintf(out, n, "%s", tr(CK_DAYS[(t->tm_wday >= 0 && t->tm_wday < 7) ? t->tm_wday : 0]));
+}
+
+const char* ckWeekdayShort(const struct tm* t) {
+    return tr(CK_DAYS3[(t->tm_wday >= 0 && t->tm_wday < 7) ? t->tm_wday : 0]);
 }
 
 void ckDayMonth(const struct tm* t, char* out, size_t n) {
-    snprintf(out, n, "%d %s", t->tm_mday, CK_MONTHS[(t->tm_mon >= 0 && t->tm_mon < 12) ? t->tm_mon : 0]);
+    snprintf(out, n, tr("%d %s"), t->tm_mday,
+             tr(CK_MONTHS[(t->tm_mon >= 0 && t->tm_mon < 12) ? t->tm_mon : 0]));
 }
 
 const char* ckWxGlyph(int wmo, int hour) { return auraWxGlyph(wmo, auraIsNightHour(hour)); }

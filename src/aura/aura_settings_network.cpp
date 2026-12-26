@@ -9,6 +9,7 @@
  * no-op inside an event callback).
  */
 #include "aura_settings_int.h"
+#include "i18n.h"
 #include "ui_common.h"
 #include "config.h"
 #include <esp_task_wdt.h>
@@ -42,8 +43,10 @@ static uint8_t     s_auth[NET_MAX];
 static bool        s_first_run = false;
 
 // ── Network page ────────────────────────────────────────────────────────────
-static const char* signalWord(int32_t rssi) {
-    return rssi > RSSI_GOOD ? "good" : rssi > RSSI_FAIR ? "fair" : "weak";
+static const char* signalLine(int32_t rssi) {
+    return rssi > RSSI_GOOD ? tr("Connected \xC2\xB7 good signal")
+         : rssi > RSSI_FAIR ? tr("Connected \xC2\xB7 fair signal")
+                            : tr("Connected \xC2\xB7 weak signal");
 }
 
 static void netRefresh(void) {
@@ -52,7 +55,7 @@ static void netRefresh(void) {
     lv_label_set_text(s_wifi_name, ssid.length() ? ssid.c_str() : "Wi-Fi");
     if (up) {
         const int32_t rssi = WiFi.RSSI();
-        lv_label_set_text_fmt(s_wifi_state, "Connected \xC2\xB7 %s signal", signalWord(rssi));
+        lv_label_set_text(s_wifi_state, signalLine(rssi));
         asSetTone(s_wifi_state, AS_TONE_OK);
         auraSetInk(s_wifi_icon, AU_ACCENT);
         lv_label_set_text(s_wifi_icon, AU_IC_WIFI);
@@ -60,7 +63,7 @@ static void netRefresh(void) {
         lv_label_set_text(s_ip, ip.c_str());
         lv_label_set_text_fmt(s_signal, "%d dBm", (int)rssi);
     } else {
-        lv_label_set_text(s_wifi_state, ssid.length() ? "Not connected" : "No network set up");
+        lv_label_set_text(s_wifi_state, ssid.length() ? tr("Not connected") : tr("No network set up"));
         asSetTone(s_wifi_state, AS_TONE_BAD);
         auraSetInk(s_wifi_icon, AU_TEXT3);
         lv_label_set_text(s_wifi_icon, AU_IC_WIFI_OFF);
@@ -71,7 +74,7 @@ static void netRefresh(void) {
 
 static void speakersDesc(void) {
     const int n = sonos.getDeviceCount();
-    lv_label_set_text_fmt(s_spk_desc, "%d found on this network", n);
+    lv_label_set_text_fmt(s_spk_desc, tr("%d found on this network"), n);
     asSetTone(s_spk_desc, AS_TONE_TEXT3);
 }
 
@@ -99,7 +102,7 @@ static void speakersSearch(lv_event_t*) {
     if (sonosDeferredLoadBusy()) return;   // the deferred cache load writes devices[] too
     Serial.println("[SCAN] Scan button pressed");
     asPillBusy(s_spk_btn, true);
-    lv_label_set_text(s_spk_desc, "Searching for speakers...");
+    lv_label_set_text(s_spk_desc, tr("Searching for speakers..."));
     asSetTone(s_spk_desc, AS_TONE_ACCENT);
     auraBusyPill(s_spk_btn);
     lv_refr_now(NULL);
@@ -109,16 +112,16 @@ static void speakersSearch(lv_event_t*) {
     auraBusyPill(nullptr);
     asPillBusy(s_spk_btn, false);
     if (cnt == 0) {
-        lv_label_set_text(s_spk_desc, "No speakers found on this network");
+        lv_label_set_text(s_spk_desc, tr("No speakers found on this network"));
         asSetTone(s_spk_desc, AS_TONE_BAD);
         return;
     }
     if (cnt < 0) {
-        lv_label_set_text(s_spk_desc, "Search failed. Check the network");
+        lv_label_set_text(s_spk_desc, tr("Search failed. Check the network"));
         asSetTone(s_spk_desc, AS_TONE_BAD);
         return;
     }
-    lv_label_set_text_fmt(s_spk_desc, "%d found on this network", cnt);
+    lv_label_set_text_fmt(s_spk_desc, tr("%d found on this network"), cnt);
     asSetTone(s_spk_desc, AS_TONE_OK);
     // The legacy list let you pick one; now the Rooms drawer does.
     if (!sonos.getCurrentDevice()) auraShowRooms();
@@ -129,14 +132,14 @@ static void openWifiList(lv_event_t*) { asLoad(s_wl_scr); }
 // ── Wi-Fi networks ──────────────────────────────────────────────────────────
 static const char* authName(uint8_t a) {
     switch (a) {
-        case WIFI_AUTH_OPEN:          return "Open";
+        case WIFI_AUTH_OPEN:          return tr("Open");
         case WIFI_AUTH_WEP:           return "WEP";
         case WIFI_AUTH_WPA_PSK:       return "WPA";
         case WIFI_AUTH_WPA2_PSK:      return "WPA2";
         case WIFI_AUTH_WPA_WPA2_PSK:  return "WPA/WPA2";
         case WIFI_AUTH_WPA3_PSK:      return "WPA3";
         case WIFI_AUTH_WPA2_WPA3_PSK: return "WPA2/WPA3";
-        default:                      return "Secured";
+        default:                      return tr("Secured");
     }
 }
 
@@ -162,7 +165,7 @@ static void wlFill(void) {
         lv_obj_t* name = auraLabel(row, &font_text_16, here ? AU_ACCENT : AU_TEXT, wifiNetworks[i].c_str(), 280);
         asPos(name, AS_PAD + 40, here ? 12 : 22);
         if (here) {
-            lv_obj_t* sub = auraLabel(row, &font_text_14, AU_TEXT3, "Connected", 280);
+            lv_obj_t* sub = auraLabel(row, &font_text_14, AU_TEXT3, tr("Connected"), 280);
             asPos(sub, AS_PAD + 40, 34);
         }
         char dbm[16];
@@ -213,8 +216,8 @@ static int wifiScanWithBar(void) {
 static void wifiScan(lv_event_t*) {
     if (lv_obj_has_state(s_wl_scan, LV_STATE_DISABLED)) return;
     asPillBusy(s_wl_scan, true);
-    lv_label_set_text(asPillLabel(s_wl_scan), "Scanning");
-    wlStatus("Scanning for networks...", AS_TONE_ACCENT);
+    lv_label_set_text(asPillLabel(s_wl_scan), tr("Scanning"));
+    wlStatus(tr("Scanning for networks..."), AS_TONE_ACCENT);
     wifiNetworkCount = 0;
     lv_obj_clean(s_wl_card);
     lv_obj_set_hidden(s_wl_card, true);
@@ -229,10 +232,10 @@ static void wifiScan(lv_event_t*) {
 
     auraPillProgress(s_wl_scan, -1);
     asPillBusy(s_wl_scan, false);
-    lv_label_set_text(asPillLabel(s_wl_scan), "Scan");
+    lv_label_set_text(asPillLabel(s_wl_scan), tr("Scan"));
 
-    if (n == 0) { wlStatus("No networks found", AS_TONE_BAD); return; }
-    if (n < 0) { wlStatus("Scan failed. Try again", AS_TONE_BAD); return; }
+    if (n == 0) { wlStatus(tr("No networks found"), AS_TONE_BAD); return; }
+    if (n < 0) { wlStatus(tr("Scan failed. Try again"), AS_TONE_BAD); return; }
 
     int uniq[NET_MAX];
     int u = 0;
@@ -257,8 +260,9 @@ static void wifiScan(lv_event_t*) {
     }
     WiFi.scanDelete();
 
-    char msg[64];
-    snprintf(msg, sizeof(msg), "Found %d network%s. Tap one to connect.", n, n == 1 ? "" : "s");
+    char msg[80];
+    snprintf(msg, sizeof(msg), n == 1 ? tr("Found %d network. Tap it to connect.")
+                                       : tr("Found %d networks. Tap one to connect."), n);
     wlStatus(msg, AS_TONE_TEXT3);
     wlFill();
 }
@@ -269,14 +273,14 @@ static void pwBack(lv_event_t*) { asLoad(s_wl_scr); }
 // Legacy ev_wifi_connect(), on the text entry's Connect.
 static void wifiConnect(const char* pwd_in, void*) {
     if (selectedSSID.length() == 0) {
-        asTextEntryHelper(AU_IC_ALERT, "Pick a network first.", AS_TONE_BAD);
+        asTextEntryHelper(AU_IC_ALERT, tr("Pick a network first."), AS_TONE_BAD);
         return;
     }
     String pwd = pwd_in ? pwd_in : "";
     lv_obj_t* go = asTextEntryAction();
     asPillBusy(go, true);
     char line[96];
-    snprintf(line, sizeof(line), "Connecting to %s...", selectedSSID.c_str());
+    snprintf(line, sizeof(line), tr("Connecting to %s%s"), selectedSSID.c_str(), "...");
     asTextEntryHelper(AU_IC_REFRESH, line, AS_TONE_TEXT3);
     lv_refr_now(NULL);
 
@@ -303,7 +307,7 @@ static void wifiConnect(const char* pwd_in, void*) {
             Serial.println("[WIFI] Not connected at 15s - retrying WiFi.begin()");
             WiFi.begin(selectedSSID.c_str(), pwd.c_str());
         }
-        snprintf(line, sizeof(line), "Connecting to %s%s", selectedSSID.c_str(),
+        snprintf(line, sizeof(line), tr("Connecting to %s%s"), selectedSSID.c_str(),
                  tries % 4 == 0 ? "..." : tries % 4 == 1 ? ".  " : tries % 4 == 2 ? ".. " : " ..");
         asTextEntryHelper(AU_IC_REFRESH, line, AS_TONE_TEXT3);
         lv_refr_now(NULL);
@@ -321,7 +325,7 @@ static void wifiConnect(const char* pwd_in, void*) {
         else
             Serial.println("[WIFI] WARNING: NVS verification failed! Credentials may not persist.");
         asTextEntryClear();
-        wlStatus("Connected.", AS_TONE_OK);
+        wlStatus(tr("Connected."), AS_TONE_OK);
         // First run: straight on to the speaker search, on the player's own
         // NoSpeakers layer. False = not what this panel needs (a speaker is
         // chosen or cached), and the join ends where it always has.
@@ -332,15 +336,15 @@ static void wifiConnect(const char* pwd_in, void*) {
         return;
     }
     const wl_status_t st = WiFi.status();
-    const char* reason = "Could not connect. Try again.";
-    if (st == WL_CONNECT_FAILED) reason = "Authentication failed. Check the password and try again.";
-    else if (st == WL_NO_SSID_AVAIL) reason = "Network not found. Move closer or scan again.";
-    else if (st == WL_CONNECTION_LOST) reason = "Connection lost. Try again.";
+    const char* reason = tr("Could not connect. Try again.");
+    if (st == WL_CONNECT_FAILED) reason = tr("Authentication failed. Check the password and try again.");
+    else if (st == WL_NO_SSID_AVAIL) reason = tr("Network not found. Move closer or scan again.");
+    else if (st == WL_CONNECTION_LOST) reason = tr("Connection lost. Try again.");
     else if (st == WL_DISCONNECTED || st == WL_IDLE_STATUS) {
         // Not a refusal: the join may still be running, and checkWiFiReconnect()
         // saves the password when it lands (#85). A wrong password can also end
         // here, so the text covers both rather than a flat "Timed out".
-        asTextEntryHelper(AU_IC_REFRESH, "Still trying in the background. If it does not join in a minute, check the password.",
+        asTextEntryHelper(AU_IC_REFRESH, tr("Still trying in the background. If it does not join in a minute, check the password."),
                           AS_TONE_TEXT3);
         return;
     }
@@ -353,13 +357,13 @@ static void wifiRowClick(lv_event_t* e) {
     selectedSSID = wifiNetworks[i];
     char helper[48];
     snprintf(helper, sizeof(helper), "%s \xC2\xB7 %d dBm", authName(s_auth[i]), (int)s_rssi[i]);
-    asTextEntryOpen("Wi-Fi password", selectedSSID.c_str(), "Connect", "", 63, helper, wifiConnect, nullptr,
+    asTextEntryOpen(tr("Wi-Fi password"), selectedSSID.c_str(), tr("Connect"), "", 63, helper, wifiConnect, nullptr,
                     pwBack);
 }
 
 static void buildWifiList(void) {
-    s_wl_scr = asScreen(AURA_SET_NETWORK, "Wi-Fi networks", true, wlBack);
-    s_wl_scan = asPill(s_wl_scr, 672, 17, 112, 48, "Scan", false, AU_IC_REFRESH, &font_text_16, wifiScan, nullptr);
+    s_wl_scr = asScreen(AURA_SET_NETWORK, tr("Wi-Fi networks"), true, wlBack);
+    s_wl_scan = asPill(s_wl_scr, 672, 17, 112, 48, tr("Scan"), false, AU_IC_REFRESH, &font_text_16, wifiScan, nullptr);
     lv_obj_t* list = asList(s_wl_scr);
     s_wl_card = asCard(list);
     lv_obj_set_hidden(s_wl_card, true);
@@ -369,12 +373,12 @@ static void buildWifiList(void) {
     lv_obj_set_style_margin_left(s_wl_status, SX(4), LV_PART_MAIN);
     // Scanning is never automatic: like the legacy screen, it drops the
     // connection for a few seconds, so it only happens when asked.
-    wlStatus("Tap Scan to look for networks. Wi-Fi drops for a few seconds while it looks.", AS_TONE_TEXT3);
+    wlStatus(tr("Tap Scan to look for networks. Wi-Fi drops for a few seconds while it looks."), AS_TONE_TEXT3);
 }
 
 // ── build ───────────────────────────────────────────────────────────────────
 void asBuildNetwork(void) {
-    s_scr = asScreen(AURA_SET_NETWORK, "Network", false, nullptr);
+    s_scr = asScreen(AURA_SET_NETWORK, tr("Network"), false, nullptr);
     lv_obj_t* list = asList(s_scr);
 
     lv_obj_t* card = asCard(list);
@@ -387,12 +391,12 @@ void asBuildNetwork(void) {
     asPos(s_wifi_name, AS_PAD + 64, 17);
     s_wifi_state = auraLabel(head, &font_text_14, AU_TEXT3, "", 300);
     asPos(s_wifi_state, AS_PAD + 64, 45);
-    asPill(head, AS_CW - AS_PAD - 104, 20, 104, 40, "Change", false, nullptr, &font_text_14, openWifiList, nullptr);
-    s_ip = asInfo(card, "IP address", "-");
-    s_signal = asInfo(card, "Signal", "-");
+    asPill(head, AS_CW - AS_PAD - 104, 20, 104, 40, tr("Change"), false, nullptr, &font_text_14, openWifiList, nullptr);
+    s_ip = asInfo(card, tr("IP address"), "-");
+    s_signal = asInfo(card, tr("Signal"), "-");
 
     lv_obj_t* spk = asCard(list);
-    s_spk_btn = asAction(spk, "Speakers", "", "Search again", false, speakersSearch, &s_spk_desc);
+    s_spk_btn = asAction(spk, tr("Speakers"), "", tr("Search again"), false, speakersSearch, &s_spk_desc);
 
     lv_obj_add_event_cb(s_scr, netLoaded, LV_EVENT_SCREEN_LOADED, nullptr);
     lv_obj_add_event_cb(s_scr, netUnloaded, LV_EVENT_SCREEN_UNLOADED, nullptr);

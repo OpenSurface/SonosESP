@@ -8,6 +8,7 @@
  */
 
 #include "ui_common.h"
+#include "i18n.h"
 #include "ui_theme.h"
 #include "ui_icons.h"
 
@@ -72,7 +73,7 @@ void setLineInMode(bool enable) {
         // Title: large, prominent, static
         if (lbl_title) {
             lv_label_set_long_mode(lbl_title, LV_LABEL_LONG_CLIP);
-            lv_label_set_text(lbl_title, "Line In");
+            lv_label_set_text(lbl_title, tr("Line In"));
         }
         // Artist: single-line, show source device name (filled by updateLineInUI).
         // Long mode only - the box is the theme builder's, and the exit path asks
@@ -138,7 +139,7 @@ void updateLineInUI(const String& track) {
     setLineInMode(true);
 
     // Subtitle: use track title if Sonos provides a device name, otherwise "Analog Input"
-    String sourceName = track.length() > 0 ? track : String("Analog Input");
+    String sourceName = track.length() > 0 ? track : String(tr("Analog Input"));
 
     static String last_source;
     if (sourceName != last_source) {

@@ -30,6 +30,7 @@ const SIDEBAR = [
       { text: 'Music sources', link: '/guide/sources' },
       { text: 'Themes and clock faces', link: '/guide/themes' },
       { text: 'Updating', link: '/guide/updates' },
+      { text: 'Translate', link: '/guide/translate' },
       { text: "What's new", link: '/changelog' },
     ]
   },

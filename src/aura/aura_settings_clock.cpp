@@ -12,6 +12,7 @@
  * one shows its name.
  */
 #include "aura_settings_int.h"
+#include "i18n.h"
 #include "ui_common.h"
 #include "clock_screen.h"
 #include "clock_face.h"
@@ -107,17 +108,17 @@ static void showRefresh(void) {
         case CLOCK_SHOW_MUSIC_STOPS:
             if (night_enabled)
                 lv_label_set_text_fmt(s_show_note,
-                    "The player while music plays, the clock %d min after it stops.\n"
-                    "At night the clock stays when music starts.", m);
+                    tr("The player while music plays, the clock %d min after it stops.\n"
+                    "At night the clock stays when music starts."), m);
             else
                 lv_label_set_text_fmt(s_show_note,
-                    "The player while music plays, the clock %d min after it stops.", m);
+                    tr("The player while music plays, the clock %d min after it stops."), m);
             break;
         case CLOCK_SHOW_ALWAYS:
-            lv_label_set_text_fmt(s_show_note, "The clock %d min after your last touch, even with music on.", m);
+            lv_label_set_text_fmt(s_show_note, tr("The clock %d min after your last touch, even with music on."), m);
             break;
         default:
-            lv_label_set_text(s_show_note, "The player stays on screen.");
+            lv_label_set_text(s_show_note, tr("The player stays on screen."));
             break;
     }
     lv_obj_set_height(s_show_note,
@@ -152,7 +153,7 @@ static void clockRefresh(void) {
     showRefresh();
     const ClockFaceDef* f = faceAt(clock_style);
     lv_label_set_text(s_face_val, f ? f->name : "");
-    lv_label_set_text(s_face_desc, f ? f->desc : "");
+    lv_label_set_text(s_face_desc, f ? tr(f->desc) : "");
     // The option rows act on the face picked above: re-read them, so coming
     // back from the Face page shows the new face's options.
     const ClockFaceOpts o = clockFaceOpts(clock_style);
@@ -161,27 +162,27 @@ static void clockRefresh(void) {
     swSet(s_opt_photo, o.photo);
     swSet(s_opt_low, o.low_light);
     if (s_opt_weather_desc)
-        lv_label_set_text(s_opt_weather_desc, clock_weather_enabled ? "Temperature and forecast"
-                                                                    : "Turn on Weather below first");
+        lv_label_set_text(s_opt_weather_desc, clock_weather_enabled ? tr("Temperature and forecast")
+                                                                    : tr("Turn on Weather below first"));
     if (s_opt_low_desc)
-        lv_label_set_text(s_opt_low_desc, night_enabled ? "Dim red during night hours"
-                                                        : "Night mode is off in Settings > Screen");
+        lv_label_set_text(s_opt_low_desc, night_enabled ? tr("Dim red during night hours")
+                                                        : tr("Night mode is off in Settings > Screen"));
     const int r = (clock_bg_kw_idx >= 0 && clock_bg_kw_idx < CLOCK_BG_REGION_COUNT) ? clock_bg_kw_idx : 0;
     lv_label_set_text(s_region_val, CLOCK_BG_REGIONS[r].label);
     minText(s_refresh_val, clock_refresh_min);
     switch (locMethod()) {
         case LOC_CITY:
             lv_label_set_text(s_loc_val, cityShort(clock_weather_city_idx));
-            lv_label_set_text(s_loc_desc, "Picked from the city list");
+            lv_label_set_text(s_loc_desc, tr("Picked from the city list"));
             break;
         case LOC_CUSTOM:
             if (clock_custom_name[0]) lv_label_set_text(s_loc_val, clock_custom_name);
             else lv_label_set_text_fmt(s_loc_val, "%s, %s", s_lat[0] ? s_lat : "?", s_lon[0] ? s_lon : "?");
-            lv_label_set_text(s_loc_desc, "Typed coordinates");
+            lv_label_set_text(s_loc_desc, tr("Typed coordinates"));
             break;
         default:
-            lv_label_set_text(s_loc_val, "Where I am");
-            lv_label_set_text(s_loc_desc, "Found from your IP address");
+            lv_label_set_text(s_loc_val, tr("Where I am"));
+            lv_label_set_text(s_loc_desc, tr("Found from your IP address"));
             break;
     }
     // Automatic: the zone in use on the right, how it is found underneath.
@@ -189,14 +190,14 @@ static void clockRefresh(void) {
     if (clock_tz_auto) {
         const char* a = clockTzAutoName();
         lv_label_set_text(s_tz_val, a[0] ? a : "UTC");
-        if (!clock_weather_enabled)        lv_label_set_text(s_tz_desc, "Automatic needs Weather on");
-        else if (locMethod() != LOC_AUTO)  lv_label_set_text(s_tz_desc, "Automatic needs Where I am");
-        else if (!a[0])                    lv_label_set_text(s_tz_desc, "Automatic, set with the weather");
-        else                               lv_label_set_text(s_tz_desc, "Automatic, from your location");
+        if (!clock_weather_enabled)        lv_label_set_text(s_tz_desc, tr("Automatic needs Weather on"));
+        else if (locMethod() != LOC_AUTO)  lv_label_set_text(s_tz_desc, tr("Automatic needs Where I am"));
+        else if (!a[0])                    lv_label_set_text(s_tz_desc, tr("Automatic, set with the weather"));
+        else                               lv_label_set_text(s_tz_desc, tr("Automatic, from your location"));
     } else {
         const int z = (clock_tz_idx >= 0 && clock_tz_idx < CLOCK_ZONES_COUNT) ? clock_tz_idx : 0;
         lv_label_set_text(s_tz_val, CLOCK_ZONES[z].name);
-        lv_label_set_text(s_tz_desc, "For the clock, sunrise and sunset");
+        lv_label_set_text(s_tz_desc, tr("For the clock, sunrise and sunset"));
     }
 }
 
@@ -252,7 +253,7 @@ static void regionPicked(int i, void*) {
     clockRefresh();
 }
 static void regionClick(lv_event_t*) {
-    asOptionDialog("Region", "Each region has its own daily photos", CLOCK_BG_REGION_COUNT,
+    asOptionDialog(tr("Region"), tr("Each region has its own daily photos"), CLOCK_BG_REGION_COUNT,
                    (clock_bg_kw_idx >= 0 && clock_bg_kw_idx < CLOCK_BG_REGION_COUNT) ? clock_bg_kw_idx : 0,
                    regionText, regionPicked, nullptr);
 }
@@ -279,7 +280,7 @@ static void refreshClick(lv_event_t*) {
     for (int i = 0; i < REFRESH_N; i++) {
         if (REFRESH_MIN[i] == clock_refresh_min) { s_refresh_extra = 0; sel = i; }
     }
-    asOptionDialog("New photo every", nullptr, REFRESH_N + (s_refresh_extra ? 1 : 0), sel, refreshText,
+    asOptionDialog(tr("New photo every"), nullptr, REFRESH_N + (s_refresh_extra ? 1 : 0), sel, refreshText,
                    refreshPicked, nullptr);
 }
 
@@ -300,8 +301,8 @@ static void unitChanged(lv_event_t* e) {
 static void tzText(int i, char* buf, size_t n) {
     if (i == 0) {
         const char* a = clockTzAutoName();
-        if (a[0]) snprintf(buf, n, "Automatic (%s)", a);
-        else strlcpy(buf, "Automatic", n);
+        if (a[0]) snprintf(buf, n, tr("Automatic (%s)"), a);
+        else strlcpy(buf, tr("Automatic"), n);
         return;
     }
     strlcpy(buf, CLOCK_ZONES[i - 1].name, n);
@@ -316,7 +317,7 @@ static void tzPicked(int i, void*) {
 }
 static void tzClick(lv_event_t*) {
     const int z = (clock_tz_idx >= 0 && clock_tz_idx < CLOCK_ZONES_COUNT) ? clock_tz_idx : 0;
-    asOptionDialog("Time zone", "For the clock, sunrise and sunset", CLOCK_ZONES_COUNT + 1,
+    asOptionDialog(tr("Time zone"), tr("For the clock, sunrise and sunset"), CLOCK_ZONES_COUNT + 1,
                    clock_tz_auto ? 0 : z + 1, tzText, tzPicked, nullptr);
 }
 
@@ -350,7 +351,7 @@ static void fillFaces(lv_event_t*) {
         buildThumb(row, f);
         lv_obj_t* n = auraLabel(row, &font_text_16, on ? AU_ACCENT : AU_TEXT, f->name, 320);
         asPos(n, AS_PAD + 136, 24);
-        lv_obj_t* d = auraLabel(row, &font_text_14, AU_TEXT3, f->desc ? f->desc : "", 330);
+        lv_obj_t* d = auraLabel(row, &font_text_14, AU_TEXT3, f->desc ? tr(f->desc) : "", 330);
         asPos(d, AS_PAD + 136, 48);
         lv_obj_t* outer = nullptr;
         lv_obj_t* in = asEdgedBox(row, AS_CW - AS_PAD - 28, 32, 28, 28, 14, 2, on ? AU_FILL_ACCENT : AU_FILL_LINE,
@@ -375,7 +376,7 @@ static void faceClick(lv_event_t* e) {
 }
 
 static void buildFaces(void) {
-    s_face_scr = asScreen(AURA_SET_CLOCK, "Face", true, backToClock);
+    s_face_scr = asScreen(AURA_SET_CLOCK, tr("Face"), true, backToClock);
     lv_obj_t* list = asList(s_face_scr);
     s_face_card = asCard(list);
     lv_obj_add_event_cb(s_face_scr, fillFaces, LV_EVENT_SCREEN_LOAD_START, nullptr);
@@ -398,9 +399,9 @@ static void locRefresh(void) {
     const int c = (m == LOC_CITY) ? clock_weather_city_idx : 1;
     lv_label_set_text(s_city_val, cityShort(c));
     lv_label_set_text(s_city_shown, cityShort(c));
-    lv_label_set_text(s_lat_val, s_lat[0] ? s_lat : "Not set");
-    lv_label_set_text(s_lon_val, s_lon[0] ? s_lon : "Not set");
-    lv_label_set_text(s_name_val, clock_custom_name[0] ? clock_custom_name : "Coordinates");
+    lv_label_set_text(s_lat_val, s_lat[0] ? s_lat : tr("Not set"));
+    lv_label_set_text(s_lon_val, s_lon[0] ? s_lon : tr("Not set"));
+    lv_label_set_text(s_name_val, clock_custom_name[0] ? clock_custom_name : tr("Coordinates"));
 }
 
 static void locLoadStart(lv_event_t*) { locRefresh(); }
@@ -440,7 +441,7 @@ static void cityPicked(int i, void*) {
 static void cityClick(lv_event_t*) {
     const int sel = (clock_weather_city_idx >= 1 && clock_weather_city_idx < CLOCK_CITY_COUNT)
                         ? clock_weather_city_idx - 1 : 0;
-    asOptionDialog("City", nullptr, CLOCK_CITY_COUNT - 1, sel, cityText, cityPicked, nullptr);
+    asOptionDialog(tr("City"), nullptr, CLOCK_CITY_COUNT - 1, sel, cityText, cityPicked, nullptr);
 }
 
 // The pad's keys are the legacy field's accepted set ("0123456789.-").
@@ -450,8 +451,8 @@ static void padDone(const char* text, void* user) {
     coordsPersist();
     locRefresh();
 }
-static void latClick(lv_event_t*) { asNumberPad("Latitude", "-90 to 90", s_lat, padDone, (void*)1); }
-static void lonClick(lv_event_t*) { asNumberPad("Longitude", "-180 to 180", s_lon, padDone, nullptr); }
+static void latClick(lv_event_t*) { asNumberPad(tr("Latitude"), tr("-90 to 90"), s_lat, padDone, (void*)1); }
+static void lonClick(lv_event_t*) { asNumberPad(tr("Longitude"), tr("-180 to 180"), s_lon, padDone, nullptr); }
 
 static void nameBack(lv_event_t*) { asLoad(s_loc_scr); }
 static void nameDone(const char* text, void*) {
@@ -460,31 +461,31 @@ static void nameDone(const char* text, void*) {
     asLoad(s_loc_scr);
 }
 static void nameClick(lv_event_t*) {
-    asTextEntryOpen("Location", "Shown as", "Save", clock_custom_name, 60, "e.g. New York", nameDone, nullptr,
+    asTextEntryOpen(tr("Location"), tr("Shown as"), tr("Save"), clock_custom_name, 60, tr("e.g. New York"), nameDone, nullptr,
                     nameBack);
 }
 
 static void buildLocation(void) {
-    s_loc_scr = asScreen(AURA_SET_CLOCK, "Location", true, backToClock);
+    s_loc_scr = asScreen(AURA_SET_CLOCK, tr("Location"), true, backToClock);
     lv_obj_t* list = asList(s_loc_scr);
     lv_obj_t* how = asCard(list);
-    s_loc_seg = asSegRow(how, "Find the weather for", "Where I am\nA city\nCoordinates", locMethod(), methodChanged);
+    s_loc_seg = asSegRow(how, tr("Find the weather for"), tr("Where I am\nA city\nCoordinates"), locMethod(), methodChanged);
 
     s_city_card = asCard(list);
-    s_city_val = asChoice(s_city_card, "City", nullptr, "", cityClick, nullptr, nullptr, nullptr);
-    s_city_shown = asInfo(s_city_card, "Shown as", "");
+    s_city_val = asChoice(s_city_card, tr("City"), nullptr, "", cityClick, nullptr, nullptr, nullptr);
+    s_city_shown = asInfo(s_city_card, tr("Shown as"), "");
 
     s_coord_card = asCard(list);
-    s_lat_val = asChoice(s_coord_card, "Latitude", nullptr, "", latClick, nullptr, nullptr, nullptr);
-    s_lon_val = asChoice(s_coord_card, "Longitude", nullptr, "", lonClick, nullptr, nullptr, nullptr);
-    s_name_val = asChoice(s_coord_card, "Shown as", "Optional. The clock shows it with the weather", "", nameClick,
+    s_lat_val = asChoice(s_coord_card, tr("Latitude"), nullptr, "", latClick, nullptr, nullptr, nullptr);
+    s_lon_val = asChoice(s_coord_card, tr("Longitude"), nullptr, "", lonClick, nullptr, nullptr, nullptr);
+    s_name_val = asChoice(s_coord_card, tr("Shown as"), tr("Optional. The clock shows it with the weather"), "", nameClick,
                           nullptr, nullptr, nullptr);
 
     lv_obj_t* note = auraLabel(list, &font_text_14, AU_TEXT3, "", 0);
     lv_obj_set_width(note, SX(AS_CW - 8));
     lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
-    lv_label_set_text(note, "Where I am uses your public IP address, once, to find the nearest city. "
-                            "Coordinates lets you type a latitude and a longitude.");
+    lv_label_set_text(note, tr("Where I am uses your public IP address, once, to find the nearest city. "
+                            "Coordinates lets you type a latitude and a longitude."));
     lv_obj_set_style_margin_left(note, SX(4), LV_PART_MAIN);
     lv_obj_add_event_cb(s_loc_scr, locLoadStart, LV_EVENT_SCREEN_LOAD_START, nullptr);
 }
@@ -492,16 +493,16 @@ static void buildLocation(void) {
 // ── build ───────────────────────────────────────────────────────────────────
 void asBuildClock(void) {
     coordsInit();
-    s_scr = asScreen(AURA_SET_CLOCK, "Clock", false, nullptr);
+    s_scr = asScreen(AURA_SET_CLOCK, tr("Clock"), false, nullptr);
     lv_obj_t* list = asList(s_scr);
 
     lv_obj_t* c1 = asCard(list);
     // One row decides both when the clock comes up and what music does to it
     // (#229). v2.6.0 had two rows and eight combinations, several identical.
-    s_show_seg = asSegRow(c1, "Show the clock", "Never\nWhen music stops\nAlways",
+    s_show_seg = asSegRow(c1, tr("Show the clock"), tr("Never\nWhen music stops\nAlways"),
              (clock_show >= CLOCK_SHOW_NEVER && clock_show <= CLOCK_SHOW_ALWAYS) ? clock_show : CLOCK_SHOW_NEVER,
              showChanged);
-    lv_obj_t* after = asSlider(c1, "After", 1, 60, clock_timeout_min, &s_after_val);
+    lv_obj_t* after = asSlider(c1, tr("After"), 1, 60, clock_timeout_min, &s_after_val);
     s_after_slider = after;
     minText(s_after_val, clock_timeout_min);
     lv_obj_add_event_cb(after, afterChanged, LV_EVENT_VALUE_CHANGED, nullptr);
@@ -517,31 +518,31 @@ void asBuildClock(void) {
     // face named in it; clockRefresh() re-reads them when the face changes.
     const ClockFaceOpts o = clockFaceOpts(clock_style);
     lv_obj_t* c2 = asCard(list);
-    s_face_val = asChoice(c2, "Face", "", "", openFace, nullptr, nullptr, &s_face_desc);
-    s_opt_player = optToggle(c2, "Now playing", "Cover, track and play controls", o.player, OPT_PLAYER, nullptr);
-    s_opt_weather = optToggle(c2, "Weather", "Temperature and forecast", o.weather, OPT_WEATHER,
+    s_face_val = asChoice(c2, tr("Face"), "", "", openFace, nullptr, nullptr, &s_face_desc);
+    s_opt_player = optToggle(c2, tr("Now playing"), tr("Cover, track and play controls"), o.player, OPT_PLAYER, nullptr);
+    s_opt_weather = optToggle(c2, tr("Weather"), tr("Temperature and forecast"), o.weather, OPT_WEATHER,
                               &s_opt_weather_desc);
-    s_opt_photo = optToggle(c2, "Photo background", "Bing's daily photo behind this face", o.photo, OPT_PHOTO,
+    s_opt_photo = optToggle(c2, tr("Photo background"), tr("Bing's daily photo behind this face"), o.photo, OPT_PHOTO,
                             nullptr);
-    s_opt_low = optToggle(c2, "Low light at night", "Dim red during night hours", o.low_light, OPT_LOW,
+    s_opt_low = optToggle(c2, tr("Low light at night"), tr("Dim red during night hours"), o.low_light, OPT_LOW,
                           &s_opt_low_desc);
 
     lv_obj_t* ct = asCard(list);
-    asToggle(ct, "24-hour time", nullptr, !clock_12h, h24Changed, nullptr);
+    asToggle(ct, tr("24-hour time"), nullptr, !clock_12h, h24Changed, nullptr);
 
     lv_obj_t* c3 = asCard(list);
-    s_region_val = asChoice(c3, "Region", "For faces with Photo background on", "", regionClick, nullptr, nullptr,
+    s_region_val = asChoice(c3, tr("Region"), tr("For faces with Photo background on"), "", regionClick, nullptr, nullptr,
                             nullptr);
-    s_refresh_val = asChoice(c3, "New photo every", nullptr, "", refreshClick, nullptr, nullptr, nullptr);
+    s_refresh_val = asChoice(c3, tr("New photo every"), nullptr, "", refreshClick, nullptr, nullptr, nullptr);
 
     lv_obj_t* c4 = asCard(list);
-    asToggle(c4, "Weather", "Fetch the forecast for the clock and the player", clock_weather_enabled,
+    asToggle(c4, tr("Weather"), tr("Fetch the forecast for the clock and the player"), clock_weather_enabled,
              weatherChanged, nullptr);
-    s_loc_val = asChoice(c4, "Location", "", "", openLocation, nullptr, nullptr, &s_loc_desc);
-    asPick(c4, "Temperature", nullptr, "\xC2\xB0" "C\n\xC2\xB0" "F", clock_wx_fahrenheit ? 1 : 0, 140, unitChanged);
+    s_loc_val = asChoice(c4, tr("Location"), "", "", openLocation, nullptr, nullptr, &s_loc_desc);
+    asPick(c4, tr("Temperature"), nullptr, "\xC2\xB0" "C\n\xC2\xB0" "F", clock_wx_fahrenheit ? 1 : 0, 140, unitChanged);
 
     lv_obj_t* c5 = asCard(list);
-    s_tz_val = asChoice(c5, "Time zone", "For the clock, sunrise and sunset", "", tzClick, nullptr, nullptr,
+    s_tz_val = asChoice(c5, tr("Time zone"), tr("For the clock, sunrise and sunset"), "", tzClick, nullptr, nullptr,
                         &s_tz_desc);
 
     clockRefresh();

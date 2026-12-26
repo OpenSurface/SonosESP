@@ -4,6 +4,7 @@
  */
 
 #include "ui_common.h"
+#include "i18n.h"
 #include "reboot_log.h"
 #include "ui_icons.h"
 #include <vector>
@@ -2126,7 +2127,7 @@ static bool updateConnectionState(SonosDevice* d) {
 
     if (!d->connected) {
         if (was_connected || !ui_cleared) {
-            lv_label_set_text(lbl_title, "Device Not Connected");
+            lv_label_set_text(lbl_title, tr("Device Not Connected"));
             lv_label_set_text(lbl_artist, "");
             lv_label_set_text(lbl_album, "");
             lv_label_set_text(lbl_time, "0:00");
@@ -2782,7 +2783,7 @@ void updateUI() {
 
     // Title
     if (s_title != ui_title) {
-        lv_label_set_text(lbl_title, s_title.length() > 0 ? s_title.c_str() : "Not Playing");
+        lv_label_set_text(lbl_title, s_title.length() > 0 ? s_title.c_str() : tr("Not Playing"));
         ui_title = s_title;
     }
 

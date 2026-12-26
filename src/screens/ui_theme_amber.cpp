@@ -28,6 +28,7 @@
  */
 
 #include "ui_common.h"
+#include "i18n.h"
 #include "ui_battery.h"
 #include "lyrics.h"
 #include "ui_icons.h"
@@ -169,7 +170,7 @@ static void shelfClockTick(void) {
         if (last_min != -1) {              // only repaint on the transition
             lv_label_set_text(ap_clk_time, "--:--");
             if (ap_clk_ampm) lv_label_set_text(ap_clk_ampm, "");
-            if (ap_clk_date) lv_label_set_text(ap_clk_date, "WAITING FOR TIME");
+            if (ap_clk_date) lv_label_set_text(ap_clk_date, tr("WAITING FOR TIME"));
             last_min = -1;
             last_day = -1;
         }
@@ -201,8 +202,9 @@ static void shelfClockTick(void) {
         last_day = t.tm_yday;
         // "%-d" is not portable to newlib, so the zero-padded day stays and the
         // whole string is uppercased in place.
-        strftime(buf, sizeof(buf), "%A %d %B", &t);
-        for (char* c = buf; *c; c++) *c = (char)toupper((unsigned char)*c);
+        if (i18nLang() == 0) strftime(buf, sizeof(buf), "%A %d %B", &t);
+        else                 auraDateText(&t, buf, sizeof(buf));
+        i18nUpper(buf);
         lv_label_set_text(ap_clk_date, buf);
     }
 
@@ -456,7 +458,7 @@ void buildAmberPlayer() {
 
     const int shelf_w = AP_ART - AP_SHELF_PAD * 2;   // 304
 
-    lbl_next_header = ambCaption(ap_shelf_next, AMB_TEXT3, "NEXT", 3);
+    lbl_next_header = ambCaption(ap_shelf_next, AMB_TEXT3, tr("NEXT"), 3);
     lv_obj_set_pos(lbl_next_header, SX(AP_SHELF_PAD), SY(22));
 
     lv_obj_t* next_rule = ambRect(ap_shelf_next, shelf_w - 60, 1, AMB_LINE);
@@ -700,7 +702,7 @@ void buildAmberPlayer() {
     lv_obj_t* dot = ambRoundRect(pill, 7, 7, 4, AMB_LIVE);
 
     lbl_device_name = lv_label_create(pill);
-    lv_label_set_text(lbl_device_name, "Now Playing");
+    lv_label_set_text(lbl_device_name, tr("Now Playing"));
     // Grows into whatever the row leaves. DOT needs a bounded height as well.
     lv_obj_set_flex_grow(lbl_device_name, 1);
     lv_obj_set_height(lbl_device_name, lv_font_get_line_height(&font_text_14));
@@ -781,7 +783,7 @@ void buildAmberPlayer() {
     lv_obj_set_pos(lbl_title, SX(AP_R), SY(AP_TITLE_Y));
     lv_obj_set_size(lbl_title, SX(AP_RW), SY(AP_TITLE_H));
     lv_label_set_long_mode(lbl_title, LV_LABEL_LONG_DOT);
-    lv_label_set_text(lbl_title, "Not Playing");
+    lv_label_set_text(lbl_title, tr("Not Playing"));
     lv_obj_set_style_text_color(lbl_title, AMB_TEXT, 0);
     lv_obj_set_style_text_font(lbl_title, &font_text_32, 0);
 

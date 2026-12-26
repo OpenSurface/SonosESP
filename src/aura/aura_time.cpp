@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "aura.h"
+#include "i18n.h"
 #include "aura_ui.h"
 #include "clock_screen.h"
 
@@ -47,14 +48,14 @@ bool auraTimeText(const struct tm* t, char* hhmm, size_t n, char* ampm, size_t a
 }
 
 void auraDateText(const struct tm* t, char* out, size_t n) {
-    static const char* const DAYS[] = { "Sunday", "Monday", "Tuesday", "Wednesday",
-                                        "Thursday", "Friday", "Saturday" };
-    static const char* const MONTHS[] = { "January", "February", "March", "April", "May", "June",
-                                          "July", "August", "September", "October", "November",
-                                          "December" };
+    static const char* const DAYS[] = { TR_N("Sunday"), TR_N("Monday"), TR_N("Tuesday"), TR_N("Wednesday"),
+                                        TR_N("Thursday"), TR_N("Friday"), TR_N("Saturday") };
+    static const char* const MONTHS[] = { TR_N("January"), TR_N("February"), TR_N("March"), TR_N("April"), TR_N("May"), TR_N("June"),
+                                          TR_N("July"), TR_N("August"), TR_N("September"), TR_N("October"), TR_N("November"),
+                                          TR_N("December") };
     int wd = (t->tm_wday >= 0 && t->tm_wday < 7) ? t->tm_wday : 0;
     int mo = (t->tm_mon >= 0 && t->tm_mon < 12) ? t->tm_mon : 0;
-    snprintf(out, n, "%s %d %s", DAYS[wd], t->tm_mday, MONTHS[mo]);
+    snprintf(out, n, tr("%s %d %s"), tr(DAYS[wd]), t->tm_mday, tr(MONTHS[mo]));
 }
 
 bool auraWeatherValid(void) {
@@ -75,17 +76,17 @@ const char* auraWxGlyph(int wmo, bool night) {
 }
 
 const char* auraWxCondition(int wmo) {
-    if (wmo == 0)  return "Clear";
-    if (wmo == 1)  return "Mostly clear";
-    if (wmo == 2)  return "Partly cloudy";
-    if (wmo == 3)  return "Overcast";
-    if (wmo == 45 || wmo == 48) return "Fog";
-    if (wmo >= 51 && wmo <= 57) return "Drizzle";
-    if (wmo >= 61 && wmo <= 67) return "Rain";
-    if (wmo >= 71 && wmo <= 77) return "Snow";
-    if (wmo >= 80 && wmo <= 82) return "Showers";
-    if (wmo == 85 || wmo == 86) return "Snow showers";
-    if (wmo >= 95) return "Thunderstorm";
+    if (wmo == 0)  return trc("weather", "Clear");
+    if (wmo == 1)  return tr("Mostly clear");
+    if (wmo == 2)  return tr("Partly cloudy");
+    if (wmo == 3)  return tr("Overcast");
+    if (wmo == 45 || wmo == 48) return tr("Fog");
+    if (wmo >= 51 && wmo <= 57) return tr("Drizzle");
+    if (wmo >= 61 && wmo <= 67) return tr("Rain");
+    if (wmo >= 71 && wmo <= 77) return tr("Snow");
+    if (wmo >= 80 && wmo <= 82) return tr("Showers");
+    if (wmo == 85 || wmo == 86) return tr("Snow showers");
+    if (wmo >= 95) return tr("Thunderstorm");
     return "";
 }
 

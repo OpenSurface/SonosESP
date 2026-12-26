@@ -151,6 +151,9 @@ A few things worth knowing about, all in Settings:
   and **Clock on the player**. On Aura both can be on: the lyrics run over the
   cover and the clock sits in the line under it. On Amber they share one shelf,
   so turning one on turns the other off.
+- **Language.** The panel starts in English. **System → Language** offers Danish,
+  Dutch, French and German; the panel restarts to change it. You can also
+  [add your own language](/guide/translate).
 - **Updates.** By default you install updates yourself. **System → Install
   updates automatically** can do it overnight instead. See
   [Updating](/guide/updates#install-updates-automatically).

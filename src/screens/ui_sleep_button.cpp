@@ -8,6 +8,7 @@
  * sleep sheet, which is the only other thing that displays the countdown.
  */
 #include "ui_sleep_button.h"
+#include "i18n.h"
 #include "ui_common.h"
 #include "ui_fonts.h"
 #include "ui_theme.h"
@@ -49,7 +50,7 @@ static void refresh(const SleepBtn& b) {
     if (b.lbl) {
         char txt[16];
         if (armed) snprintf(txt, sizeof(txt), "%d min", sleep_timer::minutesLeft(left));
-        else       snprintf(txt, sizeof(txt), "Sleep");
+        else       snprintf(txt, sizeof(txt), tr("Sleep"));
         setText(b.lbl, txt);
     }
 
@@ -124,7 +125,7 @@ lv_obj_t* sleepButtonCreate(lv_obj_t* parent, SleepButtonStyle style) {
     if (style == SLEEP_BTN_PILL) {
         made.lbl = lv_label_create(b);
         lv_obj_set_style_text_font(made.lbl, &font_text_14, 0);
-        lv_label_set_text(made.lbl, "Sleep");
+        lv_label_set_text(made.lbl, tr("Sleep"));
     }
 
     for (SleepBtn& slot : s_btns) {

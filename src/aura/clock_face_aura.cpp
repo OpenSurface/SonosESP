@@ -20,6 +20,7 @@
 // is ink in every state.
 #include <string.h>
 #include "clock_kit.h"
+#include "i18n.h"
 
 // Design geometry (800x480 artboard px).
 #define AU_TIME_TOP    144   // digits' ink top, every state
@@ -244,5 +245,5 @@ static void thumb(lv_obj_t* box) {
     auraBox(box, 100, 56, 12, 12, AU_FILL_ACCENT, 999);
 }
 
-extern const ClockFaceDef ck_face_aura = { "aura", "Aura", "Heavy hour, light minute, the cover's colour", CK_THEME_DAY,
+extern const ClockFaceDef ck_face_aura = { "aura", "Aura", TR_N("Heavy hour, light minute, the cover's colour"), CK_THEME_DAY,
                                            build, update, destroy, thumb };

@@ -29,6 +29,7 @@
  */
 
 #include "ui_common.h"
+#include "i18n.h"
 #include "ui_boot_screen.h"
 #include "ui_fonts.h"
 #include "config.h"
@@ -205,9 +206,9 @@ void bootScreenCreate(void) {
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(row, SX(BT_CHECKS_GAP), LV_PART_MAIN);
-    buildCheck(row, BOOT_CHECK_DISPLAY,  "Display",  "Starting");
-    buildCheck(row, BOOT_CHECK_WIFI,     "Wi-Fi",    "Connecting...");
-    buildCheck(row, BOOT_CHECK_SPEAKERS, "Speakers", "Searching...");
+    buildCheck(row, BOOT_CHECK_DISPLAY,  tr("Display"),  tr("Starting"));
+    buildCheck(row, BOOT_CHECK_WIFI,     "Wi-Fi",    tr("Connecting..."));
+    buildCheck(row, BOOT_CHECK_SPEAKERS, tr("Speakers"), tr("Searching..."));
 
     bt_status = centredLabel(bt_body, &font_text_14, AU_TEXT2, "", BT_STATUS_Y);
     lv_obj_set_hidden(bt_status, true);

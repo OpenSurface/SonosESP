@@ -20,10 +20,12 @@
  *     any hook into that code. Nothing is modified inside the draw callback.
  */
 #include "aura_settings_int.h"
+#include "i18n.h"
 #include "ui_common.h"
 #include "config.h"
 #include "reboot_log.h"
 #include "display_driver.h"
+#include "clock_kit.h"   // ckDateShort
 #include <string.h>
 #include <time.h>
 
@@ -107,8 +109,8 @@ static void ovlTitle(void) {
     else versionFromUrl(download_url.c_str(), ver, sizeof(ver));
     if (!ver[0]) strlcpy(ver, s_boot_version, sizeof(ver));
     char t[64];
-    if (ver[0]) snprintf(t, sizeof(t), "Installing version %s", ver);
-    else strlcpy(t, "Installing the update", sizeof(t));
+    if (ver[0]) snprintf(t, sizeof(t), tr("Installing version %s"), ver);
+    else strlcpy(t, tr("Installing the update"), sizeof(t));
     setTextIfChanged(s_ovl_title, t);
 }
 
@@ -221,7 +223,7 @@ static void ovlDraw(lv_event_t* e) {
     // "Update installed, restarting" is the last thing it writes before the reset.
     const bool restarting = strstr(status, "Update installed") != nullptr;
     const bool installing = restarting || strstr(status, "Installing") != nullptr;
-    const char* names[3] = { "Download", "Install", "Restart" };
+    const char* names[3] = { tr("Download"), tr("Install"), tr("Restart") };
     const StepState st[3] = { installing ? STEP_DONE : STEP_NOW,
                               restarting ? STEP_DONE : (installing ? STEP_NOW : STEP_TODO),
                               restarting ? STEP_NOW : STEP_TODO };
@@ -253,18 +255,18 @@ static void buildOverlay(lv_obj_t* scr) {
     // lv_bar_set_value() works unchanged; styles removed, ovlDraw paints it.
     bar_ota_progress = lv_bar_create(s_ovl);
     lv_obj_remove_style_all(bar_ota_progress);
-    asPos(bar_ota_progress, 150, 60);
-    lv_obj_set_size(bar_ota_progress, SX(500), SY(370));
+    asPos(bar_ota_progress, 80, 60);   // wide enough for the three steps in every language
+    lv_obj_set_size(bar_ota_progress, SX(640), SY(370));
     lv_bar_set_range(bar_ota_progress, 0, 100);
     lv_bar_set_value(bar_ota_progress, 0, LV_ANIM_OFF);
     lv_obj_add_event_cb(bar_ota_progress, ovlDraw, LV_EVENT_DRAW_MAIN_END, nullptr);
     lv_obj_set_hidden(bar_ota_progress, true);
 
-    s_ovl_title = auraLabel(s_ovl, &font_text_24, AU_TEXT, "Installing the update", 760);
+    s_ovl_title = auraLabel(s_ovl, &font_text_24, AU_TEXT, tr("Installing the update"), 760);
     lv_obj_set_style_text_align(s_ovl_title, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     asPos(s_ovl_title, 20, 276);
     lv_obj_t* sub = auraLabel(s_ovl, &font_text_16, AU_TEXT2,
-                              "Keep the panel powered. It restarts by itself when it is done.", 760);
+                              tr("Keep the panel powered. It restarts by itself when it is done."), 760);
     lv_obj_set_style_text_align(sub, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     asPos(sub, 20, 316);
 
@@ -297,8 +299,8 @@ static AsTone statusTone(void) {
 // The line under "Install updates automatically". With the switch on and no
 // time zone known, the panel cannot tell the night window and never installs
 // by itself: say so here, where the switch is, instead of staying silent.
-#define SYS_AUTO_DESC    "Overnight, when nothing is playing. Stable only."
-#define SYS_AUTO_NEED_TZ "Needs a time zone: Settings > Clock > Time zone"
+#define SYS_AUTO_DESC    tr("Overnight, when nothing is playing. Stable only.")
+#define SYS_AUTO_NEED_TZ tr("Needs a time zone: Settings > Clock > Time zone")
 static void sysAutoHint(void) {
     if (!s_auto_desc) return;
     const bool need = ota_auto_install && otaAutoNeedsTimeZone();
@@ -332,22 +334,22 @@ static void sysSync(void) {
                 snprintf(s_checked_at, sizeof(s_checked_at), "%s%s%s", hhmm, ampm[0] ? " " : "", ampm);
             }
         }
-        if (s_checked_at[0]) snprintf(line, sizeof(line), "Up to date \xC2\xB7 checked today at %s", s_checked_at);
-        else strlcpy(line, "Up to date", sizeof(line));
+        if (s_checked_at[0]) snprintf(line, sizeof(line), tr("Up to date \xC2\xB7 checked today at %s"), s_checked_at);
+        else strlcpy(line, tr("Up to date"), sizeof(line));
     } else if (startsWith(t, "Update available: v")) {
-        snprintf(line, sizeof(line), "Version %s is available", t + strlen("Update available: v"));
+        snprintf(line, sizeof(line), tr("Version %s is available"), t + strlen("Update available: v"));
     } else {
-        strlcpy(line, t, sizeof(line));
+        strlcpy(line, tr(t), sizeof(line));
     }
     const AsTone tone = statusTone();
 
     if (avail) {
         char title[64];
-        snprintf(title, sizeof(title), "Version %s is available",
+        snprintf(title, sizeof(title), tr("Version %s is available"),
                  latest_version.length() ? latest_version.c_str() : "?");
         setTextIfChanged(s_avail_title, title);
         char sub[64];
-        snprintf(sub, sizeof(sub), "You have %s \xC2\xB7 %s channel", FIRMWARE_VERSION, channelName());
+        snprintf(sub, sizeof(sub), tr("You have %s \xC2\xB7 %s channel"), FIRMWARE_VERSION, channelName());
         setTextIfChanged(s_avail_sub, sub);
         // The availability itself is the title; only a refusal needs a line.
         const bool quiet = startsWith(t, "Update available") || tone == AS_TONE_TEXT3;
@@ -371,7 +373,7 @@ static void syncTick(lv_timer_t*) {
 static void sysCheck(lv_event_t* e) {
     if (lv_obj_has_state(btn_check_update, LV_STATE_DISABLED)) return;
     // checkForUpdates() blocks for seconds; say so on the card before it does.
-    setTextIfChanged(s_idle_status, "Checking for updates...");
+    setTextIfChanged(s_idle_status, tr("Checking for updates..."));
     asSetTone(s_idle_status, AS_TONE_TEXT3);
     asPillBusy(btn_check_update, true);
     auraBusyPill(btn_check_update);
@@ -414,7 +416,7 @@ static void sysAutoInstall(lv_event_t* e) {
 
 static void restartNow(lv_event_t* e) {
     lv_obj_t* pill = (lv_obj_t*)lv_event_get_current_target(e);
-    lv_label_set_text(asPillLabel(pill), "Restarting...");
+    lv_label_set_text(asPillLabel(pill), tr("Restarting..."));
     asPillBusy(pill, true);
     lv_refr_now(NULL);
     // Exactly the legacy General > Restart sequence.
@@ -424,9 +426,42 @@ static void restartNow(lv_event_t* e) {
     ESP.restart();
 }
 
+// "Sprog / Language": the English word stays, so the row can be found again by
+// someone who does not read the language the panel is in.
+static const char* languageLabel(void) {
+    if (i18nLang() == 0) return tr("Language");
+    static char s[40];
+    snprintf(s, sizeof(s), "%s / Language", tr("Language"));
+    return s;
+}
+
 static void sysRestart(lv_event_t*) {
-    asConfirmDialog("Restart the panel?", "Wi-Fi and speaker settings are kept. Your speakers keep playing.",
-                    "Restart", restartNow);
+    asConfirmDialog(tr("Restart the panel?"), tr("Wi-Fi and speaker settings are kept. Your speakers keep playing."),
+                    tr("Restart"), restartNow);
+}
+
+// ── language ────────────────────────────────────────────────────────────────
+// Nearly every screen is built once at boot, so a new language takes a restart.
+static int s_lang_pick = 0;
+
+static void langRestart(lv_event_t* e) {
+    wifiPrefs.putString(NVS_KEY_UI_LANG, i18nCode(s_lang_pick));
+    Serial.printf("[UI] Language: %s\n", i18nCode(s_lang_pick));
+    restartNow(e);
+}
+
+static void langText(int i, char* buf, size_t n) { strlcpy(buf, i18nName(i), n); }
+
+static void langPicked(int i, void*) {
+    if (i == i18nLang()) return;
+    s_lang_pick = i;
+    char body[160];
+    snprintf(body, sizeof(body), tr("The panel restarts in %s. Your speakers keep playing."), i18nName(i));
+    asConfirmDialog(tr("Change the language?"), body, tr("Restart"), langRestart);
+}
+
+static void openLanguage(lv_event_t*) {
+    asOptionDialog(languageLabel(), nullptr, i18nCount(), i18nLang(), langText, langPicked, nullptr);
 }
 
 static void sysAnalytics(lv_event_t* e) {
@@ -442,7 +477,7 @@ static void backToSystem(lv_event_t*) { asLoad(s_scr); }
 static void runningFor(char* out, size_t n) {
     char up[16];
     reboot_log::formatUptime(up, sizeof(up), (uint32_t)(millis() / 1000UL));
-    snprintf(out, n, "Running for %s", up);
+    snprintf(out, n, tr("Running for %s"), up);
 }
 
 static int restartsThisWeek(bool* time_known) {
@@ -463,14 +498,14 @@ static void restartsValue(void) {
     bool known = false;
     const int n = restartsThisWeek(&known);
     char v[32];
-    if (rebootLogHistory().count == 0) strlcpy(v, "None yet", sizeof(v));
-    else if (known) snprintf(v, sizeof(v), "%d this week", n);
-    else snprintf(v, sizeof(v), "%d recorded", n);
+    if (rebootLogHistory().count == 0) strlcpy(v, tr("None yet"), sizeof(v));
+    else if (known) snprintf(v, sizeof(v), tr("%d this week"), n);
+    else snprintf(v, sizeof(v), tr("%d recorded"), n);
     setTextIfChanged(s_restarts_val, v);
 }
 
 static void whenText(uint32_t epoch, char* out, size_t n) {
-    if (epoch == reboot_log::EPOCH_UNKNOWN) { strlcpy(out, "Time unknown", n); return; }
+    if (epoch == reboot_log::EPOCH_UNKNOWN) { strlcpy(out, tr("Time unknown"), n); return; }
     time_t t = (time_t)epoch;
     struct tm tm;
     localtime_r(&t, &tm);
@@ -480,13 +515,12 @@ static void whenText(uint32_t epoch, char* out, size_t n) {
     snprintf(clock, sizeof(clock), "%s%s%s", hhmm, ampm[0] ? " " : "", ampm);
     struct tm today;
     if (auraNow(&today) && today.tm_year == tm.tm_year && today.tm_yday == tm.tm_yday) {
-        snprintf(out, n, "Today %s", clock);
+        snprintf(out, n, tr("Today %s"), clock);
         return;
     }
-    char wd[8], mon[8];
-    strftime(wd, sizeof(wd), "%a", &tm);
-    strftime(mon, sizeof(mon), "%b", &tm);
-    snprintf(out, n, "%s %d %s %s", wd, tm.tm_mday, mon, clock);
+    char day[32];
+    ckDateShort(&tm, day, sizeof(day));
+    snprintf(out, n, "%s %s", day, clock);
 }
 
 static void fillRestarts(lv_event_t*) {
@@ -497,7 +531,7 @@ static void fillRestarts(lv_event_t*) {
     const reboot_log::Log& log = rebootLogHistory();
     if (log.count == 0) {
         lv_obj_t* row = asRow(s_rs_card, 64);
-        asRowText(row, 64, "Nothing recorded yet.", nullptr, 0, nullptr);
+        asRowText(row, 64, tr("Nothing recorded yet."), nullptr, 0, nullptr);
         return;
     }
     for (int i = 0; i < log.count; i++) {
@@ -508,21 +542,21 @@ static void fillRestarts(lv_event_t*) {
         lv_obj_t* dot = auraBox(row, AS_PAD + 2, 25, 10, 10, flag ? AU_FILL_NONE : AU_FILL_LINE, 999);
         lv_obj_set_size(dot, SMIN(10), SMIN(10));
         if (flag) lv_obj_add_style(dot, &s_st_warn_fill, LV_PART_MAIN);
-        lv_obj_t* t = auraLabel(row, &font_text_16, AU_TEXT, reboot_log::label(*en), flag ? 320 : 480);
+        lv_obj_t* t = auraLabel(row, &font_text_16, AU_TEXT, tr(reboot_log::label(*en)), flag ? 320 : 480);
         asPos(t, AS_PAD + 28, 10);
         if (flag) asSetTone(t, AS_TONE_WARN);
         char when[48], up[16], sub[80];
         whenText(en->epoch, when, sizeof(when));
         if (en->uptime_s != reboot_log::UPTIME_UNKNOWN) {
             reboot_log::formatUptime(up, sizeof(up), en->uptime_s);
-            snprintf(sub, sizeof(sub), "%s \xC2\xB7 up %s", when, up);
+            snprintf(sub, sizeof(sub), tr("%s \xC2\xB7 up %s"), when, up);
         } else {
             strlcpy(sub, when, sizeof(sub));
         }
         lv_obj_t* s = auraLabel(row, &font_text_14, AU_TEXT3, sub, flag ? 320 : 480);
         asPos(s, AS_PAD + 28, 32);
         if (flag) {
-            lv_obj_t* w = auraLabel(row, &font_text_14, AU_TEXT, "Worth reporting", 160);
+            lv_obj_t* w = auraLabel(row, &font_text_14, AU_TEXT, tr("Worth reporting"), 160);
             lv_obj_set_style_text_align(w, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
             asSetTone(w, AS_TONE_WARN);
             asPos(w, AS_CW - AS_PAD - 160, 21);
@@ -531,12 +565,12 @@ static void fillRestarts(lv_event_t*) {
 }
 
 static void buildRestarts(void) {
-    s_rs_scr = asScreen(AURA_SET_SYSTEM, "Recent restarts", true, backToSystem);
+    s_rs_scr = asScreen(AURA_SET_SYSTEM, tr("Recent restarts"), true, backToSystem);
     s_rs_running = auraLabel(s_rs_scr, &font_text_14, AU_TEXT3, "", 200);
     lv_obj_set_style_text_align(s_rs_running, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
     asPos(s_rs_running, 584, 30);
     lv_obj_t* list = asList(s_rs_scr);
-    lv_obj_t* note = auraLabel(list, &font_text_14, AU_TEXT3, "Newest first. The amber ones are worth reporting.",
+    lv_obj_t* note = auraLabel(list, &font_text_14, AU_TEXT3, tr("Newest first. The amber ones are worth reporting."),
                                AS_CW - 4);
     lv_obj_set_style_margin_left(note, SX(4), LV_PART_MAIN);
     s_rs_card = asCard(list);
@@ -555,28 +589,28 @@ static void fillAbout(lv_event_t*) {
 }
 
 static void buildAbout(void) {
-    s_ab_scr = asScreen(AURA_SET_SYSTEM, "About", true, backToSystem);
+    s_ab_scr = asScreen(AURA_SET_SYSTEM, tr("About"), true, backToSystem);
     lv_obj_t* list = asList(s_ab_scr);
     lv_obj_t* card = asCard(list);
-    s_ab_version = asInfo(card, "Version", "");
+    s_ab_version = asInfo(card, tr("Version"), "");
     char panel[40];
     snprintf(panel, sizeof(panel), "%d inch \xC2\xB7 %d x %d", (int)SCREEN_SIZE, (int)DISPLAY_WIDTH,
              (int)DISPLAY_HEIGHT);
-    asInfo(card, "Panel", panel);
-    asInfo(card, "Processor", "ESP32-P4");
-    asInfo(card, "Wi-Fi radio", "ESP32-C6");
+    asInfo(card, tr("Panel"), panel);
+    asInfo(card, tr("Processor"), "ESP32-P4");
+    asInfo(card, tr("Wi-Fi radio"), "ESP32-C6");
     char mem[48];
     snprintf(mem, sizeof(mem), "%u MB flash \xC2\xB7 %u MB PSRAM", (unsigned)(ESP.getFlashChipSize() >> 20),
              (unsigned)(ESP.getPsramSize() >> 20));
-    asInfo(card, "Memory", mem);
-    s_ab_running = asInfo(card, "Running for", "");
+    asInfo(card, tr("Memory"), mem);
+    s_ab_running = asInfo(card, tr("Running for"), "");
 
     // The GPL's "Appropriate Legal Notices" (section 0), and the place the
     // attribution in NOTICE (section 7(b)) asks a fork to keep.
     lv_obj_t* lic = asCard(list);
-    asInfo(lic, "Made by", "SonosESP by OpenSurface");
-    asInfo(lic, "License", "GPL-3.0, no warranty");
-    asInfo(lic, "Source", "github.com/OpenSurface/SonosESP");
+    asInfo(lic, tr("Made by"), "SonosESP by OpenSurface");
+    asInfo(lic, tr("License"), tr("GPL-3.0, no warranty"));
+    asInfo(lic, tr("Source"), "github.com/OpenSurface/SonosESP");
     lv_obj_add_event_cb(s_ab_scr, fillAbout, LV_EVENT_SCREEN_LOAD_START, nullptr);
 }
 
@@ -633,51 +667,53 @@ static void buildSoftwareCard(lv_obj_t* list) {
     asPos(lbl_current_version, AS_PAD, 17);
     s_idle_status = auraLabel(s_idle, &font_text_14, AU_TEXT3, "", 340);
     asPos(s_idle_status, AS_PAD, 45);
-    btn_check_update = asPill(s_idle, AS_CW - AS_PAD - 124, 20, 124, 40, "Check now", false, nullptr,
+    btn_check_update = asPill(s_idle, AS_CW - AS_PAD - 124, 20, 124, 40, tr("Check now"), false, nullptr,
                               &font_text_14, sysCheck, nullptr);
 
     // Update-available layout (design UpdateAvailable, without the release
     // notes: the release API response is not kept, so there is nothing to list).
     s_avail = auraBox(card, -1, -1, AS_CW, 200, AU_FILL_NONE, 0);
     lv_obj_t* badge = auraBox(s_avail, AS_PAD, 20, 52, 22, AU_FILL_ACCENT, 11);
-    lv_obj_t* nw = auraLabel(badge, &font_text_12, AU_ON_ACCENT, "NEW", 0);
+    lv_obj_t* nw = auraLabel(badge, &font_text_12, AU_ON_ACCENT, tr("NEW"), 0);
     lv_obj_set_style_text_letter_space(nw, 1, LV_PART_MAIN);
     lv_obj_center(nw);
     s_avail_title = auraLabel(s_avail, &font_text_20, AU_TEXT, "", 500);
     asPos(s_avail_title, AS_PAD, 52);
     s_avail_sub = auraLabel(s_avail, &font_text_14, AU_TEXT3, "", 500);
     asPos(s_avail_sub, AS_PAD, 82);
-    btn_install_update = asPill(s_avail, AS_PAD, 120, 200, 48, "Install update", true, nullptr, &font_text_16,
+    btn_install_update = asPill(s_avail, AS_PAD, 120, 200, 48, tr("Install update"), true, nullptr, &font_text_16,
                                 sysInstall, nullptr);
-    asPill(s_avail, AS_PAD + 212, 120, 100, 48, "Later", false, nullptr, &font_text_16, sysLater, nullptr);
+    asPill(s_avail, AS_PAD + 212, 120, 100, 48, tr("Later"), false, nullptr, &font_text_16, sysLater, nullptr);
     s_avail_power = auraBox(s_avail, AS_PAD + 332, 132, 190, 24, AU_FILL_NONE, 0);
     lv_obj_set_flex_flow(s_avail_power, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(s_avail_power, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(s_avail_power, SX(6), LV_PART_MAIN);
     auraIcon(s_avail_power, &font_aura_24, AU_TEXT3, AU_IC_BOLT);
-    auraLabel(s_avail_power, &font_text_14, AU_TEXT3, "Keep it plugged in", 0);
+    auraLabel(s_avail_power, &font_text_14, AU_TEXT3, tr("Keep it plugged in"), 0);
     s_avail_status = auraLabel(s_avail, &font_text_14, AU_TEXT3, "", AS_CW - 2 * AS_PAD);
     asPos(s_avail_status, AS_PAD, 176);
     lv_obj_set_hidden(btn_install_update, true);
     lv_obj_set_hidden(s_avail, true);
 
-    asPick(card, "Channel", "Nightly carries the latest test builds", "Stable\nNightly", ota_channel, 200,
+    asPick(card, tr("Channel"), tr("Nightly carries the latest test builds"), "Stable\nNightly", ota_channel, 200,
            sysChannel);
     // Off by default. What it waits for is in otaAutoInstallTick() (ui_handlers.cpp).
-    asToggle(card, "Install updates automatically", SYS_AUTO_DESC, ota_auto_install, sysAutoInstall,
+    asToggle(card, tr("Install updates automatically"), SYS_AUTO_DESC, ota_auto_install, sysAutoInstall,
              &s_auto_desc);
     sysAutoHint();
 }
 
 static void buildPanelCard(lv_obj_t* list) {
     lv_obj_t* card = asCard(list);
-    asAction(card, "Restart", "Wi-Fi and speaker settings are kept", "Restart", false, sysRestart, nullptr);
-    s_restarts_val = asChoice(card, "Recent restarts", nullptr, "", openRestarts, nullptr, nullptr, nullptr);
-    asToggle(card, "Count this panel", "Sends version and screen size at startup. No ID.", analytics_enabled,
+    asChoice(card, languageLabel(), tr("The panel restarts to change it"), i18nName(i18nLang()), openLanguage,
+             nullptr, nullptr, nullptr);
+    asAction(card, tr("Restart"), tr("Wi-Fi and speaker settings are kept"), tr("Restart"), false, sysRestart, nullptr);
+    s_restarts_val = asChoice(card, tr("Recent restarts"), nullptr, "", openRestarts, nullptr, nullptr, nullptr);
+    asToggle(card, tr("Count this panel"), tr("Sends version and screen size at startup. No ID."), analytics_enabled,
              sysAnalytics, nullptr);
     char about[40];
     snprintf(about, sizeof(about), "ESP32-P4 \xC2\xB7 %d inch", (int)SCREEN_SIZE);
-    asChoice(card, "About", nullptr, about, openAbout, nullptr, nullptr, nullptr);
+    asChoice(card, tr("About"), nullptr, about, openAbout, nullptr, nullptr, nullptr);
 }
 
 void asBuildSystem(void) {
@@ -695,7 +731,7 @@ void asBuildSystem(void) {
         versionFromUrl(url.c_str(), s_boot_version, sizeof(s_boot_version));
     }
 
-    s_scr = asScreen(AURA_SET_SYSTEM, "System", false, nullptr);
+    s_scr = asScreen(AURA_SET_SYSTEM, tr("System"), false, nullptr);
     scr_ota = s_scr;
     lv_obj_t* list = asList(s_scr);
     buildSoftwareCard(list);

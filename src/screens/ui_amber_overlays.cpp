@@ -20,6 +20,7 @@
  */
 
 #include "ui_common.h"
+#include "i18n.h"
 #include "ui_battery.h"
 #include "ui_theme.h"
 #include "ui_fonts.h"
@@ -148,7 +149,7 @@ static void ovBuildQueue(lv_obj_t* parent) {
     lv_obj_set_scrollable(head, false);
     lv_obj_set_clickable(head, false);
 
-    lv_obj_t* title = ambLabel(head, &font_text_20, AMB_TEXT, "Queue");
+    lv_obj_t* title = ambLabel(head, &font_text_20, AMB_TEXT, tr("Queue"));
     lv_obj_align(title, LV_ALIGN_LEFT_MID, 0, SY(-10));
 
     ov_queue_sub = ambLabel(head, &font_text_12, AMB_TEXT3, "");
@@ -187,7 +188,7 @@ static void ovBuildQueue(lv_obj_t* parent) {
     lv_obj_set_scrollable(foot, false);
     lv_obj_set_clickable(foot, false);
 
-    ovPill(foot, AMB_IC_SHUFFLE, "Shuffle", [](lv_event_t*) {
+    ovPill(foot, AMB_IC_SHUFFLE, tr("Shuffle"), [](lv_event_t*) {
         SonosDevice* d = sonos.getCurrentDevice();
         if (d) sonos.setShuffle(!d->shuffleMode);
     });
@@ -200,7 +201,7 @@ static void ovBuildQueue(lv_obj_t* parent) {
     // Arming rather than a modal: a confirmation dialog over a drawer that is
     // itself over the player is two layers of overlay for one destructive verb,
     // and the label can say what the next tap will do just as clearly.
-    ov_clear_btn = ovPill(foot, AMB_IC_X, "Clear", [](lv_event_t* e) {
+    ov_clear_btn = ovPill(foot, AMB_IC_X, tr("Clear"), [](lv_event_t* e) {
         lv_obj_t* b = (lv_obj_t*)lv_event_get_target(e);
         lv_obj_t* l = lv_obj_get_child(b, 0);
         const bool armed = ov_clear_armed_ms &&
@@ -208,7 +209,7 @@ static void ovBuildQueue(lv_obj_t* parent) {
         if (!armed) {
             ov_clear_armed_ms = millis();
             if (l) {
-                lv_label_set_text(l, AMB_IC_X "  Sure?");
+                lv_label_set_text_fmt(l, "%s  %s", AMB_IC_X, tr("Sure?"));
                 lv_obj_set_style_text_color(l, AMB_ACCENT, 0);
             }
             lv_obj_set_style_border_color(b, AMB_ACCENT, 0);
@@ -228,7 +229,7 @@ static void ovFillQueue(void) {
     ov_clear_armed_ms = 0;
     if (ov_clear_btn && lv_obj_get_child_count(ov_clear_btn)) {
         lv_obj_t* l = lv_obj_get_child(ov_clear_btn, 0);
-        lv_label_set_text_fmt(l, "%s  %s", AMB_IC_X, "Clear");
+        lv_label_set_text_fmt(l, "%s  %s", AMB_IC_X, tr("Clear"));
         lv_obj_set_style_text_color(l, AMB_TEXT2, 0);
         lv_obj_set_style_border_color(ov_clear_btn, AMB_BORDER, 0);
     }
@@ -237,14 +238,14 @@ static void ovFillQueue(void) {
 
     SonosDevice* d = sonos.getCurrentDevice();
     if (!d || d->queueSize == 0) {
-        lv_label_set_text(ov_queue_sub, d ? "Queue is empty" : "No speaker");
+        lv_label_set_text(ov_queue_sub, d ? tr("Queue is empty") : tr("No speaker"));
         return;
     }
     if (d->totalTracks > 0 && d->queueSize < d->totalTracks)
-        lv_label_set_text_fmt(ov_queue_sub, "%d of %d tracks", d->queueSize, d->totalTracks);
+        lv_label_set_text_fmt(ov_queue_sub, tr("%d of %d tracks"), d->queueSize, d->totalTracks);
     else
-        lv_label_set_text_fmt(ov_queue_sub, "%d track%s", d->queueSize,
-                              d->queueSize == 1 ? "" : "s");
+        lv_label_set_text_fmt(ov_queue_sub, d->queueSize == 1 ? tr("%d track") : tr("%d tracks"),
+                              d->queueSize);
 
     const int qsize = d->queueSize;   // latched once; the poller can zero it mid-build
     for (int i = 0; i < qsize; i++) {
@@ -364,7 +365,7 @@ static void ovBuildRooms(lv_obj_t* parent) {
     lv_obj_set_scrollable(head, false);
     lv_obj_set_clickable(head, false);
 
-    lv_obj_t* t = ambLabel(head, &font_text_20, AMB_TEXT, "Rooms");
+    lv_obj_t* t = ambLabel(head, &font_text_20, AMB_TEXT, tr("Rooms"));
     lv_obj_align(t, LV_ALIGN_LEFT_MID, 0, 0);
     lv_obj_t* x = ovCloseBtn(head, 38);
     lv_obj_align(x, LV_ALIGN_RIGHT_MID, 0, 0);
@@ -458,9 +459,9 @@ static void ovFillRooms(void) {
         // Green is reserved for live playback, per the canvas.
         char sub[96];
         if (s_playing && s_artist.length())
-            snprintf(sub, sizeof(sub), "Playing · %s", s_artist.c_str());
+            snprintf(sub, sizeof(sub), tr("Playing · %s"), s_artist.c_str());
         else
-            snprintf(sub, sizeof(sub), "%s", s_playing ? "Playing" : "Idle");
+            snprintf(sub, sizeof(sub), "%s", s_playing ? tr("Playing") : tr("Idle"));
         lv_obj_t* st = ambOneLine(hit, &font_text_12,
                                   s_playing ? AMB_LIVE : AMB_TEXT3, sub, 160);
         lv_obj_align(st, LV_ALIGN_LEFT_MID, SX(34), SY(11));
@@ -495,7 +496,7 @@ static void ovFillRooms(void) {
 
     if (cnt == 0) {
         lv_obj_t* l = ambLabel(ov_rooms_list, &font_text_14, AMB_TEXT3,
-                              "No speakers found - scan in Settings");
+                              tr("No speakers found - scan in Settings"));
         lv_obj_set_width(l, lv_pct(100));
     }
 }
@@ -578,7 +579,7 @@ static void ovBuildSleep(lv_obj_t* parent) {
     lv_obj_set_scrollable(head, false);
     lv_obj_set_clickable(head, false);
 
-    lv_obj_t* t = ambLabel(head, &font_text_20, AMB_TEXT, "Sleep timer");
+    lv_obj_t* t = ambLabel(head, &font_text_20, AMB_TEXT, tr("Sleep timer"));
     lv_obj_align(t, LV_ALIGN_LEFT_MID, 0, SY(-9));
     ov_sleep_sub = ambCaption(head, AMB_TEXT3, "", 3);
     lv_obj_align(ov_sleep_sub, LV_ALIGN_LEFT_MID, 0, SY(13));
@@ -603,7 +604,7 @@ static void ovBuildSleep(lv_obj_t* parent) {
         ambLabel(b, &font_text_12, AMB_TEXT3, "min");
     }
     lv_obj_t* hint = ambLabel(ov_sleep_pick, &font_text_12, AMB_TEXT3,
-                              "Set by voice or in the Sonos app? It shows up here too.");
+                              tr("Set by voice or in the Sonos app? It shows up here too."));
     lv_obj_set_width(hint, lv_pct(100));
     lv_label_set_long_mode(hint, LV_LABEL_LONG_WRAP);
 
@@ -620,7 +621,7 @@ static void ovBuildSleep(lv_obj_t* parent) {
     lv_obj_set_flex_align(big, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
     lv_obj_set_style_pad_column(big, SX(8), 0);
     ov_sleep_left = ambLabel(big, &font_text_48, AMB_ACCENT, "--");
-    lv_obj_t* unit = ambLabel(big, &font_text_16, AMB_TEXT2, "min left");
+    lv_obj_t* unit = ambLabel(big, &font_text_16, AMB_TEXT2, tr("min left"));
     lv_obj_set_style_pad_bottom(unit, SY(8), 0);
     ov_sleep_at = ambLabel(top, &font_text_14, AMB_TEXT3, "");
     lv_obj_set_style_pad_bottom(ov_sleep_at, SY(10), 0);
@@ -641,12 +642,12 @@ static void ovBuildSleep(lv_obj_t* parent) {
     }, nullptr);
     lv_obj_set_width(off, LV_SIZE_CONTENT);
     lv_obj_set_style_pad_hor(off, SX(18), 0);
-    ambLabel(off, &font_text_14, AMB_TEXT, "Turn off");
+    ambLabel(off, &font_text_14, AMB_TEXT, tr("Turn off"));
 
     lv_obj_t* chg = ovBox(ov_sleep_armed, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(chg, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(chg, SX(8), 0);
-    ambLabel(chg, &font_text_12, AMB_TEXT3, "Change to");
+    ambLabel(chg, &font_text_12, AMB_TEXT3, tr("Change to"));
     for (int m : kSleepPresetMin) {
         lv_obj_t* b = ovSleepBtn(chg, 32, 16, ovSleepPick, (void*)(intptr_t)m);
         lv_obj_set_width(b, SX(50));
@@ -757,7 +758,7 @@ void amberRefreshSleep(void) {
     snprintf(buf, sizeof(buf), "%d", sleep_timer::minutesLeft(left));
     ovSetText(ov_sleep_left, buf);
     char at[16];
-    if (amberSleepStopTime(at, sizeof(at), left)) snprintf(buf, sizeof(buf), "Music stops at %s", at);
+    if (amberSleepStopTime(at, sizeof(at), left)) snprintf(buf, sizeof(buf), tr("Music stops at %s"), at);
     else                                          buf[0] = '\0';
     ovSetText(ov_sleep_at, buf);
 }
@@ -794,9 +795,9 @@ bool amberShowSleep(void) {
             s_room = d->ip.toString();   // never return: the sheet is already up
             others = d->groupMemberCount > 1 ? d->groupMemberCount - 1 : 0;
         }
-        if (others > 0) snprintf(sub, sizeof(sub), "Stops %s + %d", s_room.c_str(), others);
-        else            snprintf(sub, sizeof(sub), "Stops %s", s_room.c_str());
-        for (char* c = sub; *c; c++) *c = (char)toupper((unsigned char)*c);
+        if (others > 0) snprintf(sub, sizeof(sub), tr("Stops %s + %d"), s_room.c_str(), others);
+        else            snprintf(sub, sizeof(sub), tr("Stops %s"), s_room.c_str());
+        i18nUpper(sub);
     }
     ovSetText(ov_sleep_sub, sub);
 

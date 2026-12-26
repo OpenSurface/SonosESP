@@ -10,6 +10,7 @@
  */
 
 #include "ui_common.h"
+#include "i18n.h"
 #include "ui_theme.h"   // the labels' geometry belongs to the active theme (#177)
 
 // Track if we're currently in radio mode
@@ -155,14 +156,14 @@ void updateRadioModeUI() {
 
     // Fallback: Generic label if nothing else works
     if (displayTitle.length() == 0) {
-        displayTitle = "Radio Station";
+        displayTitle = tr("Radio Station");
     }
 
     // Artist: Use currentArtist if available, otherwise "Live Radio"
     if (curArtist.length() > 0) {
         displayArtist = curArtist;
     } else {
-        displayArtist = "Live Radio";
+        displayArtist = tr("Live Radio");
     }
 
     // Update UI labels

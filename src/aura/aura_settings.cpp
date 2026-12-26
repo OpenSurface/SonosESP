@@ -6,6 +6,7 @@
  * below is a design pixel at 800x480 and goes through the kit (SX/SY/SMIN).
  */
 #include "aura_settings_int.h"
+#include "i18n.h"
 #include "ui_common.h"
 #include "config.h"
 #include <string.h>
@@ -84,8 +85,8 @@ static uint8_t     s_rail_count = 0;
 static lv_timer_t* s_rail_timer = nullptr;
 static lv_obj_t*   s_sections[AURA_SET_COUNT];
 
-static const char* const NAV_NAME[AURA_SET_COUNT] = { "Appearance", "Screen", "Clock", "Speakers", "Network",
-                                                      "System" };
+static const char* const NAV_NAME[AURA_SET_COUNT] = { TR_N("Appearance"), TR_N("Screen"), TR_N("Clock"), TR_N("Speakers"), TR_N("Network"),
+                                                      TR_N("System") };
 static const char* const NAV_ICON[AURA_SET_COUNT] = { AU_IC_PALETTE, AU_IC_SUN, AU_IC_CLOCK, AU_IC_GROUP,
                                                       AU_IC_WIFI, AU_IC_SLIDERS };
 
@@ -179,7 +180,7 @@ static void buildRail(lv_obj_t* scr, AuraSection active) {
     lv_obj_t* back = auraIconBtn(scr, 16, 16, 48, AU_FILL_SURFACE, &font_aura_24, AU_TEXT2, AU_IC_ARROW_L,
                                  railBack, nullptr);
     (void)back;
-    lv_obj_t* t = auraLabel(scr, &font_text_20, AU_TEXT, "Settings", 130);
+    lv_obj_t* t = auraLabel(scr, &font_text_20, AU_TEXT, tr("Settings"), 130);
     asPos(t, 76, 29);
 
     for (int i = 0; i < AURA_SET_COUNT; i++) {
@@ -189,7 +190,7 @@ static void buildRail(lv_obj_t* scr, AuraSection active) {
                                  railNav, (void*)(intptr_t)i);
         lv_obj_t* ic = auraIcon(item, &font_aura_24, on ? AU_ACCENT : AU_TEXT2, NAV_ICON[i]);
         lv_obj_align(ic, LV_ALIGN_LEFT_MID, SX(16), 0);
-        lv_obj_t* l = auraLabel(item, &font_text_16, on ? AU_TEXT : AU_TEXT2, NAV_NAME[i], 0);
+        lv_obj_t* l = auraLabel(item, &font_text_16, on ? AU_TEXT : AU_TEXT2, tr(NAV_NAME[i]), 0);
         lv_obj_align(l, LV_ALIGN_LEFT_MID, SX(54), 0);
     }
 
@@ -530,7 +531,7 @@ void asConfirmDialog(const char* title, const char* body, const char* action, lv
     lv_obj_set_width(b, SX(384));
     lv_label_set_long_mode(b, LV_LABEL_LONG_WRAP);
     asPos(b, 28, 70);
-    asPill(d, 28, 144, 186, 48, "Cancel", false, nullptr, &font_text_16, confirmCancel, nullptr);
+    asPill(d, 28, 144, 186, 48, tr("Cancel"), false, nullptr, &font_text_16, confirmCancel, nullptr);
     asPill(d, 226, 144, 186, 48, action, true, nullptr, &font_text_16, on_action, nullptr);
 }
 
@@ -792,7 +793,7 @@ void asTextEntryBuild(void) {
     lv_obj_t* comma = teKeyBox(133, y3, kw, AU_FILL_SURFACE, teChar, (void*)",");
     lv_obj_center(auraLabel(comma, &font_text_20, AU_TEXT, ",", 0));
     lv_obj_t* space = teKeyBox(210, y3, 379, AU_FILL_RAISED, teChar, (void*)" ");
-    lv_obj_center(auraLabel(space, &font_text_14, AU_TEXT2, "space", 0));
+    lv_obj_center(auraLabel(space, &font_text_14, AU_TEXT2, tr("space"), 0));
     lv_obj_t* dot = teKeyBox(595, y3, kw, AU_FILL_SURFACE, teChar, (void*)".");
     lv_obj_center(auraLabel(dot, &font_text_20, AU_TEXT, ".", 0));
     lv_obj_t* go = teKeyBox(672, y3, 110, AU_FILL_ACCENT, teGo, nullptr);
