@@ -286,8 +286,8 @@ def main():
     check_parts(findings)
     check_unbounded_dot(findings)
     check_shared_label_geometry(findings)
-    for n, msg in i18n_check.check():
-        findings['translation'].append((i18n_check.TABLE, n, msg))
+    for path, n, msg in i18n_check.check():
+        findings['translation'].append((path, n, msg))
 
     order = [
         ('colour-duplicates-palette', 'Literal repeats a palette colour'),

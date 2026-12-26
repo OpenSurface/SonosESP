@@ -3,16 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 
-typedef struct { const char* s[UI_LANG_COUNT]; } I18nRow;
-
-#define S(en, nl, fr, de, da) { { en, nl, fr, de, da } },
-static const I18nRow ROWS[] = {
-#include "i18n_strings.inc"
-};
-#undef S
-
-static const char* const CODES[UI_LANG_COUNT] = { "en", "nl", "fr", "de", "da" };
-static const char* const NAMES[UI_LANG_COUNT] = { "English", "Nederlands", "Français", "Deutsch", "Dansk" };
+// UI_LANG_COUNT, CODES, NAMES and ROWS, made from translations/*.json.
+#include "i18n_table.inc"
 
 static int s_lang = 0;
 
@@ -23,6 +15,7 @@ void i18nSetCode(const char* code) {
 }
 
 int i18nLang(void) { return s_lang; }
+int i18nCount(void) { return UI_LANG_COUNT; }
 const char* i18nCode(int lang) { return (lang >= 0 && lang < UI_LANG_COUNT) ? CODES[lang] : CODES[0]; }
 const char* i18nName(int lang) { return (lang >= 0 && lang < UI_LANG_COUNT) ? NAMES[lang] : NAMES[0]; }
 
@@ -54,6 +47,16 @@ void i18nUpper(char* s) {
             // U+00E0-U+00FE sit 0x20 above their capitals; U+00F7 is the division sign.
             const unsigned char d = (unsigned char)s[1];
             if (d >= 0xA0 && d <= 0xBE && d != 0xB7) s[1] = (char)(d - 0x20);
+            s++;
+        } else if ((c == 0xC4 || c == 0xC5) && s[1]) {
+            // U+0100-U+017F: capital and small letter side by side, the small one
+            // odd, except in two runs where it is even / odd the other way round.
+            int cp = ((c & 0x1F) << 6) | ((unsigned char)s[1] & 0x3F);
+            const bool even_small = (cp >= 0x139 && cp <= 0x148) || (cp >= 0x179 && cp <= 0x17E);
+            const bool pair = cp != 0x131 && cp != 0x138 && cp != 0x149 && cp != 0x178 && cp != 0x17F;
+            if (pair && ((cp & 1) == 0) == even_small) cp--;
+            s[0] = (char)(0xC0 | (cp >> 6));
+            s[1] = (char)(0x80 | (cp & 0x3F));
             s++;
         }
     }

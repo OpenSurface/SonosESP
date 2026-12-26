@@ -1,24 +1,28 @@
 #!/usr/bin/env python3
-"""Checks the panel's translations (src/i18n_strings.inc). No build needed.
+"""Checks the panel's translations (translations/*.json). No build needed.
 
     python tools/i18n_check.py            # exit 1 on a problem
     python tools/i18n_check.py --widths   # also list texts much wider than the English
 
-Fails on: a tr("...") with no row, a row nothing uses, a duplicate row, a
-translated text put on screen without tr(),
+Fails on: a broken file, a tr("...") that is not in en.json, a text nothing
+uses, a translated text put on screen without tr(),
 placeholders (%d, %s) or line breaks that differ from the English, a character
 the panel's fonts do not have, and a text wider than its place on a settings row.
-Run by ui_lint.py, so CI runs it too.
+A text that is not translated yet is fine: it shows in English, and the last
+lines count them. Run by ui_lint.py, so CI runs it too.
 """
 import glob
 import io
 import os
+import json
 import re
 import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-TABLE = 'src/i18n_strings.inc'
-LANGS = ['en', 'nl', 'fr', 'de', 'da']
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import i18n_gen  # noqa: E402
+
+EN = i18n_gen.FOLDER + '/en.json'
 LIT = r'"(?:[^"\\]|\\.)*"'
 CHAIN = LIT + r'(?:\s*' + LIT + r')*'
 
@@ -36,12 +40,13 @@ def text(chunk):
     return s.replace('\\n', '\n').replace('\\"', '"')
 
 
-def rows():
-    out = []
-    for n, line in enumerate(read(TABLE).splitlines(), 1):
-        if line.startswith('S('):
-            out.append((n, [text(x) for x in re.findall(LIT, line)]))
-    return out
+def line_of(path, key):
+    """The line of a text in its file, for the message."""
+    want = json.dumps(key, ensure_ascii=False) + ':'
+    for n, line in enumerate(read(path).splitlines(), 1):
+        if line.strip().startswith(want):
+            return n
+    return 0
 
 
 def sources():
@@ -182,64 +187,87 @@ def limits(srcs):
 
 
 def check():
-    """[(line in the table, message)]"""
+    """[(file, line, message)]"""
     ADV.update(load_advances())
+    try:
+        langs = i18n_gen.load(ROOT)
+    except i18n_gen.TranslationError as e:
+        path, _, msg = str(e).partition(': ')
+        return [(path, 0, msg)]
     bad = []
-    table = {}
+
+    def add(path, key, msg):
+        bad.append((path, line_of(path, key), msg))
+
+    def label(key):
+        return key.replace('\n', '|')
+
     srcs = sources()
     used = used_keys(srcs)
     # Texts kept in English and translated where they are shown (tr(variable)).
     dynamic = ''.join(srcs[f] for f in ('src/ui_handlers.cpp', 'src/lyrics.cpp',
                                         'src/aura/aura_settings_system.cpp'))
-    for n, cols in rows():
-        en = cols[0]
-        if len(cols) != len(LANGS):
-            bad.append((n, '%d columns, expected %d' % (len(cols), len(LANGS))))
+    english = langs[0][2]
+    for key, t in english.items():
+        if t != i18n_gen.shown(key):
+            add(EN, key, 'both sides must be the same English: "%s"' % label(key))
+        if key not in used and key not in dynamic:
+            add(EN, key, 'nothing uses "%s"' % label(key))
+    for key, where in sorted(used.items()):
+        if key not in english:
+            bad.append((EN, 0, '%s: "%s" is missing here' % (where, label(key))))
+    for where, key in bare(srcs, english):
+        add(EN, key, '%s: "%s" is not inside tr()' % (where, label(key)))
+
+    room_for = limits(srcs)
+    for code, name, texts, path in langs:
+        miss = sorted({c for c in name if ord(c) not in ADV})
+        if miss:
+            add(path, 'language', 'the panel cannot show %s' % ' '.join(miss))
+        if code == 'en':
             continue
-        if en in table:
-            bad.append((n, 'duplicate row "%s"' % en))
-        table[en] = (n, cols)
-        if en not in used and en not in dynamic:
-            bad.append((n, 'nothing uses "%s"' % en))
-        for lang, t in zip(LANGS[1:], cols[1:]):
+        for key, t in texts.items():
+            if key not in english:
+                add(path, key, '"%s" is not a text of the panel; keep the left side as in en.json' % label(key))
+                continue
             if not t:
                 continue
-            fmt = lambda x: re.findall(r'%[-0-9.]*l*[a-z%]', x)
-            if fmt(t) != fmt(en):
-                bad.append((n, '%s: placeholders differ from "%s"' % (lang, en)))
-            if t.count('\n') != en.count('\n'):
-                bad.append((n, '%s: line breaks differ from "%s"' % (lang, en.replace('\n', '|'))))
+            if t.count('\n') != key.count('\n'):
+                add(path, key, '"%s" must keep its %d line break(s), written \\n' % (label(key), key.count('\n')))
             miss = sorted({c for c in t if c != '\n' and ord(c) not in ADV})
             if miss:
-                bad.append((n, '%s: no glyph for %s' % (lang, ' '.join('U+%04X' % ord(c) for c in miss))))
-    for key, where in sorted(used.items()):
-        if key not in table:
-            bad.append((0, '%s: no row for "%s"' % (where, key.replace('\n', '|'))))
-    for where, key in bare(srcs, table):
-        bad.append((table[key][0], '%s: "%s" is not inside tr()' % (where, key.replace('\n', '|'))))
-    for key, px, room, what in limits(srcs):
-        if key not in table:
-            continue
-        n, cols = table[key]
-        room = max(room, width(cols[0], px))    # a line the English already cuts
-        for lang, t in zip(LANGS[1:], cols[1:]):
-            if t and width(t, px) > room:
-                bad.append((n, '%s: "%s" is %d px, the %s has %d' % (lang, t, width(t, px), what, room)))
+                add(path, key, 'the panel cannot show %s in "%s"' % (
+                    ' '.join('%s (U+%04X)' % (c, ord(c)) for c in miss), label(t)))
+        for key, px, room, what in room_for:
+            t = texts.get(key)
+            if not t or key not in english:
+                continue
+            room = max(room, width(i18n_gen.shown(key), px))    # a line the English already cuts
+            if width(t, px) > room:
+                add(path, key, 'too long: "%s" is %d px, the %s has %d' % (label(t), width(t, px), what, room))
     return sorted(set(bad))
 
 
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
     bad = check()
-    for n, msg in bad:
-        print('%s:%d %s' % (TABLE, n, msg))
-    if '--widths' in sys.argv:
-        for n, cols in rows():
-            en = width(cols[0], 14)
-            for lang, t in zip(LANGS[1:], cols[1:]):
+    for path, n, msg in bad:
+        print('%s:%d %s' % (path, n, msg))
+    try:
+        langs = i18n_gen.load(ROOT)
+    except i18n_gen.TranslationError:
+        langs = []
+    for code, name, texts, path in langs[1:]:
+        english = langs[0][2]
+        # Some words are the same in both languages, so this is not a to-do list.
+        same = sum(1 for k in english if texts.get(k, '') in ('', i18n_gen.shown(k)))
+        print('%s (%s): %d texts, %d the same as the English' % (name, code, len(english), same))
+        if '--widths' in sys.argv:
+            for k, t in texts.items():
+                en = width(i18n_gen.shown(k), 14)
                 if t and width(t, 14) > en * 1.3 + 12:
-                    print('%4d %s %3d%%  %s  ->  %s' % (n, lang, 100 * width(t, 14) / en, cols[0], t))
-    print('i18n: %d rows, %d problem(s)' % (len(rows()), len(bad)))
+                    print('  %3d%%  %s  ->  %s' % (100 * width(t, 14) / en, i18n_gen.shown(k), t))
+    print('i18n: %d problem(s)' % len(bad))
     return 1 if bad else 0
 
 

@@ -62,6 +62,18 @@ static void test_upper_covers_accents(void) {
     TEST_ASSERT_EQUAL_STRING("STRAßE ÷", b);
 }
 
+static void test_upper_covers_central_europe(void) {
+    char a[] = "środa żółć";
+    i18nUpper(a);
+    TEST_ASSERT_EQUAL_STRING("ŚRODA ŻÓŁĆ", a);
+    char b[] = "čšžřňťěůőľŀ";      // ŀ and its capital differ in both bytes
+    i18nUpper(b);
+    TEST_ASSERT_EQUAL_STRING("ČŠŽŘŇŤĚŮŐĽĿ", b);
+    char c[] = "ŁŹČŇŸı";            // capitals stay, and so does the dotless i
+    i18nUpper(c);
+    TEST_ASSERT_EQUAL_STRING("ŁŹČŇŸı", c);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_english_is_the_default);
@@ -71,5 +83,6 @@ int main(int, char**) {
     RUN_TEST(test_empty_column_is_english);
     RUN_TEST(test_context_picks_the_right_word);
     RUN_TEST(test_upper_covers_accents);
+    RUN_TEST(test_upper_covers_central_europe);
     return UNITY_END();
 }

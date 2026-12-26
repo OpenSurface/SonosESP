@@ -183,9 +183,15 @@ them on or off with the lyrics button on the player, or with **Synced lyrics**
 in **Settings → Appearance**. On Amber they share the shelf with
 **Clock on the player**, so only one of the two can be on there.
 
+### Can I use the panel in my language?
+
+The menus come in English, Danish, Dutch, French and German: **Settings → System →
+Language**. The panel restarts to change it. If yours is missing, you can
+[add it](/guide/translate) without programming.
+
 ### Can it show song titles in my language?
 
-The menus are in English only. Song titles, artists, albums and lyrics with
+Song titles, artists, albums and lyrics with
 accented Latin letters display fine, including Polish, Czech, Slovak,
 Hungarian, Turkish, Romanian, Croatian, Slovenian, Latvian and Lithuanian
 (ł, ř, ő, ş, ș, ž), so Beyoncé, Björk and Łódź look right. Vietnamese, Cyrillic,

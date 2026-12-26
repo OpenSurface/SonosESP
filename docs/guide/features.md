@@ -186,6 +186,8 @@ listed under [Limitations](#limitations).
   install.
 - **Saved settings.** Wi-Fi details and every setting survive restarts and
   updates. Only an erase during a fresh install clears them.
+- **Five languages.** English, Danish, Dutch, French and German, in **Settings →
+  System → Language**. Anyone can [add another](/guide/translate).
 - **Restart log.** **Settings → System → Recent restarts** lists the
   last eight restarts and why each happened. Unexpected ones are shown in
   amber, which makes them easy to report.

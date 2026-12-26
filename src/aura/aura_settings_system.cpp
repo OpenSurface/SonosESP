@@ -461,7 +461,7 @@ static void langPicked(int i, void*) {
 }
 
 static void openLanguage(lv_event_t*) {
-    asOptionDialog(languageLabel(), nullptr, UI_LANG_COUNT, i18nLang(), langText, langPicked, nullptr);
+    asOptionDialog(languageLabel(), nullptr, i18nCount(), i18nLang(), langText, langPicked, nullptr);
 }
 
 static void sysAnalytics(lv_event_t* e) {

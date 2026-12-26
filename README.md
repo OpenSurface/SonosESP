@@ -80,7 +80,7 @@ These are captures of the real screen, not mock-ups. The colours come from the a
 
 SonosESP is a dedicated Sonos remote that sits on a shelf, a desk or a bedside table and shows what is playing. It talks to your speakers directly over your home network, so there is nothing to sign in to.
 
-> **New in 2.6.2:** pinned favourites, **Add to queue** and **Play next** in the Library, a volume slider for each room of a group, swipe the cover to skip, an automatic time zone and optional overnight updates. Every release is on the [What's new page](https://opensurface.github.io/SonosESP/changelog).
+> **New in 2.7.0:** the panel in Danish, Dutch, French and German, with a simple way to [add your own language](#languages), and covers for Telmore Musik. Every release is on the [What's new page](https://opensurface.github.io/SonosESP/changelog).
 
 ### Playing music
 
@@ -105,6 +105,7 @@ SonosESP is a dedicated Sonos remote that sits on a shelf, a desk or a bedside t
 - **Synced lyrics.** From [LRCLIB](https://lrclib.net/), shown on Aura as a reel over the cover that slides line by line. No API key needed.
 - **Six clock faces.** Aura, Sleeve, Almanac, Tuner, Orbit and Hairline, for when the panel is resting. Each face has its own **Now playing**, **Weather**, **Photo background** and **Low light at night** switches, and the clock can stay up when music starts. See [Clock faces](#clock-faces).
 - **Dimming and night mode.** Auto-dim after a quiet spell, and a night mode that keeps the screen darker or off between two times.
+- **Five languages.** English, Danish, Dutch, French and German, in **Settings → System → Language**. See [Languages](#languages).
 - **Accented letters.** Titles and artists display properly, including Polish, Czech, Hungarian, Turkish and Romanian letters (Beyoncé, Björk, Sigur Rós, Łódź).
 - **Tidy song titles.** On by default, in **Settings → Appearance**. It hides tags such as "- Remastered 2011" at the end of a title.
 
@@ -315,6 +316,28 @@ The play controls on the faces work without leaving the clock; tap anywhere else
 
 More about the clock, including how its settings moved over from older versions, is in the [themes guide](https://opensurface.github.io/SonosESP/guide/themes#the-clock-screensaver).
 
+## Languages
+
+The panel starts in English. Choose another language in **Settings → System → Language**; the panel restarts to change it, and your speakers keep playing.
+
+| Language | File |
+|---|---|
+| English | [`en.json`](translations/en.json) |
+| Dansk (Danish) | [`da.json`](translations/da.json) |
+| Deutsch (German) | [`de.json`](translations/de.json) |
+| Français (French) | [`fr.json`](translations/fr.json) |
+| Nederlands (Dutch) | [`nl.json`](translations/nl.json) |
+
+City names and a few technical lines during an update stay in English.
+
+**Add yours, no programming needed.** Each language is one text file in [`translations/`](translations/):
+
+1. Copy `en.json` to a file named after your language, such as `sv.json` for Swedish.
+2. Put the language's own name on the first line, and translate the right side of each line.
+3. Open a pull request. A check points out anything too long or broken, and the build adds the language to the menu by itself.
+
+You can send an unfinished file: texts you leave in English show in English. Corrections to the current translations are just as welcome, because not all of them have been checked by a native speaker. The [translation guide](https://opensurface.github.io/SonosESP/guide/translate) has the details, and there is a [form](https://github.com/OpenSurface/SonosESP/issues/new?template=translation.yml) if you would rather not edit files.
+
 ## Updating
 
 Once SonosESP is installed you never need to plug the panel into a computer again. Open **Settings → System** and tap **Check now**, then **Install update**. When a new version is out, the panel also shows a small popup, *Version X is ready*; tap **Update** on it to go straight to Settings → System.
@@ -392,7 +415,7 @@ Yes. Every face can show the track and play controls. Set **Settings → Clock �
 <details>
 <summary><b>Is the screen in other languages?</b></summary>
 
-The menus are in English. Song titles and artists with accented Western and Central European letters display correctly; Vietnamese, Cyrillic, Greek, Chinese, Japanese, Korean and right-to-left scripts are not covered yet.
+Yes: English, Danish, Dutch, French and German, in **Settings → System → Language**. You can [add another](#languages) without programming. Song titles and artists with accented Western and Central European letters display correctly; Vietnamese, Cyrillic, Greek, Chinese, Japanese, Korean and right-to-left scripts are not covered yet.
 
 </details>
 
@@ -433,7 +456,7 @@ SonosESP is open-source firmware that runs entirely on the panel. It finds and c
 
 ## Contributing
 
-Contributions are welcome. Please read [CONTRIBUTING.md](.github/CONTRIBUTING.md) first.
+Contributions are welcome. Please read [CONTRIBUTING.md](.github/CONTRIBUTING.md) first. To help with a language, see [Languages](#languages); you do not need to write code.
 
 Found a bug or have an idea? [Open an issue](https://github.com/OpenSurface/SonosESP/issues).
 

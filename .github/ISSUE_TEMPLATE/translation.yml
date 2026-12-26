@@ -1,0 +1,36 @@
+name: Translation
+description: Correct a text on the panel, or offer a new language. No code needed.
+title: "[TRANSLATION] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping. If you are happy to edit a file on GitHub yourself, the [translation guide](https://opensurface.github.io/SonosESP/guide/translate) shows how.
+
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      placeholder: "Danish"
+    validations:
+      required: true
+
+  - type: textarea
+    id: texts
+    attributes:
+      label: What should change?
+      description: |
+        For a correction, give the text as it is now and what it should say, one per line. For a new language, paste your texts or attach your translated copy of en.json (rename it to end in .txt so GitHub accepts it).
+      placeholder: |
+        "Tekst nu" -> "Bedre tekst"
+    validations:
+      required: true
+
+  - type: input
+    id: where
+    attributes:
+      label: Where on the panel is it? (optional)
+      placeholder: "Settings, Clock"
+    validations:
+      required: false

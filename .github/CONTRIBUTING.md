@@ -296,20 +296,22 @@ SonosESP/
 
 ## Translations
 
-Every translated text is one row in
-[src/i18n_strings.inc](../src/i18n_strings.inc): the English, then Dutch, French,
-German and Danish. To improve a translation, edit its column.
+To add a language or correct one, follow the
+[translation guide](https://opensurface.github.io/SonosESP/guide/translate). Each
+language is one file in [translations/](../translations/), and no code changes.
 
-- New text on a screen goes through `tr("...")` and gets a row. A text without a
-  translation shows in English.
-- Keep every `%d` and `%s`, in the same order. Settings rows have a fixed width,
-  so keep it short.
-- A new language is one more column, plus its code and name in
-  [src/i18n.cpp](../src/i18n.cpp), `UI_LANG_COUNT` in
-  [include/i18n.h](../include/i18n.h) and `LANGS` in the checker. The panel's
-  fonts cover Latin letters only.
-- `python tools/i18n_check.py` finds missing rows, broken placeholders and text
-  that does not fit. `ui_lint.py` runs it too.
+For code that puts text on a screen:
+
+- Wrap it in `tr("...")` and add it to [en.json](../translations/en.json), with
+  the same English on both sides. Other languages show the English until someone
+  translates it.
+- When you change an English text, change its left side in every language file too.
+- Use `trc("weather", "Clear")` when one English word needs two translations. Its
+  entry is `"weather|Clear"`.
+- `scripts/i18n_gen.py` turns the files into `src/i18n_table.inc` before each
+  build. That file is not in Git; do not edit it.
+- `python tools/i18n_check.py` finds missing texts, broken placeholders, letters
+  the panel cannot show and text that does not fit. `ui_lint.py` runs it too.
 
 ## Commit messages
 

@@ -1,13 +1,18 @@
 [
   {
-    "version": null,
-    "date": "",
-    "title": "Covers for Telmore Musik",
+    "version": "2.7.0",
+    "date": "2026-12-26",
+    "title": "The panel in your language, and covers for Telmore Musik",
     "items": [
       {
         "tag": "new",
         "lead": "The panel speaks your language.",
-        "text": "Choose Dutch, French, German or Danish in Settings → System → Language. The panel restarts to change it. City names and the technical lines during an update stay in English."
+        "text": "Choose Danish, Dutch, French or German in Settings → System → Language. The panel restarts to change it. City names and the technical lines during an update stay in English."
+      },
+      {
+        "tag": "new",
+        "lead": "Add your own language.",
+        "text": "Each language is now one text file that anyone can translate or correct, with no programming. The Translate page in the guide shows how."
       },
       {
         "tag": "better",
