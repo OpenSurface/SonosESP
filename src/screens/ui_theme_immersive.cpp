@@ -25,6 +25,7 @@
  */
 
 #include "ui_common.h"
+#include "i18n.h"
 #include "lyrics.h"
 #include "ui_icons.h"
 #include "ui_theme.h"        // amberBuildOverlays() - the queue drawer / rooms modal
@@ -446,7 +447,7 @@ void buildImmersivePlayer() {
     const int head_text_w = IM_TEXT_W;
 
     lbl_title = lv_label_create(panel_right);
-    lv_label_set_text(lbl_title, "Not Playing");
+    lv_label_set_text(lbl_title, tr("Not Playing"));
     lv_obj_set_style_text_color(lbl_title, COL_TEXT, 0);
     lv_obj_set_style_text_font(lbl_title, &font_text_32, 0);
 
@@ -465,7 +466,7 @@ void buildImmersivePlayer() {
     // scrolled — it is a static label, not track metadata worth animating.
     lv_obj_set_size(lbl_device_name, SX(head_text_w), SY(20));
     lv_label_set_long_mode(lbl_device_name, LV_LABEL_LONG_SCROLL);
-    lv_label_set_text(lbl_device_name, "Now Playing");
+    lv_label_set_text(lbl_device_name, tr("Now Playing"));
     lv_obj_set_style_text_color(lbl_device_name, COL_TEXT, 0);
     lv_obj_set_style_text_opa(lbl_device_name, LV_OPA_60, 0);
     lv_obj_set_style_text_font(lbl_device_name, &font_text_14, 0);
@@ -682,7 +683,7 @@ void buildImmersivePlayer() {
     park(img_next_album);
 
     lbl_next_header = lv_label_create(panel_right);
-    lv_label_set_text(lbl_next_header, "Next:");
+    lv_label_set_text(lbl_next_header, tr("Next:"));
     lv_obj_set_style_text_font(lbl_next_header, &font_text_12, 0);
     park(lbl_next_header);
 

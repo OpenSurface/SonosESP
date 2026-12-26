@@ -8,6 +8,7 @@
  */
 
 #include "ui_common.h"
+#include "i18n.h"
 #include "ui_theme.h"
 #include "ui_icons.h"
 
@@ -67,7 +68,7 @@ void setTvAudioMode(bool enable) {
 
         if (lbl_title) {
             lv_label_set_long_mode(lbl_title, LV_LABEL_LONG_CLIP);
-            lv_label_set_text(lbl_title, "TV Audio");
+            lv_label_set_text(lbl_title, tr("TV Audio"));
         }
         // Long mode only - the box belongs to the theme builder, and the exit
         // path asks it to restore everything (issue #177).

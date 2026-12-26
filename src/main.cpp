@@ -5,6 +5,7 @@
  */
 
 #include "ui_common.h"
+#include "i18n.h"
 #include "config.h"
 #include "reboot_log.h"
 #include <esp_app_desc.h>
@@ -82,12 +83,12 @@ static const uint32_t BOOT_WAIT_GRACE_MS = 10000;
 // radio, and this can run while the deferred task is using the link.
 static void bootWifiLand(bool ok) {
     s_boot_wifi_pending = false;
-    bootScreenCheck(BOOT_CHECK_WIFI, ok ? s_boot_ssid.c_str() : "Not connected", ok);
+    bootScreenCheck(BOOT_CHECK_WIFI, ok ? s_boot_ssid.c_str() : tr("Not connected"), ok);
 }
 
 // The Speakers row with no speaker: why, in the words setup() has always used.
 static const char* bootSpeakersNone(void) {
-    return WiFi.status() != WL_CONNECTED ? "Waiting for network" : "None - scan in Settings";
+    return WiFi.status() != WL_CONNECTED ? tr("Waiting for network") : tr("None - scan in Settings");
 }
 
 // The rows are final: keep them on screen for BOOT_WAIT_HOLD_MS, then the
@@ -135,7 +136,7 @@ static void bootWaitTick(lv_timer_t* t) {
     // turns up in a few seconds never flashes the line past.
     if (!s_boot_hint && waited >= BOOT_WAIT_HINT_MS) {
         s_boot_hint = true;
-        bootScreenStatus("Tap to continue");
+        bootScreenStatus(tr("Tap to continue"));
     }
 
     if (s_boot_wifi_pending && WiFi.status() == WL_CONNECTED) bootWifiLand(true);
@@ -154,7 +155,7 @@ static void bootWaitTick(lv_timer_t* t) {
         } else if (waited < BOOT_SPEAKER_WAIT_MS + BOOT_WAIT_GRACE_MS) {
             return;
         }
-        bootScreenCheck(BOOT_CHECK_SPEAKERS, room.length() ? room.c_str() : "Ready", true);
+        bootScreenCheck(BOOT_CHECK_SPEAKERS, room.length() ? room.c_str() : tr("Ready"), true);
         Serial.printf("[BOOT] Speaker found %lus after setup - handing over\n",
                       (unsigned long)(waited / 1000));
         bootWaitLanded(t);
@@ -505,6 +506,7 @@ void setup() {
 
     // Initialize preferences with debug logging
     wifiPrefs.begin(NVS_NAMESPACE, false);
+    i18nSetCode(wifiPrefs.getString(NVS_KEY_UI_LANG, "").c_str());   // before the first screen is built
     String ssid = wifiPrefs.getString(NVS_KEY_SSID, DEFAULT_WIFI_SSID);
     String pass = wifiPrefs.getString(NVS_KEY_PASSWORD, DEFAULT_WIFI_PASSWORD);
 
@@ -730,7 +732,7 @@ void setup() {
     bootScreenProgress(10);  // Initial display
 
     // The display is up by definition — this is the first thing drawn on it.
-    bootScreenCheck(BOOT_CHECK_DISPLAY, "Ready");
+    bootScreenCheck(BOOT_CHECK_DISPLAY, tr("Ready"));
 
     // Whether the boot screen may stay up after setup() to wait for the saved
     // speaker (see bootWaitStart). Only with saved Wi-Fi AND a cached speaker:
@@ -752,7 +754,7 @@ void setup() {
             snprintf(wifi_val, sizeof(wifi_val), "%s", WiFi.SSID().c_str());
         else
             snprintf(wifi_val, sizeof(wifi_val), "%s",
-                     ssid.length() ? "Not connected" : "Not configured");
+                     ssid.length() ? tr("Not connected") : tr("Not configured"));
         if (wifi_ok || !s_boot_may_wait) bootScreenCheck(BOOT_CHECK_WIFI, wifi_val, wifi_ok);
         else                             s_boot_wifi_pending = true;
     }

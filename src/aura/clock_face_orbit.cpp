@@ -28,6 +28,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "clock_kit.h"
+#include "i18n.h"
 
 // ── geometry (DESIGN px, 800x480) ──────────────────────────────────────────
 #define OB_R            208     // day ring centre-line radius
@@ -284,11 +285,11 @@ static void buildColumn(lv_obj_t* root) {
     S.ws_cond = ckText(S.ws, CK_T16, CK_INK2, 140, 0, 0, LV_TEXT_ALIGN_LEFT);
     // Bottom rail: 12 label at y400, 20 value at y420.
     S.rail = ckBox(root, OB_COL_X, 400, OB_COL_R - OB_COL_X, 48);
-    static const char* const K[4] = { "High", "Low", "Sunrise", "Sunset" };
+    static const char* const K[4] = { TR_N("High"), TR_N("Low"), TR_N("Sunrise"), TR_N("Sunset") };
     for (int i = 0; i < 4; i++) {
         S.rail_k[i] = ckTextA(S.rail, CK_T12, CK_INK3, 0, 0, 0, LV_TEXT_ALIGN_LEFT);
         ckCaps(S.rail_k[i]);
-        ckSetCaps(S.rail_k[i], K[i]);
+        ckSetCaps(S.rail_k[i], tr(K[i]));
         S.rail_v[i] = ckText(S.rail, CK_T20, CK_INK2, 0, 20, 0, LV_TEXT_ALIGN_LEFT);
     }
 
@@ -579,5 +580,5 @@ static void thumb(lv_obj_t* box) {
     auraBox(box, 92, 49, 16, 3, AU_FILL_LINE, 1);
 }
 
-extern const ClockFaceDef ck_face_orbit = { "orbit", "Orbit", "Hands inside a ring that is the track",
+extern const ClockFaceDef ck_face_orbit = { "orbit", "Orbit", TR_N("Hands inside a ring that is the track"),
                                             CK_THEME_DAY, build, update, destroy, thumb };

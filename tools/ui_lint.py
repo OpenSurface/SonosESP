@@ -24,6 +24,8 @@ import re
 import sys
 from collections import defaultdict
 
+import i18n_check
+
 SRC_DIRS = ['src']
 PALETTE_FILE = os.path.join('src', 'ui_globals.cpp')
 
@@ -284,6 +286,8 @@ def main():
     check_parts(findings)
     check_unbounded_dot(findings)
     check_shared_label_geometry(findings)
+    for n, msg in i18n_check.check():
+        findings['translation'].append((i18n_check.TABLE, n, msg))
 
     order = [
         ('colour-duplicates-palette', 'Literal repeats a palette colour'),
@@ -293,6 +297,7 @@ def main():
         ('unbounded-dot',             'LONG_DOT without a height - wraps instead of truncating'),
         ('unbounded-dot-known',       'Same defect, pre-existing (see UNBOUNDED_DOT_BASELINE)'),
         ('shared-label-geometry',     'Player label positioned outside its theme builder'),
+        ('translation',               'Translation missing, malformed or too wide (i18n_check.py)'),
         ('geometry-unscaled',         'Raw pixels, will not scale to the 7in panel'),
         ('colour-one-off',            'One-off literal (informational)'),
     ]

@@ -5,6 +5,11 @@
     "title": "Covers for Telmore Musik",
     "items": [
       {
+        "tag": "new",
+        "lead": "The panel speaks your language.",
+        "text": "Choose Dutch, French, German or Danish in Settings → System → Language. The panel restarts to change it. City names and the technical lines during an update stay in English."
+      },
+      {
         "tag": "better",
         "lead": "Covers that are redirected.",
         "text": "A cover whose server points the panel to another plain web address now loads. Before, it ended in the placeholder."

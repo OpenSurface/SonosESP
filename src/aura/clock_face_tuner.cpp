@@ -28,6 +28,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "clock_kit.h"
+#include "i18n.h"
 
 enum { B_DAY = 0, B_TRACK, B_NIGHT, B_COUNT };
 
@@ -341,9 +342,9 @@ static void sunSync(const ClockCtx* c) {
     const int now = nowMin(c);
     const char* word;
     int at;
-    if (now < c->rise_min)     { word = "Sunrise"; at = c->rise_min; }
-    else if (now < c->set_min) { word = "Sunset"; at = c->set_min; }
-    else { word = "Sunrise"; at = c->rise_next_min >= 0 ? c->rise_next_min : c->rise_min; }
+    if (now < c->rise_min)     { word = tr("Sunrise"); at = c->rise_min; }
+    else if (now < c->set_min) { word = tr("Sunset"); at = c->set_min; }
+    else { word = tr("Sunrise"); at = c->rise_next_min >= 0 ? c->rise_next_min : c->rise_min; }
     char hm[16], buf[32];
     ckFmtHM(at, hm, sizeof(hm));
     snprintf(buf, sizeof(buf), "%s %s", word, hm);
@@ -384,7 +385,9 @@ static void wxSync(const ClockCtx* c, bool force) {
         ch |= setText(S.wx_hl, buf);
     }
     ch |= showCh(S.wx_hl, c->hilo);
-    snprintf(buf, sizeof(buf), "Feels %d\xC2\xB0", feels);
+    char ft[12];
+    ckFmtTemp(feels, ft, sizeof(ft));
+    snprintf(buf, sizeof(buf), tr("Feels %s"), ft);
     ch |= setText(S.wx_feels, buf);
     if (ch || force) wxRow();
 }
@@ -515,7 +518,7 @@ static void build(lv_obj_t* root) {
     bandBuild(B_DAY, S.day, 224, 64);
     lv_obj_t* l = ckTextA(S.b[B_DAY].box, CK_T12, CK_INK3, 24, 12, 0, LV_TEXT_ALIGN_LEFT);
     ckCaps(l);
-    ckSetCaps(l, "Day");
+    ckSetCaps(l, tr("Day"));
     S.day_val = ckText(S.b[B_DAY].box, CK_T14, CK_INK2, 24, 34, 0, LV_TEXT_ALIGN_LEFT);
     lv_obj_add_flag(S.day_val, LV_OBJ_FLAG_HIDDEN);
 
@@ -523,7 +526,7 @@ static void build(lv_obj_t* root) {
     bandBuild(B_TRACK, S.day, 288, 64);
     l = ckTextA(S.b[B_TRACK].box, CK_T12, CK_INK3, 24, 12, 0, LV_TEXT_ALIGN_LEFT);
     ckCaps(l);
-    ckSetCaps(l, "Track");
+    ckSetCaps(l, tr("Track"));
     S.trk_val = ckText(S.b[B_TRACK].box, CK_T14, CK_INK, 24, 34, 0, LV_TEXT_ALIGN_LEFT);
     lv_obj_add_flag(S.b[B_TRACK].box, LV_OBJ_FLAG_HIDDEN);
 
@@ -611,5 +614,5 @@ static void thumb(lv_obj_t* box) {
     auraBox(box, 62, 35, 6, 6, AU_FILL_ACCENT, 999);
 }
 
-extern const ClockFaceDef ck_face_tuner = { "tuner", "Tuner", "Warm hi-fi bands with a needle", CK_THEME_AMBER,
+extern const ClockFaceDef ck_face_tuner = { "tuner", "Tuner", TR_N("Warm hi-fi bands with a needle"), CK_THEME_AMBER,
                                             build, update, destroy, thumb };

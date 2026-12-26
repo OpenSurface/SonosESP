@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "clock_kit.h"
+#include "i18n.h"
 #include "ui_fonts.h"
 
 // ── geometry (design px, 800x480) ───────────────────────────────────────────
@@ -258,8 +259,8 @@ static void feetSync(const ClockCtx* c) {
     snprintf(key, sizeof(key), "%d%d|%s|%s|%d", S.arc.known, S.arc.night_arc, l, r, S.cy);
     if (strcmp(key, S.fkey) == 0) return;
     strlcpy(S.fkey, key, sizeof(S.fkey));
-    const char* lw = S.arc.known ? (S.arc.night_arc ? "Set" : "Rise") : nullptr;
-    const char* rw = S.arc.known ? (S.arc.night_arc ? "Rise" : "Set") : nullptr;
+    const char* lw = S.arc.known ? (S.arc.night_arc ? tr("Set") : tr("Rise")) : nullptr;
+    const char* rw = S.arc.known ? (S.arc.night_arc ? tr("Rise") : tr("Set")) : nullptr;
     footSet(0, lw, l);
     footSet(1, rw, r);
     ckPlace(S.foot[0], AL_HOR_X0, S.cy + 8, CK_TL);
@@ -684,5 +685,5 @@ static void thumb(lv_obj_t* box) {
     lv_obj_align(tm, LV_ALIGN_TOP_MID, 0, SY(26));
 }
 
-extern const ClockFaceDef ck_face_almanac = { "almanac", "Almanac", "The day as a sun arc, forecast on it",
+extern const ClockFaceDef ck_face_almanac = { "almanac", "Almanac", TR_N("The day as a sun arc, forecast on it"),
                                               CK_THEME_DAY, build, update, destroy, thumb };

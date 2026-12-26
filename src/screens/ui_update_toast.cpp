@@ -22,6 +22,7 @@
  */
 
 #include "ui_common.h"
+#include "i18n.h"
 #include "ui_fonts.h"
 #include "aura.h"
 #include "aura_ui.h"
@@ -164,13 +165,13 @@ void updateToastShow(const char* version) {
     lv_obj_center(auraIcon(disc, &font_aura_24, AU_ON_ACCENT, AU_IC_DOWNLOAD));
 
     char msg[48];
-    snprintf(msg, sizeof(msg), "Version %s is ready", version);
+    snprintf(msg, sizeof(msg), tr("Version %s is ready"), version);
     auraLabel(toast, &font_text_16, AU_TEXT, msg, 0);
 
     lv_obj_t* chip = auraBox(toast, -1, -1, -1, 40, AU_FILL_RAISED, 999);
     lv_obj_set_width(chip, LV_SIZE_CONTENT);
     lv_obj_set_style_pad_hor(chip, SX(18), LV_PART_MAIN);
-    lv_obj_t* cta = auraLabel(chip, &font_text_14, AU_ACCENT, "Update", 0);
+    lv_obj_t* cta = auraLabel(chip, &font_text_14, AU_ACCENT, tr("Update"), 0);
     lv_obj_center(cta);
 
     // Position before the entrance animation so the first painted frame is

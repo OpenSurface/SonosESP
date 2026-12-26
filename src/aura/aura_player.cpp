@@ -31,6 +31,7 @@
  * nothing touches no widget.
  */
 #include "ui_common.h"
+#include "i18n.h"
 #include "ui_fonts.h"
 #include "ui_theme.h"
 #include "lyrics.h"
@@ -358,21 +359,21 @@ static void onScan(lv_event_t* e) {
     // speaker this layer goes away on its own.
     if (sonos.isDiscovering() || sonosDeferredLoadBusy()) return;
     if (WiFi.status() != WL_CONNECTED) {
-        setText(s_empty_sub, "Wi-Fi is not connected. Check Wi-Fi settings first.");
+        setText(s_empty_sub, tr("Wi-Fi is not connected. Check Wi-Fi settings first."));
         return;
     }
-    setText(s_empty_scan_txt, "Searching...");
-    setText(s_empty_sub, "Looking for Sonos speakers. This takes about 20 seconds.");
+    setText(s_empty_scan_txt, tr("Searching..."));
+    setText(s_empty_sub, tr("Looking for Sonos speakers. This takes about 20 seconds."));
     auraBusyPill((lv_obj_t*)lv_event_get_current_target(e));
     lv_refr_now(NULL);
     const int n = sonos.discoverDevices();
     auraBusyPill(nullptr);
-    setText(s_empty_scan_txt, "Search again");
+    setText(s_empty_scan_txt, tr("Search again"));
     if (n > 0) {
-        setText(s_empty_sub, "The panel and your Sonos must be on the same network.");
+        setText(s_empty_sub, tr("The panel and your Sonos must be on the same network."));
         auraShowRooms();
     } else {
-        setText(s_empty_sub, "Still nothing. The panel and your Sonos must be on the same network.");
+        setText(s_empty_sub, tr("Still nothing. The panel and your Sonos must be on the same network."));
     }
 }
 
@@ -394,9 +395,9 @@ bool auraPlayerFirstRunSearch(void) {
 
     lv_screen_load(s_scr);
     auraPlayerSync();   // no speaker: the layer is up, and has seen Wi-Fi arrive
-    setText(s_empty_head, "Wi-Fi connected");
-    setText(s_empty_scan_txt, "Searching...");
-    setText(s_empty_sub, "Looking for Sonos speakers. This takes about 20 seconds.");
+    setText(s_empty_head, tr("Wi-Fi connected"));
+    setText(s_empty_scan_txt, tr("Searching..."));
+    setText(s_empty_sub, tr("Looking for Sonos speakers. This takes about 20 seconds."));
     auraBusyPill(s_empty_scan);
     lv_refr_now(NULL);
     // Alone on the link: with no speaker there is no polling, art or lyrics,
@@ -409,9 +410,9 @@ bool auraPlayerFirstRunSearch(void) {
     auraBusyPill(nullptr);
     Serial.printf("[SCAN] First run: %d speaker(s) found\n", n);
     // Found or not, the layer is the ordinary NoSpeakers one again.
-    setText(s_empty_head, "No speakers found");
-    setText(s_empty_scan_txt, "Search again");
-    setText(s_empty_sub, "The panel and your Sonos must be on the same network.");
+    setText(s_empty_head, tr("No speakers found"));
+    setText(s_empty_scan_txt, tr("Search again"));
+    setText(s_empty_sub, tr("The panel and your Sonos must be on the same network."));
     // The join and the search were a minute without a touch: the result must
     // not arrive on a screen that dims the moment it is drawn.
     resetScreenTimeout();
@@ -529,7 +530,7 @@ static void buildArt(void) {
     // Line-in / TV heroes: glyph over a spaced caption, centred as one block
     // (40 + 16 + 18 px tall). The handlers pulse the glyph's text_opa.
     struct { lv_obj_t** icon; lv_obj_t** sub; const char* glyph; const char* note; } heroes[] = {
-        { &lbl_linein_icon, &lbl_linein_subtitle, AU_IC_LINEIN, "LINE-IN" },
+        { &lbl_linein_icon, &lbl_linein_subtitle, AU_IC_LINEIN, tr("LINE-IN") },
         { &lbl_tv_icon,     &lbl_tv_subtitle,     AU_IC_TV,     "TV" },
     };
     for (auto& h : heroes) {
@@ -639,7 +640,7 @@ static void buildTopRow(void) {
     lv_obj_set_style_pad_column(s_banner, SX(10), LV_PART_MAIN);
     s_banner_ic = auraIcon(s_banner, &font_aura_24, AU_TEXT, AU_IC_WIFI_OFF);
     fixedInk(s_banner_ic, &s_st_warn_text);
-    s_banner_txt = auraLabel(s_banner, &font_text_16, AU_TEXT, "Wi-Fi lost. Reconnecting...", 0);
+    s_banner_txt = auraLabel(s_banner, &font_text_16, AU_TEXT, tr("Wi-Fi lost. Reconnecting..."), 0);
     fixedInk(s_banner_txt, &s_st_warn_text);
     lv_obj_set_hidden(s_banner, true);
 }
@@ -707,9 +708,9 @@ static void buildTransport(void) {
                          AU_IC_NEXT, onNext, nullptr);
 
     // Nothing playing: one clear way forward instead of a dead transport.
-    s_idle_lib = idlePill(AP_IDLE1_Y, AU_FILL_ACCENT, AU_IC_LIBRARY, AU_ON_ACCENT, "Open library", AU_ON_ACCENT,
+    s_idle_lib = idlePill(AP_IDLE1_Y, AU_FILL_ACCENT, AU_IC_LIBRARY, AU_ON_ACCENT, tr("Open library"), AU_ON_ACCENT,
                           onLibrary);
-    s_idle_fav = idlePill(AP_IDLE2_Y, AU_FILL_SURFACE, AU_IC_STAR, AU_TEXT2, "Favorites", AU_TEXT, onFavorites);
+    s_idle_fav = idlePill(AP_IDLE2_Y, AU_FILL_SURFACE, AU_IC_STAR, AU_TEXT2, tr("Favorites"), AU_TEXT, onFavorites);
 
     // Pinned favourites: an empty holder here, tiles built by syncPins().
     // Not clickable itself, so a tap between tiles reaches nothing.
@@ -728,7 +729,7 @@ static void onPin(lv_event_t* e) {
     const int i = (int)(intptr_t)lv_event_get_user_data(e);
     auraSetFill(t, AU_FILL_RAISED);
     auraSetInk(lv_obj_get_child(t, 0), AU_ACCENT);
-    s_notice = "Starting playback";
+    s_notice = tr("Starting playback");
     s_notice_ms = millis();
     setText(lbl_album, s_notice);
     vis(lbl_album, true);
@@ -772,7 +773,7 @@ static bool syncPins(void) {
 static const char* idleLine(void) {
     if (s_notice && millis() - s_notice_ms < AP_NOTICE_MS) return s_notice;
     s_notice = nullptr;
-    return "Pick something to start";
+    return tr("Pick something to start");
 }
 
 static void buildVolume(void) {
@@ -831,7 +832,7 @@ static void buildSinks(void) {
     img_next_album = lv_image_create(panel_right);
     park(img_next_album);
     lbl_next_header = lv_label_create(panel_right);
-    lv_label_set_text(lbl_next_header, "NEXT");
+    lv_label_set_text(lbl_next_header, tr("NEXT"));
     park(lbl_next_header);
     lbl_next_title = lv_label_create(panel_right);
     lv_label_set_text(lbl_next_title, "");
@@ -857,12 +858,12 @@ static void buildEmpty(void) {
     s_empty_ic = auraIcon(disc, &font_aura_40, AU_TEXT3, AU_IC_SPEAKER);
     lv_obj_center(s_empty_ic);
 
-    lv_obj_t* head = auraLabel(s_empty, &font_text_24, AU_TEXT, "No speakers found", 800);
+    lv_obj_t* head = auraLabel(s_empty, &font_text_24, AU_TEXT, tr("No speakers found"), 800);
     lv_obj_set_style_text_align(head, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_obj_set_pos(head, 0, rowY(NS_HEAD_Y, NS_HEAD_LH, &font_text_24));
     s_empty_head = head;
     s_empty_sub = auraLabel(s_empty, &font_text_16, AU_TEXT2,
-                            "The panel and your Sonos must be on the same network.", 800);
+                            tr("The panel and your Sonos must be on the same network."), 800);
     lv_obj_set_style_text_align(s_empty_sub, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_obj_set_pos(s_empty_sub, 0, rowY(NS_SUB_Y, NS_SUB_LH, &font_text_16));
 
@@ -872,11 +873,11 @@ static void buildEmpty(void) {
     lv_obj_set_style_pad_column(scan, SX(8), LV_PART_MAIN);
     s_empty_scan = scan;
     s_empty_scan_ic = auraIcon(scan, &font_aura_24, AU_ON_ACCENT, AU_IC_REFRESH);
-    s_empty_scan_txt = auraLabel(scan, &font_text_16, AU_ON_ACCENT, "Search again", 0);
+    s_empty_scan_txt = auraLabel(scan, &font_text_16, AU_ON_ACCENT, tr("Search again"), 0);
 
     lv_obj_t* wifi = auraTap(s_empty, NS_WIFI_X, NS_BTN_Y, NS_BTN_W, NS_BTN_H, AU_FILL_RAISED, 999,
                              onWifiSettings, nullptr);
-    lv_obj_center(auraLabel(wifi, &font_text_16, AU_TEXT, "Wi-Fi settings", 0));
+    lv_obj_center(auraLabel(wifi, &font_text_16, AU_TEXT, tr("Wi-Fi settings"), 0));
 
     lv_obj_t* net = auraBox(s_empty, 0, NS_NET_Y, 800, NS_NET_H, AU_FILL_NONE, 0);
     lv_obj_set_flex_flow(net, LV_FLEX_FLOW_ROW);
@@ -1037,16 +1038,16 @@ static void syncCaption(SonosDevice* d, int mode, const Snap& s) {
 
     // Text captions. Built into one key so the widths are refitted only when
     // something in the row actually changed.
-    const char* head = "NEXT";
+    const char* head = tr("NEXT");
     String title, artist;
     switch (mode) {
         case AP_RADIO:  head = "RADIO";  title = s.station.length() ? s.station : String(lv_label_get_text(lbl_title)); break;
-        case AP_TV:     head = "SOURCE"; title = "TV Audio"; break;
-        case AP_LINEIN: head = "SOURCE"; title = "Line In"; break;
-        case AP_IDLE:   head = "QUEUE";  title = "Empty"; break;
+        case AP_TV:     head = tr("SOURCE"); title = tr("TV Audio"); break;
+        case AP_LINEIN: head = tr("SOURCE"); title = tr("Line In"); break;
+        case AP_IDLE:   head = tr("QUEUE");  title = tr("Empty"); break;
         default:
             if (s.has_next) { title = s.next_title; artist = s.next_artist; }
-            else            { head = "QUEUE"; title = "Nothing up next"; }
+            else            { head = tr("QUEUE"); title = tr("Nothing up next"); }
             break;
     }
     const int bat_before = s_bat_key;
@@ -1091,7 +1092,7 @@ static void emptyFollowWifi(bool appeared) {
         String line = WiFi.SSID() + " · " + WiFi.localIP().toString();
         setText(s_empty_net, line.c_str());
     } else {
-        setText(s_empty_net, "Wi-Fi not connected");
+        setText(s_empty_net, tr("Wi-Fi not connected"));
     }
 
     if (say == was) return;
@@ -1102,17 +1103,17 @@ static void emptyFollowWifi(bool appeared) {
     setText(s_empty_ic, wifi ? AU_IC_WIFI_OFF : AU_IC_SPEAKER);
     setText(s_empty_scan_ic, wifi ? AU_IC_WIFI : AU_IC_REFRESH);
     if (say == NS_SAY_WIFI_NEW) {
-        setText(s_empty_head, "Wi-Fi is not set up");
-        setText(s_empty_sub, "Connect the panel to the same Wi-Fi as your Sonos speakers.");
-        setText(s_empty_scan_txt, "Set up Wi-Fi");
+        setText(s_empty_head, tr("Wi-Fi is not set up"));
+        setText(s_empty_sub, tr("Connect the panel to the same Wi-Fi as your Sonos speakers."));
+        setText(s_empty_scan_txt, tr("Set up Wi-Fi"));
     } else if (say == NS_SAY_WIFI_DOWN) {
-        setText(s_empty_head, "Wi-Fi is not connected");
-        setText(s_empty_sub, "Trying to reconnect. If your network changed, choose it again.");
-        setText(s_empty_scan_txt, "Choose Wi-Fi");
+        setText(s_empty_head, tr("Wi-Fi is not connected"));
+        setText(s_empty_sub, tr("Trying to reconnect. If your network changed, choose it again."));
+        setText(s_empty_scan_txt, tr("Choose Wi-Fi"));
     } else {
-        setText(s_empty_head, "No speakers found");
-        setText(s_empty_sub, "The panel and your Sonos must be on the same network.");
-        setText(s_empty_scan_txt, "Search again");
+        setText(s_empty_head, tr("No speakers found"));
+        setText(s_empty_sub, tr("The panel and your Sonos must be on the same network."));
+        setText(s_empty_scan_txt, tr("Search again"));
     }
 }
 
@@ -1173,7 +1174,7 @@ void auraPlayerSync(void) {
         vis(s_btn_gear, !offline);
         vis(s_banner, offline);
         setText(s_banner_ic, wifi_down ? AU_IC_WIFI_OFF : AU_IC_SPEAKER);
-        setText(s_banner_txt, wifi_down ? "Wi-Fi lost. Reconnecting..." : "Speaker not answering. Retrying...");
+        setText(s_banner_txt, wifi_down ? tr("Wi-Fi lost. Reconnecting...") : tr("Speaker not answering. Retrying..."));
         auraRestoreTrackLabels();
     }
 
@@ -1188,7 +1189,7 @@ void auraPlayerSync(void) {
     vis(s_live_rule, stream);
     vis(s_live, stream);
     vis(s_live_src, stream);
-    setText(s_live_src, mode == AP_RADIO ? "Internet radio" : "No track information");
+    setText(s_live_src, mode == AP_RADIO ? tr("Internet radio") : tr("No track information"));
 
     // Transport: live for music and radio (radio cannot skip), dimmed disc for
     // TV / line-in / offline, replaced by the two pills when nothing plays.
@@ -1227,19 +1228,19 @@ void auraPlayerSync(void) {
             setText(lbl_album, s.album.c_str());
             break;
         case AP_IDLE:
-            setText(lbl_title, offline ? "Not connected" : "Nothing playing");
+            setText(lbl_title, offline ? tr("Not connected") : tr("Nothing playing"));
             setText(lbl_artist, s.room.c_str());
             setText(lbl_album, offline ? "" : idleLine());
             break;
         case AP_TV:
-            setText(lbl_title, "TV Audio");
+            setText(lbl_title, tr("TV Audio"));
             setText(lbl_artist, s.room.c_str());
-            setText(lbl_album, "Playing from the TV input");
+            setText(lbl_album, tr("Playing from the TV input"));
             break;
         case AP_LINEIN:
-            setText(lbl_title, "Line In");
+            setText(lbl_title, tr("Line In"));
             setText(lbl_artist, s.room.c_str());
-            setText(lbl_album, "Playing from the Line-In input");
+            setText(lbl_album, tr("Playing from the Line-In input"));
             break;
         default:   // radio
             setText(lbl_album, s.album.c_str());

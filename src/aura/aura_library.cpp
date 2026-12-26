@@ -33,6 +33,7 @@
  *     row's tap is untouched: it still replaces the queue and plays.
  */
 #include "ui_common.h"
+#include "i18n.h"
 #include "ui_fonts.h"
 #include "aura.h"
 #include "aura_ui.h"
@@ -108,16 +109,16 @@ typedef struct {
 } LibSource;
 
 static const LibSource LIB_SOURCES[] = {
-    {"FV:", "FV:2", "Favorites",       AU_IC_HEART,  "Saved stations and playlists",
-     "Save favorites in the Sonos app to see them here."},
-    {"SQ:", "SQ:",  "Sonos Playlists", AU_IC_QUEUE,  "Playlists saved in Sonos",
-     "Save a playlist in the Sonos app to see it here."},
-    {"R:",  "R:0",  "Internet Radio",  AU_IC_RADIO,  "Stations and shows",
-     "No saved stations or shows yet."},
-    {"A:",  "A:",   "Music Library",   AU_IC_DISC,   "Artists, albums, tracks",
-     "No music library is set up on this system."},
-    {"S:",  "S:",   "Music Shares",    AU_IC_FOLDER, "Shared network folders",
-     "Nothing is shared on this network yet."},
+    {"FV:", "FV:2", TR_N("Favorites"),       AU_IC_HEART,  TR_N("Saved stations and playlists"),
+     TR_N("Save favorites in the Sonos app to see them here.")},
+    {"SQ:", "SQ:",  TR_N("Sonos Playlists"), AU_IC_QUEUE,  TR_N("Playlists saved in Sonos"),
+     TR_N("Save a playlist in the Sonos app to see it here.")},
+    {"R:",  "R:0",  TR_N("Internet Radio"),  AU_IC_RADIO,  TR_N("Stations and shows"),
+     TR_N("No saved stations or shows yet.")},
+    {"A:",  "A:",   TR_N("Music Library"),   AU_IC_DISC,   TR_N("Artists, albums, tracks"),
+     TR_N("No music library is set up on this system.")},
+    {"S:",  "S:",   TR_N("Music Shares"),    AU_IC_FOLDER, TR_N("Shared network folders"),
+     TR_N("Nothing is shared on this network yet.")},
 };
 static const int LIB_SOURCE_COUNT = sizeof(LIB_SOURCES) / sizeof(LIB_SOURCES[0]);
 
@@ -262,7 +263,7 @@ static void hdrRight(const char* s) {
 }
 
 static String crumbText(void) {
-    String s = "Library";
+    String s = tr("Library");
     for (int i = 0; i < lib_depth; i++) {
         s += " · ";
         s += lib_stk_title[i];
@@ -358,7 +359,7 @@ static void playStarting(lv_obj_t* row) {
         lv_obj_t* text = lv_obj_get_child(row, 1);
         if (text) auraSetInk(lv_obj_get_child(text, 0), AU_ACCENT);
     }
-    hdrRight("Starting playback");
+    hdrRight(tr("Starting playback"));
     paintNow();
 }
 
@@ -367,7 +368,7 @@ static void playFinished(bool ok) {
         if (scr_main) lv_screen_load(scr_main);
         return;
     }
-    hdrRight("Could not start playback");
+    hdrRight(tr("Could not start playback"));
 }
 
 // ============================================================================
@@ -472,7 +473,7 @@ static void pinClick(lv_event_t* e) {
         Serial.printf("[PINS] Unpinned \"%s\"\n", name.c_str());
     } else {
         if (lib_pin_n >= LIB_PINS_MAX) {
-            hdrRight("Up to 6 pins. Unpin one first.");
+            hdrRight(tr("Up to 6 pins. Unpin one first."));
             return;
         }
         LibPin& p = lib_pins[lib_pin_n++];
@@ -509,12 +510,12 @@ static const char* classGlyph(const String& cls, bool container) {
 }
 
 static const char* classLabel(const String& cls, const String& id) {
-    if (cls.indexOf("musicAlbum") >= 0)        return "Album";
-    if (cls.indexOf("playlistContainer") >= 0) return id.startsWith("SQ:") ? "Sonos playlist" : "Playlist";
-    if (cls.indexOf("audioBroadcast") >= 0)    return "Radio station";
-    if (cls.indexOf("musicArtist") >= 0)       return "Artist";
-    if (cls.indexOf("musicTrack") >= 0)        return "Track";
-    if (cls.indexOf("genre") >= 0)             return "Genre";
+    if (cls.indexOf("musicAlbum") >= 0)        return tr("Album");
+    if (cls.indexOf("playlistContainer") >= 0) return id.startsWith("SQ:") ? tr("Sonos playlist") : tr("Playlist");
+    if (cls.indexOf("audioBroadcast") >= 0)    return tr("Radio station");
+    if (cls.indexOf("musicArtist") >= 0)       return tr("Artist");
+    if (cls.indexOf("musicTrack") >= 0)        return tr("Track");
+    if (cls.indexOf("genre") >= 0)             return tr("Genre");
     return "";
 }
 
@@ -607,12 +608,12 @@ static uint8_t rowQueueKind(const String& xml, const String& id, bool container)
 // scalars are read lock-free, as the player reads them.
 static const char* playNextBlocked(const String& uri) {
     SonosDevice* d = sonos.getCurrentDevice();
-    if (!d) return "No speaker selected";
-    if (d->shuffleMode) return "Play next is off in shuffle";
+    if (!d) return tr("No speaker selected");
+    if (d->shuffleMode) return tr("Play next is off in shuffle");
     if (d->isRadioStation || d->isLineIn || d->isTvAudio ||
         d->currentTrackNumber <= 0 || d->totalTracks <= 0 || uri.length() == 0 ||
         uri.startsWith("x-sonos-vli:") || uri.startsWith("x-rincon:"))
-        return "Play next needs the queue playing";
+        return tr("Play next needs the queue playing");
     return NULL;
 }
 
@@ -700,7 +701,7 @@ static LibTap itemTap(lv_obj_t* row, const String& itemXML, const String& id, bo
         return ok ? LIB_TAP_STARTED : LIB_TAP_FAILED;
     } else {
         Serial.println("[LIBRARY] No URI found");
-        hdrRight("Nothing to play here");
+        hdrRight(tr("Nothing to play here"));
         return LIB_TAP_NOTHING;
     }
 }
@@ -778,19 +779,19 @@ static int pinLookup(const LibPin& pin, String& xml_out, String& id_out, bool& c
 
 const char* auraPinPlay(int i) {
     pinsLoad();
-    if (i < 0 || i >= lib_pin_n) return "Try again";
-    if (!sonos.getCurrentDevice()) return "No speaker selected";
+    if (i < 0 || i >= lib_pin_n) return tr("Try again");
+    if (!sonos.getCurrentDevice()) return tr("No speaker selected");
     const LibPin pin = lib_pins[i];
     Serial.printf("[PINS] Starting \"%s\" (%s)\n", pin.name, pin.id);
 
     String xml, id;
     bool cont = false;
     const int found = pinLookup(pin, xml, id, cont);
-    if (found == -1) return "The speaker did not answer";
+    if (found == -1) return tr("The speaker did not answer");
     if (found == -2) {
         Serial.printf("[PINS] \"%s\" is past the first %d favourites; nothing started\n", pin.name,
                       LIB_PIN_PAGES * LIB_PAGE);
-        return "Too far down your favorites";
+        return tr("Too far down your favorites");
     }
     if (found == 0) {
         // The whole list was read and it is not there: deleted or renamed in
@@ -800,7 +801,7 @@ const char* auraPinPlay(int i) {
         lib_pin_n--;
         lib_pins_gen++;
         pinsSave();
-        return "No longer in your favorites. Unpinned.";
+        return tr("No longer in your favorites. Unpinned.");
     }
     // Renumbered: keep the pin pointing at the same favourite. Saved only
     // when the id really changed.
@@ -811,7 +812,7 @@ const char* auraPinPlay(int i) {
         snprintf(lib_pins[i].id, sizeof(lib_pins[i].id), "%s", fresh);
         pinsSave();
     }
-    if (rowDescends(xml, id, cont)) return "Open this one from the Library";
+    if (rowDescends(xml, id, cont)) return tr("Open this one from the Library");
 
     // The same caps as a row's own copy (LibItem), so itemTap() is handed
     // exactly what a tap on this favourite's row would hand it.
@@ -819,9 +820,9 @@ const char* auraPinPlay(int i) {
     if (id.length() >= sizeof(LibItem::id)) id.remove(sizeof(LibItem::id) - 1);
     switch (itemTap(nullptr, xml, id, cont)) {
         case LIB_TAP_STARTED: return nullptr;
-        case LIB_TAP_NOTHING: return "Nothing to play here";
-        case LIB_TAP_OPENED:  return "Open this one from the Library";
-        default:              return "Could not start playback";
+        case LIB_TAP_NOTHING: return tr("Nothing to play here");
+        case LIB_TAP_OPENED:  return tr("Open this one from the Library");
+        default:              return tr("Could not start playback");
     }
 }
 
@@ -873,7 +874,7 @@ static void actClick(lv_event_t* e) {
         // transport (a Library track tap does that) from the queue playing.
         // One GetMediaInfo can; nothing is queued unless it says queue.
         if (!sonos.isQueueTransport()) {
-            hdrRight("Play next needs the queue playing");
+            hdrRight(tr("Play next needs the queue playing"));
             return;
         }
     }
@@ -883,7 +884,7 @@ static void actClick(lv_event_t* e) {
     String id      = String(data->id);
     const uint8_t kind = data->queueKind;
 
-    hdrRight("Adding to queue");
+    hdrRight(tr("Adding to queue"));
     paintNow();
 
     int r = SonosController::ENQUEUE_FAILED;
@@ -911,9 +912,9 @@ static void actClick(lv_event_t* e) {
     last_item = data;
     last_ms   = millis();
 
-    if (r == SonosController::ENQUEUE_DONE)        hdrRight(as_next ? "Added to play next" : "Added to queue");
-    else if (r == SonosController::ENQUEUE_UNSURE) hdrRight("Still adding, check the queue");
-    else                                           hdrRight("Could not add to queue");
+    if (r == SonosController::ENQUEUE_DONE)        hdrRight(as_next ? tr("Added to play next") : tr("Added to queue"));
+    else if (r == SonosController::ENQUEUE_UNSURE) hdrRight(tr("Still adding, check the queue"));
+    else                                           hdrRight(tr("Could not add to queue"));
 }
 
 // A Play next / Add to queue button: the Rooms screen's outlined add disc, in a
@@ -1059,9 +1060,9 @@ static void countShow(int shown, bool more) {
     if (more) {
         buf[0] = 0;   // the Load more row carries the count while there is more
     } else if (lib_depth == 0 && lib_root == "FV:2") {
-        snprintf(buf, sizeof(buf), "%d saved", shown);
+        snprintf(buf, sizeof(buf), tr("%d saved"), shown);
     } else {
-        snprintf(buf, sizeof(buf), shown == 1 ? "%d item" : "%d items", shown);
+        snprintf(buf, sizeof(buf), shown == 1 ? tr("%d item") : tr("%d items"), shown);
     }
     hdrRight(buf);
 }
@@ -1075,15 +1076,15 @@ static void moreAdd(lv_obj_t* list, int shown) {
     lv_obj_set_flex_align(lib_more, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(lib_more, SX(10), LV_PART_MAIN);
     auraIcon(lib_more, &font_aura_24, AU_TEXT2, AU_IC_PLUS);
-    lib_more_lbl   = auraLabel(lib_more, &font_text_14, AU_TEXT, "Load more", 0);
+    lib_more_lbl   = auraLabel(lib_more, &font_text_14, AU_TEXT, tr("Load more"), 0);
     lib_more_count = auraLabel(lib_more, &font_text_14, AU_TEXT3, "", 0);
-    lv_label_set_text_fmt(lib_more_count, "· %d shown", shown);
+    lv_label_set_text_fmt(lib_more_count, tr("· %d shown"), shown);
 }
 
 static void moreClick(lv_event_t* e) {
     (void)e;
     if (!lib_body || !lib_more) return;
-    lv_label_set_text(lib_more_lbl, "Loading");
+    lv_label_set_text(lib_more_lbl, tr("Loading"));
     lv_obj_set_hidden(lib_more_count, true);
     paintNow();
 
@@ -1097,8 +1098,8 @@ static void moreClick(lv_event_t* e) {
     if (got == LIB_PAGE) {
         // Rows were appended after the button; move it back to the end.
         lv_obj_move_to_index(lib_more, -1);
-        lv_label_set_text(lib_more_lbl, "Load more");
-        lv_label_set_text_fmt(lib_more_count, "· %d shown", lib_offset);
+        lv_label_set_text(lib_more_lbl, tr("Load more"));
+        lv_label_set_text_fmt(lib_more_count, tr("· %d shown"), lib_offset);
         lv_obj_set_hidden(lib_more_count, false);
     } else {
         // This handler is running on the button: hide it now, delete it later.
@@ -1114,9 +1115,9 @@ static void moreClick(lv_event_t* e) {
 static const char* emptyReason(void) {
     if (lib_depth == 0) {
         for (int i = 0; i < LIB_SOURCE_COUNT; i++)
-            if (lib_root == LIB_SOURCES[i].browseID) return LIB_SOURCES[i].empty;
+            if (lib_root == LIB_SOURCES[i].browseID) return tr(LIB_SOURCES[i].empty);
     }
-    return "This folder is empty.";
+    return tr("This folder is empty.");
 }
 
 // Show container `id` from its first page. The trail (lib_depth / the stack)
@@ -1129,17 +1130,17 @@ static void listOpen(const String& id, const String& title) {
 
     String crumb = crumbText();
     hdrSet(crumb.c_str(), title.c_str(), "");
-    loadingShow("Loading");
+    loadingShow(tr("Loading"));
     paintNow();
 
     String didl = sonos.browseContent(id.c_str(), 0, LIB_PAGE);
     Serial.printf("[LIBRARY] ID=%s start=0 DIDL length=%d\n", id.c_str(), didl.length());
 
-    const char* back = lib_depth == 0 ? "Back to Library" : "Back";
+    const char* back = lib_depth == 0 ? tr("Back to Library") : tr("Back");
     if (didl.length() == 0) {
         // browseContent() returns "" only when the speaker did not answer; an
         // empty container is still a DIDL-Lite document.
-        emptyShow(AU_IC_ALERT, "Could not load", "The speaker did not answer. Try again in a moment.", back);
+        emptyShow(AU_IC_ALERT, tr("Could not load"), tr("The speaker did not answer. Try again in a moment."), back);
         return;
     }
 
@@ -1154,7 +1155,7 @@ static void listOpen(const String& id, const String& title) {
     int got = addRows(list, didl);
     lib_offset = got;
     if (got == 0) {
-        emptyShow(AU_IC_FOLDER, "No items found", emptyReason(), back);
+        emptyShow(AU_IC_FOLDER, tr("No items found"), emptyReason(), back);
         return;
     }
     // browseContent() does not return TotalMatches, so a full page is the
@@ -1226,7 +1227,7 @@ static bool tilesFetch(void) {
         LibTile t;
         t.src = (int8_t)src;
         snprintf(t.browseID, sizeof(t.browseID), "%s", src >= 0 ? LIB_SOURCES[src].browseID : id.c_str());
-        snprintf(t.label, sizeof(t.label), "%s", src >= 0 ? LIB_SOURCES[src].label : title.c_str());
+        snprintf(t.label, sizeof(t.label), "%s", src >= 0 ? tr(LIB_SOURCES[src].label) : title.c_str());
         if (src >= 0 && known_n < LIB_TILES_MAX) {
             int at = known_n++;
             // Insertion sort by table order: the speaker lists them in its own.
@@ -1262,12 +1263,12 @@ static void tileClick(lv_event_t* e) {
             xSemaphoreGive(sonos.getDeviceMutex());
         }
         if (!rincon.length()) {
-            hdrRight("Speaker busy, try again");
+            hdrRight(tr("Speaker busy, try again"));
             return;
         }
         String uri = "x-rincon-stream:" + rincon;
         Serial.printf("[LIBRARY] Line-In -> %s\n", uri.c_str());
-        hdrRight("Starting playback");
+        hdrRight(tr("Starting playback"));
         paintNow();
         playFinished(sonos.playURI(uri.c_str(), ""));
         return;
@@ -1310,7 +1311,7 @@ static void pinTileClick(lv_event_t* e) {
     if (wakeSwallow()) return;
     // Show it is working before the blocking lookup and play.
     pinTileLook(t, true);
-    hdrRight("Starting playback");
+    hdrRight(tr("Starting playback"));
     paintNow();
     const uint32_t gen = lib_pins_gen;
     const char* msg = auraPinPlay(idx);
@@ -1348,8 +1349,8 @@ static void tilesShow(bool fetched_ok) {
     SonosDevice* d = sonos.getCurrentDevice();
     const bool linein = d && d->hasLineIn;
     if (lib_tile_n == 0 && !linein) {
-        if (fetched_ok) emptyShow(AU_IC_FOLDER, "No sources found", "This speaker offers nothing to browse.", NULL);
-        else emptyShow(AU_IC_ALERT, "Could not load", "The speaker did not answer. Try again in a moment.", NULL);
+        if (fetched_ok) emptyShow(AU_IC_FOLDER, tr("No sources found"), tr("This speaker offers nothing to browse."), NULL);
+        else emptyShow(AU_IC_ALERT, tr("Could not load"), tr("The speaker did not answer. Try again in a moment."), NULL);
         return;
     }
 
@@ -1364,14 +1365,14 @@ static void tilesShow(bool fetched_ok) {
     for (int i = 0; i < lib_tile_n; i++) {
         if (lib_tiles[i].src < 0) continue;
         const LibSource& s = LIB_SOURCES[lib_tiles[i].src];
-        tileAdd(grid, slot++, s.label, s.glyph, s.blurb, i);
+        tileAdd(grid, slot++, tr(s.label), s.glyph, tr(s.blurb), i);
     }
     // Line-In sits after the known sources (the design's sixth tile) and before
     // anything unrecognised. Not cached: hasLineIn belongs to the speaker.
-    if (linein) tileAdd(grid, slot++, "Line-In", AU_IC_LINEIN, "Play what is plugged in", LIB_TILE_LINEIN);
+    if (linein) tileAdd(grid, slot++, tr("Line-In"), AU_IC_LINEIN, tr("Play what is plugged in"), LIB_TILE_LINEIN);
     for (int i = 0; i < lib_tile_n; i++) {
         if (lib_tiles[i].src >= 0) continue;
-        tileAdd(grid, slot++, lib_tiles[i].label, AU_IC_FOLDER, "Browse this source", i);
+        tileAdd(grid, slot++, lib_tiles[i].label, AU_IC_FOLDER, tr("Browse this source"), i);
     }
 }
 
@@ -1380,11 +1381,11 @@ static void libEnterHome(bool may_fetch) {
     lib_depth = 0;
     lib_root  = "";
     snapshotRoom();
-    hdrSet(NULL, "Library", lib_room);
+    hdrSet(NULL, tr("Library"), lib_room);
 
     SonosDevice* d = sonos.getCurrentDevice();
     if (!d) {
-        emptyShow(AU_IC_SPEAKER, "No speaker selected", "Choose a room on the player first.", NULL);
+        emptyShow(AU_IC_SPEAKER, tr("No speaker selected"), tr("Choose a room on the player first."), NULL);
         return;
     }
     const uint32_t ip = (uint32_t)d->ip;
@@ -1394,7 +1395,7 @@ static void libEnterHome(bool may_fetch) {
     }
     if (!may_fetch) return;
 
-    loadingShow("Loading");
+    loadingShow(tr("Loading"));
     paintNow();
     const bool ok = tilesFetch();
     // Remember only a real answer, so a timeout is retried on the next open.
@@ -1415,7 +1416,7 @@ static void libEnterFavorites(void) {
     snapshotRoom();           // the bar's "nothing playing" line reads it
     lib_depth = 0;
     lib_root  = LIB_SOURCES[0].browseID;   // row 0 is Favorites
-    listOpen(String(LIB_SOURCES[0].browseID), String(LIB_SOURCES[0].label));
+    listOpen(String(LIB_SOURCES[0].browseID), String(tr(LIB_SOURCES[0].label)));
 }
 
 // ============================================================================
@@ -1464,8 +1465,8 @@ static void barWrite(void) {
         setText(bar_title, ui_title.c_str());
         setText(bar_artist, ui_artist.c_str());
     } else {
-        setText(bar_title, "Nothing playing");
-        setText(bar_artist, lib_room[0] ? lib_room : "Pick something to play");
+        setText(bar_title, tr("Nothing playing"));
+        setText(bar_artist, lib_room[0] ? lib_room : tr("Pick something to play"));
     }
     setText(lv_obj_get_child(bar_play, 0), ui_playing ? AU_IC_PAUSE : AU_IC_PLAY);
 
@@ -1612,7 +1613,7 @@ void createAuraLibrary(void) {
                 backClick, NULL);
     hdr_crumb = auraLabel(lib_scr, &font_text_14, AU_TEXT3, "", 500);
     lv_obj_set_pos(hdr_crumb, SX(80), SY(14));
-    hdr_title = auraLabel(lib_scr, &font_text_24, AU_TEXT, "Library", 700);
+    hdr_title = auraLabel(lib_scr, &font_text_24, AU_TEXT, tr("Library"), 700);
     lv_obj_set_pos(hdr_title, SX(80), SY(25));
     hdr_right = auraLabel(lib_scr, &font_text_14, AU_TEXT3, "", 300);
     lv_obj_set_pos(hdr_right, SX(484), SY(30));

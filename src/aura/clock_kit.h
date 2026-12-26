@@ -108,7 +108,7 @@ lv_obj_t* ckText(lv_obj_t* parent, CkTextSize s, CkRole r, int x, int y, int w, 
 const lv_font_t* ckFontAscii(CkTextSize s);
 lv_obj_t* ckTextA(lv_obj_t* parent, CkTextSize s, CkRole r, int x, int y, int w, lv_text_align_t al);
 void ckCaps(lv_obj_t* l);                    // 12 px label tracking (0.14 em)
-void ckSetCaps(lv_obj_t* l, const char* s);  // uppercases ASCII then ckSetText
+void ckSetCaps(lv_obj_t* l, const char* s);  // uppercases ASCII and Latin-1, then ckSetText
 int  ckTextW(const char* s, CkTextSize sz, bool caps);   // design px width (for rows that must fit)
 // Icon glyph (AU_IC_*). size 16|24|32|40 -> font_aura_N (20 -> 24).
 lv_obj_t* ckIcon(lv_obj_t* parent, int size, CkRole r, const char* glyph);
@@ -119,6 +119,7 @@ void ckFmtHM(int min_of_day, char* out, size_t n); // "07:46" / "7:46 AM" (clock
 void ckFmtDur(int secs, char* out, size_t n);   // "2:14" / "1:02:03"
 void ckDateLong(const struct tm* t, char* out, size_t n);   // "Tuesday 16 December"
 void ckDateShort(const struct tm* t, char* out, size_t n);  // "Tue 16 Dec"
+const char* ckWeekdayShort(const struct tm* t);             // "Tue"
 void ckWeekday(const struct tm* t, char* out, size_t n);    // "Tuesday"
 void ckDayMonth(const struct tm* t, char* out, size_t n);   // "16 December"
 const char* ckWxGlyph(int wmo, int hour);       // auraWxGlyph(wmo, auraIsNightHour(hour))

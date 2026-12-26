@@ -13,6 +13,7 @@
  * state behind the user's back.
  */
 #include "aura_settings_int.h"
+#include "i18n.h"
 #include "ui_common.h"
 
 static lv_obj_t*   s_scr   = nullptr;
@@ -28,7 +29,7 @@ static void tick(lv_timer_t*) {
 }
 
 void asBuildSpeakers(void) {
-    s_scr = asScreen(AURA_SET_SPEAKERS, "Speakers", false, nullptr);
+    s_scr = asScreen(AURA_SET_SPEAKERS, tr("Speakers"), false, nullptr);
     // The status line, right of the title: counts, then what an action is doing.
     s_sub = auraLabel(s_scr, &font_text_14, AU_TEXT3, "", 320);
     lv_obj_set_style_text_align(s_sub, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);

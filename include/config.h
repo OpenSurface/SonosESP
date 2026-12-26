@@ -625,6 +625,7 @@
 #define NVS_KEY_NIGHT_LEVEL     "night_lvl"
 #define NVS_KEY_NIGHT_TOUCH     "night_touch"
 #define NVS_KEY_REBOOT_LOG      "reboot_log"     // restart history blob, reboot_log.h (<=15 chars)
+#define NVS_KEY_UI_LANG         "ui_lang"       // System > Language: "nl", "fr"... (i18n.h); absent = English
 #define NVS_KEY_THEME           "theme"         // player theme index (see ui_theme.h)
 #define NVS_KEY_THEME_VER       "theme_v"       // theme-index schema version (<=15 chars)
 // Index into THEMES[] (ui_theme.cpp): 0 Aura (replaced SonosESP in place), 1 Immersive, 2 Amber.

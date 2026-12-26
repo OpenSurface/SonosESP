@@ -29,6 +29,7 @@
  * auraDrawersNotify().
  */
 #include "ui_common.h"
+#include "i18n.h"
 #include "ui_fonts.h"
 #include "aura.h"
 #include "aura_ui.h"
@@ -354,14 +355,14 @@ static void onRoomGroup(lv_event_t* e) {
 
     char msg[80];
     if (act == RM_ACT_UNGROUP) {
-        snprintf(msg, sizeof(msg), "Ungrouping...");
+        snprintf(msg, sizeof(msg), tr("Ungrouping..."));
     } else {
         SonosDevice* d = sonos.getDevice(idx);
         if (!d) return;
         char name[48];
         bool degraded = false;
         deviceName(d, name, sizeof(name), &degraded, DR_LOCK_MS);
-        snprintf(msg, sizeof(msg), act == RM_ACT_JOIN ? "Adding %s..." : "Removing %s...", name);
+        snprintf(msg, sizeof(msg), act == RM_ACT_JOIN ? tr("Adding %s...") : tr("Removing %s..."), name);
     }
     roomsStatus(msg);
     lv_refr_now(NULL);
@@ -461,8 +462,8 @@ static void onRoomVol(lv_event_t* e) {
 static void onRoomScan(lv_event_t* e) {
     // Not under the deferred cache load either: it writes devices[] too.
     if (justWoke() || sonos.isDiscovering() || sonosDeferredLoadBusy()) return;
-    setText(rm_scan_lbl, "Searching...");
-    roomsStatus("Searching for speakers...");
+    setText(rm_scan_lbl, tr("Searching..."));
+    roomsStatus(tr("Searching for speakers..."));
     // Blocks for ~20 s and renders its own progress with lv_refr_now(); the
     // pill fills as it goes. It re-indexes devices[], so every row (each holds
     // an index) is rebuilt, the pill with them.
@@ -473,8 +474,8 @@ static void onRoomScan(lv_event_t* e) {
     if (!rm_host.list) return;
     rm_own_sig = 0;   // a search drops reads still waiting; ask again (drawer only)
     roomsFill();
-    if (found < 0)       roomsStatus("Search failed - check Wi-Fi");
-    else if (found == 0) roomsStatus("No speakers found");
+    if (found < 0)       roomsStatus(tr("Search failed - check Wi-Fi"));
+    else if (found == 0) roomsStatus(tr("No speakers found"));
 }
 
 // The add / remove disc at a row's right edge.
@@ -515,12 +516,12 @@ static void roomHead(lv_obj_t* blk, int idx, bool sel, int members, bool playing
     bool accent = false;
     if (sel) {
         accent = playing;
-        if (track[0]) snprintf(status, sizeof(status), "%s · %s", playing ? "Playing" : "Paused", track);
-        else          snprintf(status, sizeof(status), "%s", playing ? "Playing" : "Not playing");
+        if (track[0]) snprintf(status, sizeof(status), "%s · %s", playing ? tr("Playing") : tr("Paused"), track);
+        else          snprintf(status, sizeof(status), "%s", playing ? tr("Playing") : tr("Not playing"));
     } else if (members > 0) {
-        snprintf(status, sizeof(status), "%d rooms together", members + 1);
+        snprintf(status, sizeof(status), tr("%d rooms together"), members + 1);
     } else {
-        snprintf(status, sizeof(status), "On its own");
+        snprintf(status, sizeof(status), tr("On its own"));
     }
 
     lv_obj_t* row = auraBox(blk, -1, -1, W, RM_HEAD_H, AU_FILL_NONE, 0);
@@ -547,7 +548,7 @@ static void roomHead(lv_obj_t* blk, int idx, bool sel, int members, bool playing
     if (canAdd) actDisc(row, RM_HEAD_H, idx, RM_ACT_JOIN);
     if (canUngroup) {
         lv_obj_t* p = pill(row, W - RM_UNGROUP_W - 12, (RM_HEAD_H - 36) / 2, RM_UNGROUP_W, 36, nullptr,
-                           &font_text_14, "Ungroup", onRoomGroup, nullptr, nullptr);
+                           &font_text_14, tr("Ungroup"), onRoomGroup, nullptr, nullptr);
         lv_obj_remove_event_cb(p, onRoomGroup);
         lv_obj_add_event_cb(p, onRoomGroup, LV_EVENT_CLICKED, RM_UD(idx, RM_ACT_UNGROUP));
         auraSetFill(p, AU_FILL_SURFACE);   // on the raised card
@@ -690,10 +691,10 @@ static void roomMember(lv_obj_t* blk, int idx, bool selGroup, bool last, bool is
 
 static void roomsSub(int cnt, int groups, bool haveCur) {
     char sub[64];
-    if (cnt == 0)       snprintf(sub, sizeof(sub), "No speakers found");
-    else if (!haveCur)  snprintf(sub, sizeof(sub), "Choose a room to control");
-    else if (cnt == 1)  snprintf(sub, sizeof(sub), "Search to find other rooms");
-    else                snprintf(sub, sizeof(sub), "%d rooms · %d group%s", cnt, groups, groups == 1 ? "" : "s");
+    if (cnt == 0)       snprintf(sub, sizeof(sub), tr("No speakers found"));
+    else if (!haveCur)  snprintf(sub, sizeof(sub), tr("Choose a room to control"));
+    else if (cnt == 1)  snprintf(sub, sizeof(sub), tr("Search to find other rooms"));
+    else                snprintf(sub, sizeof(sub), groups == 1 ? tr("%d rooms · %d group") : tr("%d rooms · %d groups"), cnt, groups);
     roomsStatus(sub);
 }
 
@@ -799,7 +800,7 @@ static void roomsFill(void) {
     if (selCoord >= 0) {
         char lead[48], head[72];
         deviceName(sonos.getDevice(selCoord), lead, sizeof(lead), &degraded, DR_LOCK_MS);
-        snprintf(head, sizeof(head), "Group with %s", lead);
+        snprintf(head, sizeof(head), tr("Group with %s"), lead);
         // Full width with its own inset: the drawer's list centres children.
         lv_obj_t* h = auraLabel(list, &font_text_14, AU_TEXT3, head, 0);
         lv_obj_set_width(h, SX(W));
@@ -817,8 +818,8 @@ static void roomsFill(void) {
     }
     if (selCoord >= 0 && others == 0 && cnt > 0) {
         lv_obj_t* l = auraLabel(list, &font_text_14, AU_TEXT2,
-                                "No other rooms found yet. Every room your Sonos system has shows here, "
-                                "with + to play it together with this one.", 0);
+                                tr("No other rooms found yet. Every room your Sonos system has shows here, "
+                                "with + to play it together with this one."), 0);
         lv_obj_set_width(l, SX(W));   // inset like its heading, on both hosts
         lv_obj_set_style_pad_hor(l, SX(12), LV_PART_MAIN);
         lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
@@ -826,7 +827,7 @@ static void roomsFill(void) {
 
     if (cnt == 0) {
         lv_obj_t* l = auraLabel(list, &font_text_14, AU_TEXT2,
-                                "The panel and your Sonos must be on the same network.", 0);
+                                tr("The panel and your Sonos must be on the same network."), 0);
         lv_obj_set_width(l, SX(W - 24));
         lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
         lv_obj_set_style_margin_top(l, SY(8), LV_PART_MAIN);
@@ -839,7 +840,7 @@ static void roomsFill(void) {
     // is the way to the rest, so it stays the accent until it has found them.
     lv_obj_t* scan_ic = nullptr;
     lv_obj_t* scan = pill(list, -1, -1, drawer ? W - 24 : W, 44, AU_IC_REFRESH, &font_text_14,
-                          cnt <= 1 ? "Find my other speakers" : "Search again", onRoomScan, &scan_ic,
+                          cnt <= 1 ? tr("Find my other speakers") : tr("Search again"), onRoomScan, &scan_ic,
                           &rm_scan_lbl);
     lv_obj_set_style_margin_top(scan, SY(10), LV_PART_MAIN);
     lv_obj_set_style_margin_bottom(scan, SY(16), LV_PART_MAIN);
@@ -895,7 +896,7 @@ static void roomsOpen(lv_obj_t* list, lv_obj_t* sub, int w, bool drawer) {
     rm_own_sig = 0;
     roomsFill();
     if (sonos.getCurrentDevice() && !sonos.isDiscovering()) {
-        roomsStatus("Checking groups...");
+        roomsStatus(tr("Checking groups..."));
         // The read is one blocking request on this thread, so the search pill
         // shows it in two steps: sent, then answered. roomsFill() rebuilds the
         // pill (and its label) afterwards. The steps are drawn here rather than
@@ -903,7 +904,7 @@ static void roomsOpen(lv_obj_t* list, lv_obj_t* sub, int w, bool drawer) {
         // the polling task, which must never reach an LVGL hook.
         lv_obj_t* scan = rm_scan_lbl ? lv_obj_get_parent(rm_scan_lbl) : nullptr;
         if (scan) {
-            setText(rm_scan_lbl, "Checking groups...");
+            setText(rm_scan_lbl, tr("Checking groups..."));
             lv_obj_update_layout(scan);
             auraPillProgress(scan, 40);
         }
@@ -924,7 +925,7 @@ static void roomsOpen(lv_obj_t* list, lv_obj_t* sub, int w, bool drawer) {
 }
 
 bool auraShowRooms(void) {
-    if (!openShell(DR_ROOMS, "Rooms")) return false;
+    if (!openShell(DR_ROOMS, tr("Rooms"))) return false;
     dr_list = bodyList(480 - DR_BODY_Y, 6);
     roomsOpen(dr_list, dr_sub, DR_ROW_W, true);
     return true;
@@ -1017,7 +1018,7 @@ static void onQueuePage(lv_event_t* e) {
     queueRequest(start, dir);
     lv_obj_t* b = (lv_obj_t*)lv_event_get_current_target(e);
     q_page_lbl = lv_obj_get_child(b, 0);
-    setText(q_page_lbl, "Loading...");
+    setText(q_page_lbl, tr("Loading..."));
 }
 
 static void onQueueShuffle(lv_event_t*) {
@@ -1029,7 +1030,7 @@ static void onQueueShuffle(lv_event_t*) {
 static void clearPaint(bool armed) {
     auraSetInk(q_clear_ico, armed ? AU_ACCENT : AU_TEXT2);
     auraSetInk(q_clear_lbl, armed ? AU_ACCENT : AU_TEXT);
-    setText(q_clear_lbl, armed ? "Sure?" : "Clear");
+    setText(q_clear_lbl, armed ? tr("Sure?") : tr("Clear"));
 }
 
 // Two taps. RemoveAllTracksFromQueue is irreversible and household-wide, and
@@ -1053,7 +1054,7 @@ static lv_obj_t* queuePageRow(int dir) {
                           (void*)(intptr_t)dir);
     const bool waiting = q_req_start >= 0 && q_req_dir == dir;
     lv_obj_t* l = auraLabel(b, &font_text_14, AU_TEXT2,
-                            waiting ? "Loading..." : (dir < 0 ? "Earlier tracks" : "Load more"), 0);
+                            waiting ? tr("Loading...") : (dir < 0 ? tr("Earlier tracks") : tr("Load more")), 0);
     lv_obj_center(l);
     if (waiting) q_page_lbl = l;
     return b;
@@ -1109,7 +1110,7 @@ static void queueFill(void) {
 
     SonosDevice* d = sonos.getCurrentDevice();
     if (!d) {
-        setText(dr_sub, "No speaker");
+        setText(dr_sub, tr("No speaker"));
         return;
     }
     const int qsize = d->queueSize;   // latched once; the poller can zero it mid-build
@@ -1173,19 +1174,21 @@ static void queueFill(void) {
     // Header: the whole queue's length when the window IS the whole queue.
     char sub[64];
     if (built == 0) {
-        snprintf(sub, sizeof(sub), "%s", total > 0 ? "Loading..." : "Queue is empty");
+        snprintf(sub, sizeof(sub), "%s", total > 0 ? tr("Loading...") : tr("Queue is empty"));
         lv_obj_t* l = auraLabel(dr_list, &font_text_14, AU_TEXT3,
-                                total > 0 ? "Asking the speaker for its queue."
-                                          : "Play an album or a playlist and its tracks show up here.", 0);
+                                total > 0 ? tr("Asking the speaker for its queue.")
+                                          : tr("Play an album or a playlist and its tracks show up here."), 0);
         lv_obj_set_width(l, SX(DR_IW));
         lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
         lv_obj_set_style_margin_top(l, SY(8), LV_PART_MAIN);
     } else {
         const int n = total > 0 ? total : built;
-        if (secsKnown && first == 1 && built == n && secs > 0)
-            snprintf(sub, sizeof(sub), "%d track%s · %d min", n, n == 1 ? "" : "s", (secs + 30) / 60);
-        else
-            snprintf(sub, sizeof(sub), "%d track%s", n, n == 1 ? "" : "s");
+        if (secsKnown && first == 1 && built == n && secs > 0) {
+            const int len = snprintf(sub, sizeof(sub), n == 1 ? tr("%d track") : tr("%d tracks"), n);
+            snprintf(sub + len, sizeof(sub) - len, " · %d min", (secs + 30) / 60);
+        } else {
+            snprintf(sub, sizeof(sub), n == 1 ? tr("%d track") : tr("%d tracks"), n);
+        }
     }
     setText(dr_sub, sub);
 
@@ -1207,7 +1210,7 @@ static void queueTick(void) {
     // its label back, so it can be asked for again.
     if (q_req_start >= 0 && millis() - q_req_ms > Q_PAGE_GIVEUP_MS) {
         q_req_start = -1;
-        if (q_page_lbl) setText(q_page_lbl, q_req_dir < 0 ? "Earlier tracks" : "Load more");
+        if (q_page_lbl) setText(q_page_lbl, q_req_dir < 0 ? tr("Earlier tracks") : tr("Load more"));
         q_page_lbl = nullptr;
     }
     SonosDevice* d = sonos.getCurrentDevice();
@@ -1219,13 +1222,13 @@ static void queueTick(void) {
 }
 
 bool auraShowQueue(void) {
-    if (!openShell(DR_QUEUE, "Queue")) return false;
+    if (!openShell(DR_QUEUE, tr("Queue"))) return false;
     dr_list = bodyList(7 * 48, 0);
 
     const int half = (DR_IW - 12) / 2;
-    pill(dr_panel, DR_PAD, 424, half, 44, AU_IC_SHUFFLE, &font_text_14, "Shuffle", onQueueShuffle,
+    pill(dr_panel, DR_PAD, 424, half, 44, AU_IC_SHUFFLE, &font_text_14, tr("Shuffle"), onQueueShuffle,
          &q_shuffle_ico, nullptr);
-    pill(dr_panel, DR_PAD + half + 12, 424, half, 44, AU_IC_X, &font_text_14, "Clear", onQueueClear,
+    pill(dr_panel, DR_PAD + half + 12, 424, half, 44, AU_IC_X, &font_text_14, tr("Clear"), onQueueClear,
          &q_clear_ico, &q_clear_lbl);
 
     // Ask for the window around the current track, then draw what is cached;
@@ -1290,7 +1293,7 @@ static void sleepPaint(void) {
     SonosDevice* d = sonos.getCurrentDevice();
     const int left = d ? sonos.sleepTimerRemaining() : 0;
     const bool armed = left > 0;   // -1 (not read yet) shows as off until it is
-    setText(dr_sub, !d ? "No speaker" : (armed ? "On" : "Off"));
+    setText(dr_sub, !d ? tr("No speaker") : (armed ? tr("On") : tr("Off")));
     setHidden(sl_pick, armed);
     setHidden(sl_armed, !armed);
     if (!armed) return;
@@ -1300,7 +1303,7 @@ static void sleepPaint(void) {
     snprintf(buf, sizeof(buf), "%d", mins);
     setText(sl_left, buf);
     char at[16];
-    if (auraStopTimeText(left, at, sizeof(at))) snprintf(buf, sizeof(buf), "Music stops at %s", at);
+    if (auraStopTimeText(left, at, sizeof(at))) snprintf(buf, sizeof(buf), tr("Music stops at %s"), at);
     else                                        buf[0] = '\0';   // before NTP: no clock to quote
     setText(sl_at, buf);
 
@@ -1317,19 +1320,19 @@ static void sleepPaint(void) {
 }
 
 bool auraShowSleep(void) {
-    if (!openShell(DR_SLEEP, "Sleep timer")) return false;
+    if (!openShell(DR_SLEEP, tr("Sleep timer"))) return false;
     // A timer may have been set or changed elsewhere since the last read.
     if (sonos.getCurrentDevice()) sonos.refreshSleepTimer();
 
     // ── No timer: the presets ───────────────────────────────────────────────
     sl_pick = auraBox(dr_panel, 0, 0, DR_W, 480, AU_FILL_NONE, 0);
-    lv_obj_set_pos(auraLabel(sl_pick, &font_text_14, AU_TEXT2, "Stop the music after", DR_IW),
+    lv_obj_set_pos(auraLabel(sl_pick, &font_text_14, AU_TEXT2, tr("Stop the music after"), DR_IW),
                    SX(DR_PAD), SY(92));
     sleepTiles(sl_pick, 122, nullptr);
     auraHair(sl_pick, DR_PAD, 214, DR_IW);
     lv_obj_set_pos(auraIcon(sl_pick, &font_aura_24, AU_TEXT3, AU_IC_INFO), SX(DR_PAD), SY(232));
     lv_obj_t* hint = auraLabel(sl_pick, &font_text_14, AU_TEXT3,
-                               "Set by voice or in the Sonos app? It shows up here too.", 0);
+                               tr("Set by voice or in the Sonos app? It shows up here too."), 0);
     lv_obj_set_width(hint, SX(DR_IW - 36));
     lv_label_set_long_mode(hint, LV_LABEL_LONG_WRAP);
     lv_obj_set_pos(hint, SX(DR_PAD + 36), SY(232));
@@ -1341,18 +1344,18 @@ bool auraShowSleep(void) {
     lv_obj_set_flex_align(big, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
     lv_obj_set_style_pad_column(big, SX(10), LV_PART_MAIN);
     sl_left = auraLabel(big, &font_text_48, AU_ACCENT, "", 0);
-    lv_obj_t* unit = auraLabel(big, &font_text_16, AU_TEXT2, "min left", 0);
+    lv_obj_t* unit = auraLabel(big, &font_text_16, AU_TEXT2, tr("min left"), 0);
     // Bottom-aligned boxes put the two baselines apart by the difference in
     // descent; lift the small one by exactly that so they share a baseline.
     const int lift = (int)font_text_48.base_line - (int)font_text_16.base_line;
     if (lift > 0) lv_obj_set_style_pad_bottom(unit, lift, LV_PART_MAIN);
     sl_at = auraLabel(sl_armed, &font_text_14, AU_TEXT3, "", DR_IW);
     lv_obj_set_pos(sl_at, SX(DR_PAD), SY(150));
-    lv_obj_t* chg = auraLabel(sl_armed, &font_text_12, AU_TEXT3, "CHANGE TO", DR_IW);
+    lv_obj_t* chg = auraLabel(sl_armed, &font_text_12, AU_TEXT3, tr("CHANGE TO"), DR_IW);
     lv_obj_set_style_text_letter_space(chg, 2, LV_PART_MAIN);
     lv_obj_set_pos(chg, SX(DR_PAD), SY(196));
     sleepTiles(sl_armed, 220, sl_tiles);
-    pill(sl_armed, DR_PAD, 416, DR_IW, 48, nullptr, &font_text_16, "Turn off", onSleepOff, nullptr, nullptr);
+    pill(sl_armed, DR_PAD, 416, DR_IW, 48, nullptr, &font_text_16, tr("Turn off"), onSleepOff, nullptr, nullptr);
 
     sl_sel = -2;
     sleepPaint();

@@ -19,6 +19,7 @@
 // Aura) would hold it still but leave the ink off-centre; ask before changing.
 #include <string.h>
 #include "clock_kit.h"
+#include "i18n.h"
 #include "ui_fonts.h"
 #include "ui_scale.h"
 
@@ -226,5 +227,5 @@ static void thumb(lv_obj_t* box) {
     auraBox(box, 14, 54, 50, 1, AU_FILL_ACCENT, 0);
 }
 
-extern const ClockFaceDef ck_face_hairline = { "hairline", "Hairline", "Light time and one thin line", CK_THEME_DAY,
+extern const ClockFaceDef ck_face_hairline = { "hairline", "Hairline", TR_N("Light time and one thin line"), CK_THEME_DAY,
                                                build, update, destroy, thumb };

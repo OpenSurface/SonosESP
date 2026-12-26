@@ -19,6 +19,7 @@
 #include <string.h>
 #include <stdio.h>
 #include "clock_kit.h"
+#include "i18n.h"
 
 
 // Design geometry (800x480). Column numbers are offsets from the sleeve edge.
@@ -244,7 +245,7 @@ static void setDates(const struct tm* now) {
     // so a long day + month never ends in an ellipsis.
     ckDateLong(now, buf, sizeof(buf));
     if (ckTextW(buf, CK_T20, false) > S.colw) {
-        snprintf(buf, sizeof(buf), "%.3s %s", wd, dm);
+        snprintf(buf, sizeof(buf), "%s %s", ckWeekdayShort(now), dm);
         if (ckTextW(buf, CK_T20, false) > S.colw) ckDateShort(now, buf, sizeof(buf));
     }
     ckSetText(S.date, buf);
@@ -328,7 +329,7 @@ static void setWeather(const ClockCtx* c) {
     const bool f = ckWxNow(nullptr, nullptr, &feels, nullptr, nullptr);
     if (f) {
         ckFmtTemp(feels, t, sizeof(t));
-        snprintf(buf, sizeof(buf), "Feels %s", t);
+        snprintf(buf, sizeof(buf), tr("Feels %s"), t);
         ckSetCaps(S.hl_f, buf);
     }
     ckShow(S.hl_f, f);
@@ -417,5 +418,5 @@ static void thumb(lv_obj_t* box) {
     lv_obj_set_pos(mm, SMIN(80), SMIN(36));
 }
 
-extern const ClockFaceDef ck_face_sleeve = { "sleeve", "Sleeve", "The cover is half the screen, the time beside it",
+extern const ClockFaceDef ck_face_sleeve = { "sleeve", "Sleeve", TR_N("The cover is half the screen, the time beside it"),
                                              CK_THEME_DAY, build, update, destroy, thumb };

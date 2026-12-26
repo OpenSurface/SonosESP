@@ -294,6 +294,23 @@ SonosESP/
 └── README.md
 ```
 
+## Translations
+
+Every translated text is one row in
+[src/i18n_strings.inc](../src/i18n_strings.inc): the English, then Dutch, French,
+German and Danish. To improve a translation, edit its column.
+
+- New text on a screen goes through `tr("...")` and gets a row. A text without a
+  translation shows in English.
+- Keep every `%d` and `%s`, in the same order. Settings rows have a fixed width,
+  so keep it short.
+- A new language is one more column, plus its code and name in
+  [src/i18n.cpp](../src/i18n.cpp), `UI_LANG_COUNT` in
+  [include/i18n.h](../include/i18n.h) and `LANGS` in the checker. The panel's
+  fonts cover Latin letters only.
+- `python tools/i18n_check.py` finds missing rows, broken placeholders and text
+  that does not fit. `ui_lint.py` runs it too.
+
 ## Commit messages
 
 - Use the imperative mood ("Fix crash", not "Fixed crash" or "Fixes crash").
