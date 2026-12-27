@@ -427,6 +427,8 @@ be controlled on its own. Choose the room they belong to.
 
 - Some sources simply don't provide artwork; radio stations often have none.
 - A placeholder music note means "no artwork available", not a fault.
+- **Amazon Music shows no covers at all:** update to 2.7.1 or later. Amazon's
+  cover server stopped answering older versions. It is not your network or Pi-hole.
 - Covers that carry embedded photo data (EXIF or a colour profile) used to
   fall back to the placeholder. They now display.
 - If Wi-Fi dropped just as a track changed, the cover is fetched a few seconds

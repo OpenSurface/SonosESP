@@ -2,7 +2,7 @@
 /**
  * Cover addresses - the text rules the art task needs that are not Sonos'.
  *
- * Two things live here:
+ * Three things live here:
  *
  *  1. serviceCoverURL(): a music service whose covers the speaker cannot
  *     serve. Telmore Musik (Denmark, sid=175) is the one known case: the
@@ -10,7 +10,10 @@
  *     while it is playing it (#219). The service's own cover server has the
  *     picture under the track's number, so the panel asks there.
  *
- *  2. redirectTarget(): where a 30x answer may send the art task. Covers are
+ *  2. amazonCoverURL(): Amazon Music's cover server refuses plain HTTP with a
+ *     403. An older Amazon server has the same pictures and does not.
+ *
+ *  3. redirectTarget(): where a 30x answer may send the art task. Covers are
  *     fetched over plain HTTP on purpose (TLS costs the internal memory the
  *     Wi-Fi link needs), so a redirect is only followed to another plain-HTTP
  *     address. The cover server above answers every request with one.
@@ -118,7 +121,58 @@ inline size_t serviceCoverURL(const char* url, char* out, size_t out_len) {
     return total;
 }
 
-// ── 2. Redirects ────────────────────────────────────────────────────────────
+// ── 2. Amazon Music ─────────────────────────────────────────────────────────
+
+/**
+ * If `url` is a picture on one of Amazon's cover servers, write the address of
+ * the same picture on ecx.images-amazon.com, at 600 px, to `out` and return its
+ * length. Returns 0, with out[0] = 0, for anything else.
+ *
+ *     http://m.media-amazon.com/images/I/81kWMM+rpFL.jpg   (403 over HTTP)
+ *  -> http://ecx.images-amazon.com/images/I/81kWMM+rpFL._SL600_.jpg
+ *
+ * The part between the picture's name and its ending is Amazon's size request;
+ * one that is already there is replaced. The size matters: without it the
+ * picture is the original, 2560x2560 for the one above.
+ */
+inline size_t amazonCoverURL(const char* url, char* out, size_t out_len) {
+    static const char* const kHosts[] = { "m.media-amazon.com", "images-na.ssl-images-amazon.com",
+        "images-eu.ssl-images-amazon.com", "images-fe.ssl-images-amazon.com", "ecx.images-amazon.com" };
+    static const char kPath[] = "/images/I/";
+    static const char kHead[] = "http://ecx.images-amazon.com/images/I/";
+    static const char kSize[] = "._SL600_";
+    if (out && out_len) out[0] = '\0';
+    if (!url || !out || out_len == 0) return 0;
+
+    const char* host = startsWith(url, "https://") ? url + 8 : startsWith(url, "http://") ? url + 7 : nullptr;
+    if (!host) return 0;
+    const char* name = nullptr;
+    for (const char* h : kHosts) {
+        const size_t n = strlen(h);
+        if (startsWith(host, h) && strncmp(host + n, kPath, sizeof(kPath) - 1) == 0) name = host + n + sizeof(kPath) - 1;
+    }
+    if (!name) return 0;
+
+    const char* end = name + strcspn(name, "?#");
+    const char* dot = name;                       // end of the picture's name
+    while (dot < end && *dot != '.' && *dot != '/') dot++;
+    const char* ext = end;                        // the last '.', before "jpg"
+    while (ext > dot && *ext != '.' && *ext != '/') ext--;
+    if (dot == name || dot == end || *dot != '.' || *ext != '.' || end - ext < 2) return 0;
+
+    const size_t head = sizeof(kHead) - 1, id = (size_t)(dot - name);
+    const size_t size = sizeof(kSize) - 1, tail = (size_t)(end - ext);
+    const size_t total = head + id + size + tail;
+    if (total + 1 > out_len) return 0;
+    memcpy(out, kHead, head);
+    memcpy(out + head, name, id);
+    memcpy(out + head + id, kSize, size);
+    memcpy(out + head + id + size, ext, tail);
+    out[total] = '\0';
+    return total;
+}
+
+// ── 3. Redirects ────────────────────────────────────────────────────────────
 
 inline bool isRedirect(int http_code) {
     return http_code == 301 || http_code == 302 || http_code == 303 || http_code == 307 || http_code == 308;

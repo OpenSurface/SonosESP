@@ -241,6 +241,38 @@ void test_redirect_must_fit(void) {
     TEST_ASSERT_EQUAL_STRING("http://a.example/y.jpg", exact);
 }
 
+static void amazon(const char* url, const char* want) {
+    char out[160];
+    const size_t n = amazonCoverURL(url, out, sizeof(out));
+    TEST_ASSERT_EQUAL_STRING(want, out);
+    TEST_ASSERT_TRUE(n == strlen(want));
+}
+
+void test_amazon_cover(void) {
+    const char* want = "http://ecx.images-amazon.com/images/I/81kWMM+rpFL._SL600_.jpg";
+    amazon("http://m.media-amazon.com/images/I/81kWMM+rpFL.jpg", want);
+    amazon("https://m.media-amazon.com/images/I/81kWMM+rpFL.jpg", want);
+    amazon("https://images-na.ssl-images-amazon.com/images/I/81kWMM+rpFL._AC_SL1500_.jpg", want);
+    amazon("https://m.media-amazon.com/images/I/81kWMM+rpFL.jpg?x=1.2", want);
+    amazon(want, want);     // preparing an address twice changes nothing
+}
+
+void test_amazon_others_untouched(void) {
+    amazon("http://i.scdn.co/image/ab67616d0000b273", "");
+    amazon("http://m.media-amazon.com.example.org/images/I/a.jpg", "");
+    amazon("http://example.org/?u=http://m.media-amazon.com/images/I/a.jpg", "");
+    amazon("http://m.media-amazon.com/images/G/01/logo.jpg", "");
+    amazon("http://m.media-amazon.com/images/I/", "");
+    amazon("http://m.media-amazon.com/images/I/noending", "");
+    amazon("http://m.media-amazon.com/images/I/.jpg", "");
+    amazon("http://m.media-amazon.com/images/I/name.", "");
+    amazon("http://m.media-amazon.com/images/I/a/b.jpg", "");
+    char small[40];
+    TEST_ASSERT_TRUE(amazonCoverURL("http://m.media-amazon.com/images/I/81kWMM+rpFL.jpg", small, sizeof(small)) == 0);
+    TEST_ASSERT_EQUAL_STRING("", small);
+    TEST_ASSERT_TRUE(amazonCoverURL(nullptr, small, sizeof(small)) == 0);
+}
+
 void test_is_redirect(void) {
     TEST_ASSERT_TRUE(isRedirect(301));
     TEST_ASSERT_TRUE(isRedirect(302));
@@ -275,6 +307,8 @@ int main(int, char**) {
     RUN_TEST(test_redirect_loop_refused);
     RUN_TEST(test_redirect_into_home_network_refused);
     RUN_TEST(test_redirect_must_fit);
+    RUN_TEST(test_amazon_cover);
+    RUN_TEST(test_amazon_others_untouched);
     RUN_TEST(test_is_redirect);
     RUN_TEST(test_key);
     return UNITY_END();
