@@ -80,7 +80,7 @@ These are captures of the real screen, not mock-ups. The colours come from the a
 
 SonosESP is a dedicated Sonos remote that sits on a shelf, a desk or a bedside table and shows what is playing. It talks to your speakers directly over your home network, so there is nothing to sign in to.
 
-> **New in 2.7.0:** the panel in Danish, Dutch, French and German, with a simple way to [add your own language](#languages), and covers for Telmore Musik. Every release is on the [What's new page](https://opensurface.github.io/SonosESP/changelog).
+> **New in 2.7.0:** the panel in Danish, Dutch, French and German, with a simple way to [add your own language](#languages), and covers for Telmore Musik. 2.7.1 brings back covers for Amazon Music. Every release is on the [What's new page](https://opensurface.github.io/SonosESP/changelog).
 
 ### Playing music
 
