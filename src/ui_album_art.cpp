@@ -931,6 +931,11 @@ static String prepareAlbumArtURL(const String& rawUrl) {
     if (art_url::serviceCoverURL(fetchUrl.c_str(), serviceCover, sizeof(serviceCover)) > 0) {
         return String(serviceCover);
     }
+    // Amazon Music: its cover server answers 403 to plain HTTP.
+    char amazonCover[160];
+    if (art_url::amazonCoverURL(fetchUrl.c_str(), amazonCover, sizeof(amazonCover)) > 0) {
+        return String(amazonCover);
+    }
 
     // Sonos Radio fix: extract high-quality art from embedded mark parameter
     int markIndex = fetchUrl.indexOf("mark=http");

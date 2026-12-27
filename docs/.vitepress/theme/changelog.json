@@ -1,5 +1,17 @@
 [
   {
+    "version": null,
+    "date": "",
+    "title": "Covers for Amazon Music",
+    "items": [
+      {
+        "tag": "fix",
+        "lead": "Covers from Amazon Music.",
+        "text": "Tracks from Amazon Music show their cover again. Amazon's cover server stopped answering the panel, so it now asks another Amazon server for the same picture."
+      }
+    ]
+  },
+  {
     "version": "2.7.0",
     "date": "2026-12-26",
     "title": "The panel in your language, and covers for Telmore Musik",
