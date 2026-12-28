@@ -280,6 +280,7 @@ void ev_settings(lv_event_t *e);
 void ev_back_main(lv_event_t *e);
 void ev_check_update(lv_event_t *e);
 void ev_install_update(lv_event_t *e);
+void otaConfirmBeforeUserRestart();   // main.cpp: keeps a new version that is restarted by hand
 
 // ============================================================================
 // Function Declarations - Utilities

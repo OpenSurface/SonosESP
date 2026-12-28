@@ -268,6 +268,19 @@ static void confirmOtaIfDue() {
     }
 }
 
+// Someone at the panel asked for a restart (Settings > System: Restart, or a new
+// language). On an image still on trial the bootloader would take that restart
+// for a failure and bring the previous build back. A person who got as far as
+// tapping Restart has shown that the screen, touch and settings work, so confirm
+// the image first. Restarts nobody asked for do not come through here.
+void otaConfirmBeforeUserRestart() {
+    if (!s_ota_on_trial || s_ota_confirmed) return;
+    esp_err_t e = esp_ota_mark_app_valid_cancel_rollback();
+    s_ota_confirmed = (e == ESP_OK);
+    Serial.printf("[OTA] Restart asked for during the trial - image %s\n",
+                  s_ota_confirmed ? "confirmed" : esp_err_to_name(e));
+}
+
 // setup() could not start the display or the touch input. Does not return.
 //
 // It used to stop here for good - `while(1) delay(1000)`, before the watchdog
