@@ -421,6 +421,7 @@ static void restartNow(lv_event_t* e) {
     lv_refr_now(NULL);
     // Exactly the legacy General > Restart sequence.
     rebootNoteCause(reboot_log::CAUSE_USER);
+    otaConfirmBeforeUserRestart();   // or a restart soon after an update undoes it
     sonos.suspendTasks();
     display_prepare_for_restart();
     ESP.restart();

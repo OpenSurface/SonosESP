@@ -216,7 +216,8 @@ static void bootWaitStart(void) {
 static const uint32_t OTA_TRIAL_MS = 60000;   // healthy runtime before confirming
 
 static bool s_ota_on_trial   = false;
-static bool s_ota_confirmed  = false;
+static volatile bool s_ota_confirmed   = false;   // written by loop() only
+static volatile bool s_ota_confirm_now = false;   // otaConfirmBeforeUserRestart()
 static uint32_t s_ota_next_try_ms = 0;
 
 extern "C" bool verifyRollbackLater() {
@@ -255,7 +256,7 @@ static void beginOtaTrial() {
 static void confirmOtaIfDue() {
     if (!s_ota_on_trial || s_ota_confirmed) return;
     uint32_t now = millis();
-    if (now < OTA_TRIAL_MS || now < s_ota_next_try_ms) return;
+    if ((now < OTA_TRIAL_MS && !s_ota_confirm_now) || now < s_ota_next_try_ms) return;
 
     esp_err_t e = esp_ota_mark_app_valid_cancel_rollback();
     if (e == ESP_OK) {
@@ -266,6 +267,22 @@ static void confirmOtaIfDue() {
         Serial.printf("[OTA] Could not confirm image (%s) - retrying in 10s\n",
                       esp_err_to_name(e));
     }
+}
+
+// Someone at the panel asked for a restart (Settings > System: Restart, or a new
+// language). On an image still on trial the bootloader would take that restart
+// for a failure and bring the previous build back. A person who got as far as
+// tapping Restart has shown that the screen, touch and settings work, so confirm
+// the image first. Restarts nobody asked for do not come through here.
+//
+// Runs on mainAppTask, so it asks loop() and waits: with one task writing the
+// OTA data, a tap right at OTA_TRIAL_MS cannot restart in the middle of a write.
+void otaConfirmBeforeUserRestart() {
+    if (!s_ota_on_trial || s_ota_confirmed) return;
+    s_ota_confirm_now = true;
+    for (int i = 0; i < 100 && !s_ota_confirmed; i++) vTaskDelay(pdMS_TO_TICKS(20));
+    Serial.printf("[OTA] Restart asked for during the trial - image %s\n",
+                  s_ota_confirmed ? "confirmed" : "NOT confirmed");
 }
 
 // setup() could not start the display or the touch input. Does not return.
