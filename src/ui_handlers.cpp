@@ -347,13 +347,14 @@ static time_t otaParseUtc(const char* s) {
     return (time_t)days * 86400 + h * 3600 + mi * 60 + sec;
 }
 
-static void checkForUpdates() {
+// True if we attempted the GET, even if it failed. Only skipped checks need a shorter retry.
+static bool checkForUpdates() {
     if (WiFi.status() != WL_CONNECTED) {
         if (lbl_ota_status) {
             lv_label_set_text(lbl_ota_status, MDI_ALERT " No WiFi connection");
             lv_obj_set_style_text_color(lbl_ota_status, COL_ERROR, 0);
         }
-        return;
+        return false;
     }
 
     // CRITICAL: Prevent rapid clicking - minimum 5 seconds between checks
@@ -366,7 +367,7 @@ static void checkForUpdates() {
             lv_label_set_text_fmt(lbl_ota_status, MDI_ALERT " Please wait %lu seconds", wait_sec);
             lv_obj_set_style_text_color(lbl_ota_status, COL_WARN, 0);
         }
-        return;
+        return false;
     }
     last_check_time = now;
 
@@ -405,7 +406,7 @@ static void checkForUpdates() {
             lv_obj_set_style_text_color(lbl_ota_status, COL_ERROR, 0);
         }
         if (btn_check_update) lv_obj_remove_state(btn_check_update, LV_STATE_DISABLED);
-        return;
+        return false;
     }
 
     // The check's progress bar (ui_common.h). The GET is one blocking call, so
@@ -522,7 +523,7 @@ static void checkForUpdates() {
                         if (lbl_latest_version) {
                             lv_label_set_text(lbl_latest_version, "None");
                         }
-                        return;
+                        return true;
                     }
                 } else {
                     Serial.println("[OTA] Error: Expected array response for nightly channel");
@@ -530,7 +531,7 @@ static void checkForUpdates() {
                         lv_label_set_text(lbl_ota_status, MDI_ALERT " No nightly releases found");
                         lv_obj_set_style_text_color(lbl_ota_status, COL_ERROR, 0);
                     }
-                    return;
+                    return true;
                 }
             } else {
                 // Stable: response is a single object
@@ -555,7 +556,7 @@ static void checkForUpdates() {
                 if (lbl_latest_version) {
                     lv_label_set_text(lbl_latest_version, "None");
                 }
-                return;
+                return true;
             }
 
             // CRITICAL: Filter out stable versions from Nightly channel
@@ -587,7 +588,7 @@ static void checkForUpdates() {
                         lv_label_set_text(lbl_latest_version, "None");
                     }
                 }
-                return;
+                return true;
             }
 
             if (lbl_latest_version) {
@@ -741,6 +742,7 @@ static void checkForUpdates() {
             lv_obj_set_style_text_color(lbl_ota_status, COL_ERROR, 0);
         }
     }
+    return true;
 }
 
 // Helper: Restore all tasks and state after OTA failure
@@ -1675,11 +1677,11 @@ void otaBackgroundCheckTick() {
     // GitHub TLS session every 5s, which is still thousands of handshakes each
     // holding network_mutex. Subtract-then-compare-signed is wrap-immune and is
     // what lastWifiCheck/lastHeapLog in main.cpp already use.
-    if ((int32_t)(millis() - next_check_ms) < 0) return;
+    const uint32_t now = millis();
+    if ((int32_t)(now - next_check_ms) < 0) return;
 
-    // Re-arm first, so every early return below still backs off a full interval
-    // rather than retrying this condition on the very next iteration.
-    next_check_ms = millis() + OTA_BGCHECK_INTERVAL_MS;
+    // Retry skipped checks in five minutes. Only an attempted GET earns the daily interval.
+    next_check_ms = now + OTA_BGCHECK_RETRY_MS;
 
     if (WiFi.status() != WL_CONNECTED) return;
 
@@ -1690,17 +1692,11 @@ void otaBackgroundCheckTick() {
     // session out of the photo window; splitting the flags without adding it
     // here would let a handshake start during an in-flight Bing download — a
     // new overlap, on an SDIO path, introduced by the fix itself.
-    if (ota_in_progress || art_download_in_progress || clock_photo_in_progress) {
-        next_check_ms = millis() + OTA_BGCHECK_RETRY_MS;   // look again shortly
-        return;
-    }
+    if (ota_in_progress || art_download_in_progress || clock_photo_in_progress) return;
 
     // Same DMA floor the artwork path uses. A TLS session is never worth an
     // allocation the next album cover needs.
-    if (heap_caps_get_free_size(MALLOC_CAP_DMA) < ART_MIN_DMA_PRE_BURST) {
-        next_check_ms = millis() + OTA_BGCHECK_RETRY_MS;
-        return;
-    }
+    if (heap_caps_get_free_size(MALLOC_CAP_DMA) < ART_MIN_DMA_PRE_BURST) return;
 
     Serial.println("[UPDATE] Background check");
 
@@ -1736,9 +1732,11 @@ void otaBackgroundCheckTick() {
     // timeouts — it always returns — so the worst case becomes a slow tick
     // rather than a reboot loop. The user-initiated path is left alone.
     esp_task_wdt_delete(NULL);
-    checkForUpdates();          // sets ota_update_available + latest_version
+    const bool attempted = checkForUpdates();
     esp_task_wdt_add(NULL);
 
+    if (!attempted) return;
+    next_check_ms = now + OTA_BGCHECK_INTERVAL_MS;
     toast_pending = true;       // announced on the next iteration
 }
 
