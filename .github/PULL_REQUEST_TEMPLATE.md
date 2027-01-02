@@ -57,7 +57,11 @@ Addresses #
 - [ ] Memory leak check (monitored free heap)
 
 ## Serial Logs
-<!-- Include relevant serial output showing your changes work -->
+<!--
+Include relevant serial output showing your changes work.
+Before sharing, remove private details such as Wi-Fi names, IP addresses,
+room names, RINCON IDs, location coordinates and private URLs.
+-->
 ```
 Paste serial logs here
 ```
