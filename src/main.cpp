@@ -8,7 +8,9 @@
 #include "i18n.h"
 #include "config.h"
 #include "reboot_log.h"
+#include "wifi_boot_retry.h"
 #include <esp_app_desc.h>
+#include <esp_wifi.h>
 #include "lyrics.h"
 #include "clock_screen.h"
 #include "clock_face.h"
@@ -37,6 +39,28 @@ static volatile bool deferred_discovery_running = false;  // guards the one-shot
 static TaskHandle_t mainAppTaskHandle = nullptr;
 static void mainAppTask(void* param);            // forward declaration — defined after loop()
 static void deferredDiscoveryTask(void* param);  // forward declaration — one-shot, runs off mainAppTask
+
+// The event task and setup task share this atomic policy. The callback stays
+// registered for the firmware lifetime and only records the event.
+static wifi_boot_retry::Policy s_boot_wifi_retry;
+static void bootWifiEvent(arduino_event_t* event) {
+    if (event == nullptr) return;
+    switch (event->event_id) {
+        case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
+            // Arduino does not automatically retry WIFI_REASON_ASSOC_LEAVE.
+            s_boot_wifi_retry.disconnected(
+                event->event_info.wifi_sta_disconnected.reason == WIFI_REASON_ASSOC_LEAVE);
+            break;
+        case ARDUINO_EVENT_WIFI_STA_CONNECTED:
+            s_boot_wifi_retry.connected();
+            break;
+        case ARDUINO_EVENT_WIFI_STA_STOP:
+            s_boot_wifi_retry.stopped();
+            break;
+        default:
+            break;
+    }
+}
 
 // Read-only, for the manual Search buttons: deferredDiscoveryTask writes the
 // device table without setting discovering, so a search started under it
@@ -657,6 +681,9 @@ void setup() {
     // Brightness will be set after display_init() is called
     Serial.println("[DISPLAY] ESP32-P4 uses ST7701 backlight control (no PWM needed)");
 
+    // Register before WiFi.mode() starts event delivery; saved networks only.
+    const bool wifi_saved = ssid.length() > 0;
+    if (wifi_saved) WiFi.onEvent(bootWifiEvent);
     WiFi.mode(WIFI_STA);
     WiFi.setSleep(false);  // keep C6 radio always active — no modem sleep on mains-powered device
 
@@ -683,20 +710,42 @@ void setup() {
     WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
     // ESP32-C6 WiFi initialization delay - fixes ESP-Hosted SDIO timing issues
     vTaskDelay(pdMS_TO_TICKS(WIFI_INIT_DELAY_MS));
-    WiFi.begin(ssid.c_str(), pass.c_str());
+    s_boot_wifi_retry.start(wifi_saved);
+    const wl_status_t wifi_begin_status = WiFi.begin(ssid.c_str(), pass.c_str());
+    if (wifi_begin_status == WL_CONNECT_FAILED) s_boot_wifi_retry.rejectBegin();
+    if (wifi_begin_status == WL_CONNECTED || wifi_begin_status == WL_IDLE_STATUS) {
+        s_boot_wifi_retry.finish();
+    }
     // No network saved (a new panel): the core refuses an empty name at once,
     // so there is nothing to wait for, and the 20 s below was a dark screen
     // before the first-run layer could say so. The radio is started exactly as
     // before (the delay and the begin() above still run); only the wait is
-    // skipped. With a saved network this is the same loop as ever.
-    const bool wifi_saved = ssid.length() > 0;
+    // skipped. With a saved network a retry shares the original wait window.
     if (wifi_saved) Serial.printf("[WIFI] Connecting to '%s'", ssid.c_str());
     else            Serial.print("[WIFI] No network saved - not waiting for a connection");
     int tries = 0;
     while (wifi_saved && WiFi.status() != WL_CONNECTED && tries++ < WIFI_CONNECT_RETRIES) {
         vTaskDelay(pdMS_TO_TICKS(WIFI_CONNECT_TIMEOUT_MS));
+        const wl_status_t wifi_status = WiFi.status();
+        if (wifi_status == WL_CONNECTED || wifi_status == WL_IDLE_STATUS) {
+            s_boot_wifi_retry.finish();
+        }
+        const bool still_disconnected = wifi_status == WL_DISCONNECTED;
+        // tries was incremented by the loop condition. The last poll ends the
+        // existing window; the main loop owns the next reconnect.
+        if (tries < WIFI_CONNECT_RETRIES && s_boot_wifi_retry.takeRetry(still_disconnected)) {
+            // esp_wifi_connect() retries the disconnected STA without WiFi.reconnect()'s
+            // disconnect(), so a racing association is not torn down.
+            const esp_err_t err = esp_wifi_connect();
+            if (err == ESP_OK) {
+                Serial.println("\n[WIFI] Boot retry");
+            } else {
+                Serial.printf("\n[WIFI] Boot retry failed: %d\n", (int)err);
+            }
+        }
         Serial.print(".");
     }
+    s_boot_wifi_retry.finish();
     if (WiFi.status() == WL_CONNECTED) {
         Serial.printf("\n[WIFI] Connected - IP: %s\n", WiFi.localIP().toString().c_str());
         // Start NTP sync (SNTP daemon — no HTTPS, tiny UDP packets)

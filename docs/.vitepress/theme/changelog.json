@@ -1,5 +1,17 @@
 [
   {
+    "version": null,
+    "date": "",
+    "title": "Faster Wi-Fi recovery at startup",
+    "items": [
+      {
+        "tag": "fix",
+        "lead": "Less waiting for Wi-Fi when the panel starts.",
+        "text": "On some networks the panel could sit on a dark screen after the first connection attempt stopped. It now tries again sooner."
+      }
+    ]
+  },
+  {
     "version": "2.7.2",
     "date": "2026-12-28",
     "title": "Updates that stay",
