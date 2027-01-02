@@ -21,10 +21,12 @@ computer again. This is often called an OTA (over-the-air) update.
 ![Settings, System: the installed version with Check now, the Channel, Restart, Recent restarts, Count this panel and About](/aura/settings-system.webp)
 
 You don't have to remember to look. About ten minutes after the panel starts,
-and then once a day, it checks by itself. If there's a new version, a small
-popup appears at the top of the screen saying **Version X is ready**, with an
-**Update** button. Tap it to open **Settings → System**, where the install
-starts.
+and then once a day, it checks by itself. If the panel is offline or too busy
+to start a check, it tries again in five minutes.
+
+If there's a new version, a small popup appears at the top of the screen
+saying **Version X is ready**, with an **Update** button. Tap it to open
+**Settings → System**, where the install starts.
 
 ![The update popup at the top of the player: Version 2.5.0 is ready, with an Update button](/aura/update-popup.webp)
 

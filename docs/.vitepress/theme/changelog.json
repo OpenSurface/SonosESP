@@ -1,5 +1,17 @@
 [
   {
+    "version": null,
+    "date": "",
+    "title": "More reliable update checks",
+    "items": [
+      {
+        "tag": "fix",
+        "lead": "Missed update checks.",
+        "text": "If the panel is offline or busy, it tries again in five minutes instead of waiting a day."
+      }
+    ]
+  },
+  {
     "version": "2.7.2",
     "date": "2026-12-28",
     "title": "Updates that stay",
