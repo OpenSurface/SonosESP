@@ -604,7 +604,11 @@ thing to attach to an issue.
    ```
    Opening the monitor may restart the panel. That's normal.
 3. Make the problem happen.
-4. Copy the output into your issue.
+4. **Before posting**, check the lines around the problem for private details.
+   Replace Wi-Fi names, IP addresses, room names, speaker IDs (`RINCON`),
+   location coordinates and private URLs with placeholders. Use the same
+   placeholder each time a value appears so we can follow what happened.
+5. Paste just those lines into your issue, keeping the tags and error codes.
 
 Useful tags to look for: `[OTA]`, `[WIFI]`, `[SONOS]`, `[ART]`, `[CLOCK]`,
 `[REBOOT]`, `[BATT]`, `[SLEEP]`, `[CHIP]`, `[COREDUMP]`, `[SCANOUT]`.

@@ -25,6 +25,10 @@ V2_0_3_PLAN.md
 # Nothing stopped one being committed from the project root.
 memory/
 
+# Serial captures can include private details (including the root .log files in tools/serial_capture.py examples).
+/logs/
+/*.log
+
 # Node.js (font generation tooling — @mdi/font + lv_font_conv)
 node_modules/
 

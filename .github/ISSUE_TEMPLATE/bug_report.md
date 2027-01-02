@@ -64,6 +64,9 @@ https://github.com/OpenSurface/SonosESP/blob/main/docs/TROUBLESHOOTING.md#how-to
 If the panel crashed, its next boot prints lines starting [COREDUMP]. Please
 include those too. Reading a crash in full:
 https://github.com/OpenSurface/SonosESP/blob/main/docs/COREDUMP.md
+
+Before sharing, remove private details such as Wi-Fi names, IP addresses,
+room names, RINCON IDs, location coordinates and private URLs.
 -->
 ```
 Paste the serial output here
