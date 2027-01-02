@@ -2,11 +2,6 @@
 #include <Wire.h>
 #include <TAMC_GT911.h>
 
-// Auto-dim bookkeeping. A 32-bit store is atomic on this core, and the sampler is
-// the only writer here, so the timestamp is updated directly; the screen wake that
-// goes with it is deferred to mainAppTask (see touch_take_wake_request below).
-extern volatile uint32_t last_touch_time;
-
 // ============================================================================
 // Why this driver samples on its own task
 // ============================================================================
@@ -121,14 +116,10 @@ static bool touch_sample(int32_t* x, int32_t* y) {
 
 #endif  // SCREEN_SIZE
 
-// ── Shared state: written only by the sampler, read only by touch_read ──────
-// Single writer and single reader of word-sized values, so no lock is needed.
-// t_pending is cleared by the reader, which is the only race that matters: the
-// worst case is a duplicated press, which LVGL collapses, rather than a lost one.
-static volatile int32_t t_x = 0, t_y = 0;
-static volatile bool    t_down    = false;   // finger is down right now
-static volatile bool    t_pending = false;   // a press happened since LVGL last looked
-static volatile bool    t_wake    = false;   // a press needs the screen woken (see below)
+// The sampler and the UI task share the latch. Only copy or update its state
+// under the lock: no I2C, LVGL or screen wake inside the critical section.
+static portMUX_TYPE touch_mux = portMUX_INITIALIZER_UNLOCKED;
+static TouchLatch latch;
 
 // ── Why the wake is latched instead of called ──────────────────────────────
 // This task samples on core 0; mainAppTask renders on core 1. resetScreenTimeout()
@@ -149,43 +140,48 @@ static lv_indev_t* indev = NULL;
 
 static void touchSamplerTask(void*) {
     for (;;) {
-        int32_t x, y;
-        if (touch_sample(&x, &y)) {
-            t_x = x;
-            t_y = y;
-            if (!t_down) {
-                t_down = true;
-                // Leading edge only. The timestamp is safe to set here; the LVGL
-                // half of the wake is handed to mainAppTask.
-                last_touch_time = millis();
-                t_wake = true;
-            }
-            t_pending = true;
-        } else {
-            t_down = false;
-        }
+        int32_t x = 0, y = 0;
+        const bool down = touch_sample(&x, &y);
+        taskENTER_CRITICAL(&touch_mux);
+        latch.sample(down, x, y, millis());
+        taskEXIT_CRITICAL(&touch_mux);
         vTaskDelay(pdMS_TO_TICKS(TOUCH_SAMPLE_MS));
     }
 }
 
-bool touch_take_wake_request(void) {
-    if (!t_wake) return false;
-    t_wake = false;
-    return true;
+void touch_set_dark(bool dark) {
+    taskENTER_CRITICAL(&touch_mux);
+    latch.dark = dark;
+    taskEXIT_CRITICAL(&touch_mux);
+}
+
+TouchWake touch_take_wake_request(void) {
+    taskENTER_CRITICAL(&touch_mux);
+    const TouchWake wake = latch.takeWake();
+    taskEXIT_CRITICAL(&touch_mux);
+    return wake;
+}
+
+// Both writers take millis() under the same lock: a delayed store on one
+// core must not roll back a newer sample on the other.
+void touch_note_activity(void) {
+    taskENTER_CRITICAL(&touch_mux);
+    latch.last_touch_time = millis();
+    taskEXIT_CRITICAL(&touch_mux);
+}
+
+uint32_t touch_last_activity_ms(void) {
+    taskENTER_CRITICAL(&touch_mux);
+    const uint32_t last = latch.last_touch_time;
+    taskEXIT_CRITICAL(&touch_mux);
+    return last;
 }
 
 void touch_read(lv_indev_t *indev_drv, lv_indev_data_t *data) {
-    // t_pending covers the case this whole driver exists for: the tap started
-    // AND finished since the last poll. Report it as a press now; with the finger
-    // already up, the next poll reports the release and the click completes.
-    if (t_down || t_pending) {
-        data->point.x = t_x;
-        data->point.y = t_y;
-        data->state   = LV_INDEV_STATE_PRESSED;
-        t_pending = false;
-    } else {
-        data->state = LV_INDEV_STATE_RELEASED;
-    }
+    taskENTER_CRITICAL(&touch_mux);
+    const bool pressed = latch.read(data->point.x, data->point.y);
+    taskEXIT_CRITICAL(&touch_mux);
+    data->state = pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 
 bool touch_init(void) {
@@ -205,7 +201,7 @@ bool touch_init(void) {
     BaseType_t ok = xTaskCreatePinnedToCore(touchSamplerTask, "Touch", TOUCH_TASK_STACK, NULL,
                                             TOUCH_TASK_PRIORITY, NULL, TOUCH_TASK_CORE);
     if (ok != pdPASS) {
-        // Not fatal: without the sampler nothing ever sets t_down, so say so
+        // Not fatal: without the sampler no touches are reported, so say so
         // loudly rather than leaving a dead touchscreen looking like a hang.
         Serial.println("[Touch] ERROR: sampler task failed to start — touch will not work");
         return false;

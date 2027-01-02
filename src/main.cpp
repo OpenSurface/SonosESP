@@ -1191,7 +1191,13 @@ static void mainAppTask(void* param) {
         if (!skip_updates) {
             // Screen wake on behalf of the touch sampler, which runs on core 0 and
             // must not touch LVGL's animation list while we walk it here.
-            if (touch_take_wake_request()) resetScreenTimeout();
+            const TouchWake wake = touch_take_wake_request();
+            if (wake != TouchWake::None) {
+                resetScreenTimeout();
+                // The driver already swallowed this gesture. Do not let the
+                // clock or Aura swallow the next tap as the night wake too.
+                if (wake == TouchWake::WakeOnly) night_wake_ms = 0;
+            }
 
             lv_timer_handler();
             if (!booting) {
