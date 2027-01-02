@@ -201,6 +201,7 @@
     "No nightly releases found": "Aucune version Nightly",
     "No stable releases found": "Aucune version Stable",
     "Finishing last update - try in a minute": "Fin de la mise à jour, attendez une minute",
+    "Not enough memory to install the update": "Mémoire insuffisante pour la mise à jour",
     "You restarted it": "Redémarré par vous",
     "Firmware update": "Mise à jour",
     "Update failed, recovered": "Mise à jour échouée, restauré",

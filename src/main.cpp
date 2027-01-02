@@ -7,6 +7,7 @@
 #include "ui_common.h"
 #include "i18n.h"
 #include "config.h"
+#include "boot_ota.h"
 #include "reboot_log.h"
 #include <esp_app_desc.h>
 #include "lyrics.h"
@@ -818,10 +819,16 @@ void setup() {
     // PSRAM is irrelevant: flash writes and TLS buffers use DMA SRAM only.
     // wifiPrefs is already open (read-write) from setup() — no new handle needed.
     //
-    // If OTA is pending but the initial WiFi connect timed out, wait up to 30 extra seconds.
+    // Spend the request before waiting for WiFi. If NVS cannot clear it, continue
+    // normal startup without entering the install or its recovery restart.
+    const auto request = boot_ota::consumePending(wifiPrefs);
+    if (request == boot_ota::Request::ClearFailed) {
+        Serial.println("[OTA] Cannot clear pending install - skipping boot OTA");
+    }
+    bool install = request == boot_ota::Request::Consumed;
     // Some routers/channels take 30–40s to assign an IP — the 20s initial window can be too short.
     // We must NOT call triggerPendingOTA() without WiFi — it would silently fail and clear the URL.
-    if (wifiPrefs.getBool(NVS_KEY_OTA_PENDING, false) && WiFi.status() != WL_CONNECTED) {
+    if (install && WiFi.status() != WL_CONNECTED) {
         Serial.println("[OTA] Boot OTA pending — waiting for WiFi...");
         char ota_msg[96];
         snprintf(ota_msg, sizeof(ota_msg), "Waiting for WiFi: %s ...", ssid.c_str());
@@ -846,18 +853,17 @@ void setup() {
             clockTzApply();
         } else {
             Serial.println("[OTA] WiFi still not connected after 60s — skipping boot OTA");
-            wifiPrefs.putBool(NVS_KEY_OTA_PENDING, false);  // clear flag to avoid infinite reboot loop
+            install = false;
         }
         bootScreenStatus(nullptr);
     }
-    if (WiFi.status() == WL_CONNECTED && wifiPrefs.getBool(NVS_KEY_OTA_PENDING, false)) {
-        wifiPrefs.putBool(NVS_KEY_OTA_PENDING, false);  // clear immediately — prevent reboot loops
+    if (install && WiFi.status() == WL_CONNECTED) {
         Serial.printf("[OTA] Boot OTA: %d bytes DMA free (pre-task)\n",
                       heap_caps_get_free_size(MALLOC_CAP_DMA));
         esp_task_wdt_add(NULL);  // subscribe loopTask — performOTAUpdate() calls esp_task_wdt_reset()
                                  // which spams "task not found" errors if the calling task isn't subscribed
         triggerPendingOTA();  // loads saved URL → performOTAUpdate() → ESP.restart() on success
-        // If we reach here, all download retries failed (otaRecovery() was called).
+        // Any return is a failed install, including insufficient DMA before download.
         // Restart to return to normal operation; NVS_KEY_OTA_PENDING is already false.
         rebootNoteCause(reboot_log::CAUSE_OTA_FAILED);
         vTaskDelay(pdMS_TO_TICKS(5000));  // let user read the error message

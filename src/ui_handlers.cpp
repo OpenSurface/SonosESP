@@ -9,6 +9,7 @@
 #include "ui_icons.h"
 #include <vector>
 #include "config.h"
+#include "boot_ota.h"
 #include "aura.h"
 #include "aura_ui.h"
 #include "ui_theme.h"
@@ -749,8 +750,7 @@ static void otaRecovery() {
     Serial.println("[OTA] === RECOVERY: Restoring normal operation ===");
 
     // Update HTTPS timestamps so art/lyrics tasks use proper cooldown after restarting.
-    // performOTAUpdate() always does HTTPS before calling otaRecovery() on failure,
-    // so art/lyrics must not fire HTTPS immediately after.
+    // Keep the same cooldown even if we stopped before TLS for lack of DMA.
     last_network_end_ms = millis();
     last_https_end_ms = millis();
 
@@ -888,10 +888,9 @@ static bool otaStopTasks() {
 }
 
 // Waits for TIME_WAIT TCP sockets to release DMA after task shutdown.
-// If DMA remains below OTA_TARGET_FREE_DMA after OTA_DMA_POLL_MS, saves URL
-// to NVS and calls ESP.restart() — does NOT return in that case.
-// On success, configures WiFi for the download and returns normally.
-static void otaCheckDMA() {
+// On success, configures WiFi for the download. Low DMA on the install boot
+// is a failure, not a reason to queue the same install for another boot.
+static bool otaCheckDMA() {
     // ================================================================
     // PHASE 4: CLEAR NETWORK STATE AND VERIFY DMA
     // ================================================================
@@ -901,13 +900,10 @@ static void otaCheckDMA() {
     // Wait up to OTA_DMA_POLL_MS (15s) for them to expire naturally — no WiFi
     // disruption needed. WiFi.disconnect/reconnect is NEVER done here: it
     // destabilises the ESP32-C6 SDIO transport driver and causes download crashes.
-    //
-    // Only reboot if DMA is STILL insufficient after 15s. That would indicate an
-    // mbedTLS DMA leak from a force-killed task — extremely rare with clean shutdown.
     uint32_t free_dma = heap_caps_get_free_size(MALLOC_CAP_DMA);
     Serial.printf("[OTA] DMA after task cleanup: %d bytes (need %d)\n", free_dma, OTA_TARGET_FREE_DMA);
 
-    if (free_dma < OTA_TARGET_FREE_DMA) {
+    if (!boot_ota::enoughDma(free_dma)) {
         // TIME_WAIT sockets are still alive — poll until they expire (up to 15s).
         // Exit early if DMA plateaus for 3 consecutive seconds (no more recovery
         // possible — mbedTLS state is permanent until full restart).
@@ -930,11 +926,11 @@ static void otaCheckDMA() {
             }
             lv_tick_inc(1000);
             lv_refr_now(NULL);
-            if (free_dma >= OTA_TARGET_FREE_DMA) break;
-            // Plateau detection: if DMA hasn't changed in 3s, reboot now
+            if (boot_ota::enoughDma(free_dma)) break;
+            // Plateau detection: stop polling if DMA has not changed in 3s.
             if (free_dma == prev_dma) {
                 if (++plateau_count >= OTA_DMA_PLATEAU_COUNT) {
-                    Serial.printf("[OTA] DMA plateaued at %d bytes — restarting early\n", free_dma);
+                    Serial.printf("[OTA] DMA plateaued at %d bytes\n", free_dma);
                     break;
                 }
             } else {
@@ -944,34 +940,19 @@ static void otaCheckDMA() {
         }
     }
 
-    if (free_dma < OTA_TARGET_FREE_DMA) {
-        // Still insufficient after 15s — likely an mbedTLS DMA leak from a
-        // force-killed task. Only a full restart can reclaim it.
-        // Save URL to NVS; auto-trigger on next boot skips checkForUpdates() HTTPS.
-        Serial.printf("[OTA] DMA still insufficient (%d / %d) — restarting\n",
-            free_dma, OTA_TARGET_FREE_DMA);
-        Preferences prefs;
-        prefs.begin(NVS_NAMESPACE, false);
-        prefs.putBool(NVS_KEY_OTA_PENDING, true);
-        prefs.putString(NVS_KEY_OTA_URL, download_url.c_str());
-        prefs.putString(NVS_KEY_OTA_SHA256, download_sha256.c_str());
-        prefs.end();
+    if (!boot_ota::enoughDma(free_dma)) {
+        Serial.printf("[OTA] DMA still insufficient (%d / %d) - giving up\n", free_dma, OTA_TARGET_FREE_DMA);
         if (lbl_ota_status) {
-            lv_label_set_text(lbl_ota_status, MDI_REFRESH " Restarting to apply update...");
-            lv_obj_set_style_text_color(lbl_ota_status, COL_TEXT, 0);
+            lv_label_set_text_fmt(lbl_ota_status, MDI_ALERT " %s", tr("Not enough memory to install the update"));
+            lv_obj_set_style_text_color(lbl_ota_status, COL_ERROR, 0);
         }
-        lv_tick_inc(10);
-        lv_refr_now(NULL);
-        vTaskDelay(pdMS_TO_TICKS(2000));
-        rebootNoteCause(reboot_log::CAUSE_OTA);
-        display_prepare_for_restart();
-        ESP.restart();
-        return;  // unreachable
+        return false;
     }
 
     // WiFi already connected; disable auto-reconnect and power-save for download
     WiFi.setAutoReconnect(false);
     WiFi.setSleep(false);
+    return true;
 }
 
 static void performOTAUpdate() {
@@ -1028,7 +1009,12 @@ static void performOTAUpdate() {
     // ================================================================
     // PHASE 4: CLEAR NETWORK STATE AND VERIFY DMA
     // ================================================================
-    otaCheckDMA();  // polls TIME_WAIT sockets; restarts if DMA still low; sets WiFi mode
+    if (!otaCheckDMA()) {
+        otaRecovery();
+        lv_tick_inc(10);
+        lv_refr_now(NULL);
+        return;
+    }
 
     // ── Download digest ──────────────────────────────────────────────────────
     //
