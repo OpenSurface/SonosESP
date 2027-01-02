@@ -292,7 +292,7 @@
 // restarts (otaQuietBootApply). The player loading the track it finds at boot
 // would wake it; this long after boot that wake is held back. A touch always wakes.
 #define OTA_QUIET_HOLD_MS       120000
-#define OTA_QUIET_BOOTS         3                             // install boot, a DMA re-restart, the new image
+#define OTA_QUIET_BOOTS         3                             // upper bound on quiet restarts per install
 #define UPDATE_TOAST_HOLD_MS    14000   // visible before it fades itself out
 #define UPDATE_TOAST_FADE_MS    320     // slide + fade, in and out
 
@@ -585,7 +585,7 @@
 #define OTA_CHECK_CLEANUP_MS    500     // Delay after version check TLS cleanup
 #define OTA_DMA_POLL_MS         15000   // Max wait for TIME_WAIT sockets to expire
                                         // lwIP TIME_WAIT = 2×MSL ≈ 12s; 15s gives 3s margin
-#define OTA_DMA_PLATEAU_COUNT   3       // Consecutive seconds with no DMA growth → reboot early
+#define OTA_DMA_PLATEAU_COUNT   3       // Consecutive seconds with no DMA growth → stop waiting
 
 // =============================================================================
 // NVS PREFERENCES

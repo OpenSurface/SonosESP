@@ -201,6 +201,7 @@
     "No nightly releases found": "Ingen Nightly-versioner fundet",
     "No stable releases found": "Ingen Stable-versioner fundet",
     "Finishing last update - try in a minute": "Afslutter sidste opdatering, vent lidt",
+    "Not enough memory to install the update": "Ikke nok hukommelse til opdateringen",
     "You restarted it": "Du genstartede det",
     "Firmware update": "Firmwareopdatering",
     "Update failed, recovered": "Opdatering mislykkedes, gendannet",

@@ -201,6 +201,7 @@
     "No nightly releases found": "No nightly releases found",
     "No stable releases found": "No stable releases found",
     "Finishing last update - try in a minute": "Finishing last update - try in a minute",
+    "Not enough memory to install the update": "Not enough memory to install the update",
     "You restarted it": "You restarted it",
     "Firmware update": "Firmware update",
     "Update failed, recovered": "Update failed, recovered",

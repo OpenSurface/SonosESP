@@ -1,5 +1,17 @@
 [
   {
+    "version": null,
+    "date": "",
+    "title": "Recovering from a failed update",
+    "items": [
+      {
+        "tag": "fix",
+        "lead": "Updates when memory is low.",
+        "text": "If the update cannot start, the panel returns to the player instead of restarting repeatedly."
+      }
+    ]
+  },
+  {
     "version": "2.7.2",
     "date": "2026-12-28",
     "title": "Updates that stay",
