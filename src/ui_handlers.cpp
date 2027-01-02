@@ -50,7 +50,12 @@ bool nightNow() {
 
 // Brightness animation callback for smooth dimming
 static void brightness_anim_cb(void* var, int32_t v) {
+    // Remember an actual black rest, not whether it is still night at the
+    // next touch. A wake fade can start at zero too: do not rearm it or
+    // declare a track wake visible before the first lit frame.
+    if (screen_dimmed && v == 0) touch_set_dark(true);
     display_set_brightness(v);
+    if (!screen_dimmed && v > 0) touch_set_dark(false);
 }
 
 // The clock's own "someone used the panel" stamp: every resetScreenTimeout()
@@ -73,7 +78,7 @@ void resetScreenTimeout() {
 }
 
 void screenWake() {
-    last_touch_time = millis();
+    touch_note_activity();
     if (!screen_dimmed) return;
     // Quiet restart: the player asking for the cover of the track it finds at
     // boot is not a new track, and must not light a dark room at 3 a.m. Held
@@ -93,6 +98,7 @@ void screenWake() {
     if (!nightNow()) {
         // Instant wake-up - no animation
         display_set_brightness(brightness_level);
+        touch_set_dark(false);
         return;
     }
 
@@ -115,7 +121,10 @@ void checkAutoDim() {
     if (autodim_timeout == 0) return;  // Auto-dim disabled
     if (screen_dimmed) return;  // Already dimmed
 
-    if ((millis() - last_touch_time) > (autodim_timeout * 1000)) {
+    // Read the sampler's stamp first: a new sample between reads must not
+    // make the subtraction wrap and dim the screen under a moving finger.
+    const uint32_t last = touch_last_activity_ms();
+    if ((millis() - last) > (autodim_timeout * 1000)) {
         // Floor per panel (issue #172): 1% on the 4", 5% on the 7" - see config.h.
         // During night hours the screen rests at the night level instead, which
         // may be 0: the backlight goes off entirely, which both panels can do.
@@ -1886,7 +1895,7 @@ static const char* otaAutoBlockedBy(const String& tried) {
     // stamps are read before millis(), so a touch landing in between cannot
     // make the subtraction wrap into "idle for 49 days".
     const uint32_t used  = clock_activity_ms;
-    const uint32_t touch = last_touch_time;
+    const uint32_t touch = touch_last_activity_ms();
     const uint32_t ms    = millis();
     if (ms - used < OTA_AUTO_IDLE_MS || ms - touch < OTA_AUTO_IDLE_MS) return "the panel was used recently";
 
@@ -2038,6 +2047,7 @@ void otaQuietBootApply() {
     // display_set_brightness(), not setBrightness(): the saved brightness is
     // untouched. screen_dimmed makes this the ordinary dimmed state, so the
     // first touch wakes it the usual way and auto-dim does not fire again.
+    touch_set_dark(level == 0);
     display_set_brightness((uint8_t)level);
     screen_dimmed    = true;
     s_ota_quiet_hold = true;

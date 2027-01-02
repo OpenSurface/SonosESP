@@ -1,5 +1,17 @@
 [
   {
+    "version": null,
+    "date": "",
+    "title": "Waking a dark screen",
+    "items": [
+      {
+        "tag": "fix",
+        "lead": "The first touch on a dark screen only wakes it.",
+        "text": "Tap again to use the controls. The screen also stays lit while you hold or drag a finger on it."
+      }
+    ]
+  },
+  {
     "version": "2.7.2",
     "date": "2026-12-28",
     "title": "Updates that stay",
