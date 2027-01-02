@@ -1,5 +1,17 @@
 [
   {
+    "version": null,
+    "date": "",
+    "title": "More reliable updates on slow connections",
+    "items": [
+      {
+        "tag": "fix",
+        "lead": "Updates on slow connections.",
+        "text": "The panel no longer restarts unexpectedly if the server takes more than 30 seconds to start sending an update. If the connection stalls, the panel retries the download."
+      }
+    ]
+  },
+  {
     "version": "2.7.2",
     "date": "2026-12-28",
     "title": "Updates that stay",

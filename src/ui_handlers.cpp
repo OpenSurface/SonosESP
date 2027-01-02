@@ -14,6 +14,7 @@
 #include "ui_theme.h"
 #include "lyrics.h"
 #include "position_estimate.h"
+#include "ota_download_client.h"
 #include "clock_screen.h"
 #include <esp_task_wdt.h>
 #include <esp_ota_ops.h>    // pending-verify guard in ev_install_update()
@@ -1127,7 +1128,7 @@ static void performOTAUpdate() {
     lv_refr_now(NULL);
     vTaskDelay(pdMS_TO_TICKS(100));
 
-    WiFiClientSecure* clientPtr = nullptr;
+    OtaDownloadClient* clientPtr = nullptr;
     HTTPClient* httpPtr = nullptr;
     int contentLength = 0;          // TOTAL firmware size, learned from the first 200 response
     size_t written = 0;             // Bytes handed to Update. NOT reset per attempt — see below.
@@ -1192,7 +1193,7 @@ static void performOTAUpdate() {
         }
 
         // --- CONNECT ---
-        clientPtr = new WiFiClientSecure();
+        clientPtr = new OtaDownloadClient();
         clientPtr->setInsecure();
         httpPtr = new HTTPClient();
 
@@ -1220,7 +1221,6 @@ static void performOTAUpdate() {
         // mid-retry on exactly the slow links that need resuming. Re-requesting mints
         // a fresh signature every attempt.
         httpPtr->begin(*clientPtr, download_url);
-        httpPtr->setTimeout(60000);
         httpPtr->setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
 
         // Resume request. GitHub release assets honour Range (verified: 206 with
@@ -1236,7 +1236,7 @@ static void performOTAUpdate() {
             Serial.printf("[OTA] Resuming: Range %s (of %d total)\n", range_hdr, contentLength);
         }
 
-        int httpCode = httpPtr->GET();
+        int httpCode = clientPtr->getFirmware(*httpPtr);
         size_t post_tls_total = heap_caps_get_free_size(MALLOC_CAP_DMA);
         Serial.printf("[OTA] HTTP %d - Post-TLS DMA: %d bytes\n", httpCode, post_tls_total);
 
@@ -1498,7 +1498,7 @@ static void performOTAUpdate() {
     }
 
     // Reached when every attempt was used up, or the total budget expired.
-    if (written != (size_t)contentLength) {
+    if (contentLength <= 0 || written != (size_t)contentLength) {
         Serial.printf("[OTA] Giving up after %d attempts (written=%u, expected=%d) — recovering\n",
             OTA_TLS_MAX_RETRIES, (unsigned)written, contentLength);
         if (update_begun) Update.abort();
